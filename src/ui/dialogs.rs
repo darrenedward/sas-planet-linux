@@ -332,12 +332,13 @@ fn by_coordinates(ctx: &egui::Context, app: &mut App) {
         return;
     }
     let mut open = true;
-    let sel = app.selection.unwrap_or_else(|| {
+    let sel = app.selection.clone().unwrap_or_else(|| {
         let c = app.viewport.center;
         crate::map::selection::Selection::new(c.lon - 0.1, c.lat - 0.1, c.lon + 0.1, c.lat + 0.1)
     });
     if app.forms.coords == [0.0; 4] {
-        app.forms.coords = [sel.west, sel.south, sel.east, sel.north];
+        let b = sel.bounds();
+        app.forms.coords = [b.west, b.south, b.east, b.north];
     }
     egui::Window::new("Selection by Coordinates")
         .id(egui::Id::new("by-coordinates"))

@@ -52,6 +52,23 @@ impl App {
                     self.viewport.pan_by(resp.drag_delta());
                 }
             }
+            Tool::PolygonSelect => {
+                // Click adds a vertex; double-click (or Enter) closes, Esc cancels.
+                if resp.clicked() && !resp.double_clicked() {
+                    if let Some(p) = lonlat {
+                        self.poly_points.push(p);
+                    }
+                }
+                if resp.double_clicked() {
+                    self.finish_polygon();
+                }
+                if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    self.finish_polygon();
+                }
+                if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    self.cancel_polygon();
+                }
+            }
             Tool::RectSelect => {
                 if resp.drag_started() {
                     self.drag_start = lonlat;
@@ -65,7 +82,7 @@ impl App {
                     }
                 }
                 if resp.drag_stopped() {
-                    if let Some(sel) = self.selection {
+                    if let Some(sel) = self.selection.clone() {
                         self.set_selection(sel);
                         self.win.selection_manager = true;
                     }
@@ -137,7 +154,7 @@ impl App {
             self.win.selection_manager = true;
         }
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::SHIFT, egui::Key::L)) {
-            let sel = self.last_selection.unwrap_or_default();
+            let sel = self.last_selection.clone().unwrap_or_default();
             self.set_selection(sel);
             self.win.selection_manager = true;
         }

@@ -21,7 +21,7 @@ pub fn bar(ui: &mut Ui, app: &App) {
                 ui.label(RichText::new(format!("GPS: {}", state.label())).monospace().small());
                 ui.separator();
             }
-            if let Some(sel) = app.selection {
+            if let Some(sel) = &app.selection {
                 ui.label(RichText::new(sel.describe()).monospace().small()).on_hover_text("Selection");
                 ui.separator();
             }

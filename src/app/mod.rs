@@ -52,6 +52,7 @@ pub struct Windows {
 pub enum Tool {
     Move,
     RectSelect,
+    PolygonSelect,
 }
 
 #[derive(Debug, Default)]
@@ -64,8 +65,8 @@ pub struct Forms {
     pub gps_baud: String,
     pub gps_udp: String,
     pub ports: Vec<crate::gps::device::PortInfo>,
-    pub z_min: u8,
-    pub z_max: u8,
+    /// Zoom levels to download/export (SAS.Planet per-level checklist).
+    pub zooms: Vec<u8>,
     pub export_title: String,
     pub export_dir: String,
     pub offline_path: String,
@@ -102,6 +103,8 @@ pub struct App {
     pub notice: Option<(String, Instant)>,
     pub zmp_loaded: Option<(usize, usize)>,
     pub tool: Tool,
+    /// In-progress polygon vertices while `Tool::PolygonSelect` is active.
+    pub poly_points: Vec<LonLat>,
     pub selection: Option<Selection>,
     pub last_selection: Option<Selection>,
     pub drag_start: Option<LonLat>,
@@ -162,8 +165,7 @@ impl App {
             gps_device: cfg.gps.device.clone().unwrap_or_else(|| "Auto".into()),
             gps_baud: cfg.gps.baud.map(|b| b.to_string()).unwrap_or_else(|| "Auto".into()),
             gps_udp: cfg.gps.udp_port.map(|p| p.to_string()).unwrap_or_default(),
-            z_min: cli.zoom(&cfg).round().clamp(1.0, sources[base].max_zoom as f32) as u8,
-            z_max: cli.zoom(&cfg).round().clamp(1.0, sources[base].max_zoom as f32) as u8,
+            zooms: vec![cli.zoom(&cfg).round().clamp(1.0, sources[base].max_zoom as f32) as u8],
             export_title: "Export".into(),
             export_dir: cfg.general.export_dir.clone(),
             offline_path: crate::config::expand_tilde(&cfg.general.export_dir).to_string_lossy().to_string(),
@@ -194,6 +196,7 @@ impl App {
             notice: None,
             zmp_loaded,
             tool: Tool::Move,
+            poly_points: Vec::new(),
             selection: None,
             last_selection: None,
             drag_start: None,
@@ -214,7 +217,11 @@ impl App {
         }
         self.base = idx;
         self.cfg.general.base_source = self.sources[idx].id.clone();
-        self.forms.z_max = self.sources[idx].max_zoom.min(self.forms.z_max.max(self.forms.z_min));
+        let max = self.sources[idx].max_zoom.max(1);
+        self.forms.zooms.retain(|z| *z <= max);
+        if self.forms.zooms.is_empty() {
+            self.forms.zooms.push(max);
+        }
     }
 
     pub fn overlay_on(&self, idx: usize) -> bool {
@@ -284,14 +291,36 @@ impl App {
     pub fn set_tool(&mut self, tool: Tool) {
         self.tool = tool;
         self.drag_start = None;
+        if tool != Tool::PolygonSelect {
+            self.poly_points.clear();
+        }
+    }
+
+    /// Close the in-progress polygon into a `Selection::Polygon`.
+    pub fn finish_polygon(&mut self) {
+        if self.poly_points.len() >= 3 {
+            let pts = std::mem::take(&mut self.poly_points);
+            self.set_selection(Selection::Polygon(pts));
+            self.win.selection_manager = true;
+        } else {
+            self.poly_points.clear();
+        }
+        self.set_tool(Tool::Move);
+    }
+
+    /// Cancel an in-progress polygon.
+    pub fn cancel_polygon(&mut self) {
+        self.poly_points.clear();
+        self.set_tool(Tool::Move);
     }
 
     pub fn set_selection(&mut self, sel: Selection) {
         if !sel.is_empty() {
-            self.last_selection = Some(sel);
+            self.last_selection = Some(sel.clone());
         }
-        self.selection = Some(sel);
-        self.forms.coords = [sel.west, sel.south, sel.east, sel.north];
+        self.selection = Some(sel.clone());
+        let b = sel.bounds();
+        self.forms.coords = [b.west, b.south, b.east, b.north];
     }
 
     pub fn select_visible(&mut self) {
@@ -315,7 +344,7 @@ impl App {
     // ----- download / export ----------------------------------------------
 
     pub fn start_download(&mut self) {
-        let Some(sel) = self.selection.filter(|s| !s.is_empty()) else {
+        let Some(sel) = self.selection.clone().filter(|s| !s.is_empty()) else {
             self.notice("No selection to download");
             return;
         };
@@ -323,13 +352,13 @@ impl App {
             self.notice("Source is set to Cache only; switch to Internet && Cache to download");
             return;
         }
-        let (z_min, z_max) = (self.forms.z_min, self.forms.z_max);
-        if z_min > z_max {
-            self.notice("Minimum zoom is above maximum zoom");
+        if self.forms.zooms.is_empty() {
+            self.notice("Select at least one zoom level");
             return;
         }
+        let zooms = self.forms.zooms.clone();
         self.loader.reset_failures();
-        self.job = Some(RegionJob::new(self.base, sel, z_min, z_max));
+        self.job = Some(RegionJob::new(self.base, sel, zooms));
     }
 
     pub fn cancel_job(&mut self) {
@@ -366,18 +395,21 @@ impl App {
     }
 
     pub fn start_export(&mut self) {
-        let Some(sel) = self.selection else { return };
-        let (z_min, z_max) = (self.forms.z_min, self.forms.z_max);
+        let Some(sel) = self.selection.clone() else { return };
+        if self.forms.zooms.is_empty() {
+            self.export_result = Some(Err("Select at least one zoom level".into()));
+            return;
+        }
+        let zooms = self.forms.zooms.clone();
         let source = self.sources[self.base].clone();
         let dir = crate::config::expand_tilde(&self.forms.export_dir);
-        let file = crate::storage::export::default_file_name(&self.forms.export_title, &source, z_min, z_max);
+        let file = crate::storage::export::default_file_name(&self.forms.export_title, &source, &zooms);
         let out_path = dir.join(file);
         let req = ExportRequest {
             cache_path: self.cache_dir.join(format!("{}.mbtiles", source.id)),
             source,
-            selection: sel,
-            z_min,
-            z_max,
+            selection: sel.clone(),
+            zooms,
             out_path: out_path.clone(),
             title: self.forms.export_title.trim().to_owned(),
         };
@@ -515,7 +547,7 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
-                let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::drag());
+                let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
                 self.map_rect = rect;
                 self.viewport.screen = rect.size();
                 ui.painter().rect_filled(rect, 0.0, BACKGROUND);
@@ -562,8 +594,14 @@ impl eframe::App for App {
                 );
                 self.cfg.placemarks = marks;
                 self.cfg.favorites = favorites;
-                if let Some(sel) = self.selection {
+                if let Some(sel) = &self.selection {
                     sel.paint(ui, &self.viewport, rect.min);
+                }
+                if self.tool == Tool::PolygonSelect && !self.poly_points.is_empty() {
+                    let origin = rect.min.to_vec2();
+                    let mut pts: Vec<egui::Pos2> = self.poly_points.iter().map(|p| self.viewport.lonlat_to_screen(*p) + origin).collect();
+                    if let Some(m) = self.mouse { pts.push(self.viewport.lonlat_to_screen(m) + origin); }
+                    crate::map::selection::paint_shape(ui, &pts, false);
                 }
                 if self.cfg.ui.scale_legend {
                     crate::ui::status::scale_legend(ui, self, rect.min, rect.size());

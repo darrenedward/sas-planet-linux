@@ -54,7 +54,11 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            disabled(ui, "Polygonal Selection");
+            if ui.selectable_label(app.tool == crate::app::Tool::PolygonSelect, "Polygonal Selection").clicked() {
+                app.set_tool(crate::app::Tool::PolygonSelect);
+                app.win.selection_manager = true;
+                ui.close_menu();
+            }
             disabled(ui, "Polyline Selection");
             if ui.button("By Coordinates").clicked() {
                 app.win.by_coordinates = true;
@@ -66,13 +70,13 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 ui.close_menu();
             }
             if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection	Ctrl+Shift+L")).clicked() {
-                let sel = app.last_selection.unwrap_or_default();
+                let sel = app.last_selection.clone().unwrap_or_default();
                 app.set_selection(sel);
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
             if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Edit Last Selection")).clicked() {
-                let sel = app.last_selection.unwrap_or_default();
+                let sel = app.last_selection.clone().unwrap_or_default();
                 app.set_selection(sel);
                 app.set_tool(crate::app::Tool::RectSelect);
                 ui.close_menu();

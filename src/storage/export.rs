@@ -21,15 +21,16 @@ pub struct ExportRequest {
     pub cache_path: PathBuf,
     pub source: SourceDef,
     pub selection: Selection,
-    pub z_min: u8,
-    pub z_max: u8,
+    /// Zoom levels to include, in any order.
+    pub zooms: Vec<u8>,
     pub out_path: PathBuf,
     /// Name the user typed, e.g. "Cook Strait".
     pub title: String,
 }
 
 /// SAS.Planet's export naming: `Title.Source Name.Z12-Z22.mbtiles`.
-pub fn default_file_name(title: &str, source: &SourceDef, z_min: u8, z_max: u8) -> String {
+pub fn default_file_name(title: &str, source: &SourceDef, zooms: &[u8]) -> String {
+    let (z_min, z_max) = (zooms.iter().min().copied().unwrap_or(1), zooms.iter().max().copied().unwrap_or(1));
     let clean: String = title
         .trim()
         .chars()
@@ -67,15 +68,18 @@ fn run(req: &ExportRequest, p: &ExportProgress) -> Result<()> {
     let mut bounds: Option<[f64; 4]> = None;
     let mut zooms: Option<(u8, u8)> = None;
     let mut format: Option<&'static str> = None;
-    for z in req.z_min..=req.z_max {
+    for z in req.zooms.iter().copied().collect::<std::collections::BTreeSet<u8>>() {
         if p.cancel.load(Ordering::SeqCst) {
             break;
         }
-        let (x0, y0, x1, y1) = req.selection.tile_range(z);
+        let (x0, y0, x1, y1) = req.selection.bounds().tile_range(z);
         let row_lo = TileId::new(z, 0, y1).tms_row() as i64;
         let row_hi = TileId::new(z, 0, y0).tms_row() as i64;
         cache.for_tiles_in_range(z, x0 as i64, x1 as i64, row_lo, row_hi, |tile, data| {
             if p.cancel.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            if !req.selection.contains_tile(tile) {
                 return Ok(());
             }
             out.put_tile(tile, data)?;
@@ -101,7 +105,7 @@ fn run(req: &ExportRequest, p: &ExportProgress) -> Result<()> {
         let _ = std::fs::remove_file(&req.out_path);
         bail!("no cached tiles for this selection and zoom range; download it first");
     };
-    let (z_min, z_max) = zooms.unwrap_or((req.z_min, req.z_max));
+    let (z_min, z_max) = zooms.unwrap_or((req.zooms.iter().min().copied().unwrap_or(1), req.zooms.iter().max().copied().unwrap_or(1)));
     let center = crate::geo::LonLat::new((minx + maxx) / 2.0, (miny + maxy) / 2.0);
     out.set_metadata("name", &format!("{}.{}.Z{z_min}-Z{z_max}", req.title, req.source.name))?;
     out.set_metadata("format", format.unwrap_or("png"))?;
@@ -189,8 +193,7 @@ mod tests {
             cache_path: dir.join("cache").join("esri_imagery.mbtiles"),
             source: sources[idx].clone(),
             selection: sel,
-            z_min: 13,
-            z_max: 14,
+            zooms: vec![13, 14],
             out_path: out.clone(),
             title: "Castle Point".into(),
         };
@@ -222,8 +225,9 @@ mod tests {
     fn file_names_follow_sas_planet() {
         let sources = builtin_sources(Default::default());
         let n = sources.iter().find(|s| s.id == "navionics_sonar").unwrap();
-        assert_eq!(default_file_name("Cook Strait", n, 12, 22), "Cook Strait.Navionics SonarChart.Z12-Z22.mbtiles");
-        assert_eq!(default_file_name("a/b:c", n, 1, 2), "a_b_c.Navionics SonarChart.Z1-Z2.mbtiles");
+        assert_eq!(default_file_name("Cook Strait", n, &[12, 22]), "Cook Strait.Navionics SonarChart.Z12-Z22.mbtiles");
+        assert_eq!(default_file_name("a/b:c", n, &[1, 2]), "a_b_c.Navionics SonarChart.Z1-Z2.mbtiles");
+        assert_eq!(default_file_name("X", n, &[14]), "X.Navionics SonarChart.Z14-Z14.mbtiles");
         assert_eq!(format_bytes(1536), "1.5 KB");
     }
 }

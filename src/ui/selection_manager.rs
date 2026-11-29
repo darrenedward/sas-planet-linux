@@ -41,44 +41,45 @@ fn selection_section(ui: &mut egui::Ui, app: &mut App) {
             app.win.by_coordinates = true;
         }
         if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection")).clicked() {
-            let sel = app.last_selection.unwrap_or_default();
+            let sel = app.last_selection.clone().unwrap_or_default();
             app.set_selection(sel);
         }
         if ui.add_enabled(app.selection.is_some(), egui::Button::new("Clear")).clicked() {
             app.selection = None;
         }
     });
-    let Some(sel) = app.selection else {
+    let Some(sel) = app.selection.clone() else {
         ui.label("No selection. Drag on the map with the Rect tool, or use the buttons above.");
         return;
     };
-    let mut s = sel;
-    egui::Grid::new("selection-bounds").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
-        ui.label("W");
-        ui.add(egui::DragValue::new(&mut s.west).speed(0.002).range(-180.0..=180.0).custom_formatter(five));
-        ui.label("S");
-        ui.add(egui::DragValue::new(&mut s.south).speed(0.002).range(-85.0..=85.0).custom_formatter(five));
-        ui.end_row();
-        ui.label("E");
-        ui.add(egui::DragValue::new(&mut s.east).speed(0.002).range(-180.0..=180.0).custom_formatter(five));
-        ui.label("N");
-        ui.add(egui::DragValue::new(&mut s.north).speed(0.002).range(-85.0..=85.0).custom_formatter(five));
-        ui.end_row();
-    });
-    app.selection = Some(Selection::new(s.west, s.south, s.east, s.north));
-
-    let max_zoom = app.sources[app.base].max_zoom;
-    ui.horizontal(|ui| {
-        ui.label("Zoom");
-        ui.add(egui::DragValue::new(&mut app.forms.z_min).range(1..=max_zoom).suffix(""));
-        ui.label("to");
-        ui.add(egui::DragValue::new(&mut app.forms.z_max).range(1..=max_zoom).suffix(""));
-        if app.forms.z_min > app.forms.z_max {
-            app.forms.z_min = app.forms.z_max;
+    let c = sel.bounds().center();
+    ui.label(RichText::new(format!("{} · {} vertices · center {:.5}, {:.5}", sel.label(), sel.vertex_count(), c.lon, c.lat)).small().weak());
+    match sel {
+        Selection::Rect(mut b) => {
+            egui::Grid::new("selection-bounds").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
+                ui.label("W");
+                ui.add(egui::DragValue::new(&mut b.west).speed(0.002).range(-180.0..=180.0).custom_formatter(five));
+                ui.label("S");
+                ui.add(egui::DragValue::new(&mut b.south).speed(0.002).range(-85.0..=85.0).custom_formatter(five));
+                ui.end_row();
+                ui.label("E");
+                ui.add(egui::DragValue::new(&mut b.east).speed(0.002).range(-180.0..=180.0).custom_formatter(five));
+                ui.label("N");
+                ui.add(egui::DragValue::new(&mut b.north).speed(0.002).range(-85.0..=85.0).custom_formatter(five));
+                ui.end_row();
+            });
+            app.selection = Some(Selection::Rect(b));
         }
-        let count = app.selection.map(|s| s.tile_count(app.forms.z_min, app.forms.z_max)).unwrap_or(0);
-        ui.label(RichText::new(format!("· {count} tiles")).strong());
-    });
+        Selection::Polygon(points) => {
+            ui.label(RichText::new(format!("Polygon, {} points", points.len())).small());
+            if let Some(b) = crate::map::selection::Bounds::around(&points) {
+                ui.label(RichText::new(b.describe()).small().weak());
+            }
+        }
+    }
+    let max_zoom = app.sources[app.base].max_zoom;
+    ui.separator();
+    zooms_section(ui, app, max_zoom);
     let source = &app.sources[app.base];
     ui.label(RichText::new(format!("Map: {} (max zoom {})", source.name, max_zoom)).small().weak());
 }
@@ -120,9 +121,9 @@ fn export_section(ui: &mut egui::Ui, app: &mut App) {
         ui.label("Folder");
         ui.text_edit_singleline(&mut app.forms.export_dir);
     });
-    let Some(sel) = app.selection else { return };
+    let Some(sel) = app.selection.clone() else { return };
     let source = app.sources[app.base].clone();
-    let file = default_file_name(&app.forms.export_title, &source, app.forms.z_min, app.forms.z_max);
+    let file = default_file_name(&app.forms.export_title, &source, &app.forms.zooms);
     ui.label(RichText::new(format!("→ {}/{}", app.forms.export_dir.trim_end_matches('/'), file)).small());
     let _ = sel;
     let ex = app.export.as_ref().map(|e| {
@@ -144,5 +145,46 @@ fn export_section(ui: &mut egui::Ui, app: &mut App) {
             ui.colored_label(egui::Color32::from_rgb(180, 40, 40), e);
         }
         None => {}
+    }
+}
+
+/// SAS.Planet `frZoomsSelect`: per-level checklist with tile counts,
+/// All / None / Invert, applied to both download and export.
+fn zooms_section(ui: &mut egui::Ui, app: &mut App, max_zoom: u8) {
+    let sel = app.selection.clone();
+    let tiles_at = |z: u8| sel.as_ref().map(|s| s.tile_count_at(z)).unwrap_or(0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Zoom levels").strong());
+        if ui.button("All").clicked() {
+            app.forms.zooms = (1..=max_zoom).collect();
+        }
+        if ui.button("None").clicked() {
+            app.forms.zooms.clear();
+        }
+        if ui.button("Invert").clicked() {
+            app.forms.zooms = (1..=max_zoom).filter(|z| !app.forms.zooms.contains(z)).collect();
+        }
+    });
+    egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
+        ui.columns(3, |cols| {
+            for z in 1..=max_zoom {
+                let checked = app.forms.zooms.contains(&z);
+                let mut on = checked;
+                if cols[(z as usize - 1) % 3].checkbox(&mut on, format!("Z{z} · {}", tiles_at(z))).changed() {
+                    if on {
+                        app.forms.zooms.push(z);
+                        app.forms.zooms.sort_unstable();
+                        app.forms.zooms.dedup();
+                    } else {
+                        app.forms.zooms.retain(|x| *x != z);
+                    }
+                }
+            }
+        });
+    });
+    let total = sel.as_ref().map(|s| s.tile_count(&app.forms.zooms)).unwrap_or(0);
+    ui.label(RichText::new(format!("· {total} tiles across {} level(s)", app.forms.zooms.len())).strong());
+    if app.forms.zooms.is_empty() {
+        ui.colored_label(egui::Color32::from_rgb(180, 40, 40), "Select at least one zoom level");
     }
 }
