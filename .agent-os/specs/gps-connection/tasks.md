@@ -3,7 +3,7 @@
 Investigation complete; see `spec.md`. Not yet implemented. Concise plain English.
 
 ## Bugs
-- [ ] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None)
+- [x] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None); `resolve_connect` + test
 - [ ] B2 Apply "Log NMEA" live
 - [ ] B3 Stop reader thread + close port/unbind UDP on Disconnect; reconnect stops old first; cancel sim
 - [ ] B4 Clear/invalidate fix on Lost; gate Follow/Centered + Add-placemark on is_live + not-stale

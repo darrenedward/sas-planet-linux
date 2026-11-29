@@ -461,6 +461,9 @@ impl App {
     }
     pub fn gps_connect(&self, device: Option<String>, baud: Option<u32>) {
         if let Some(g) = &self.gps {
+            // Fall back to the saved GPS options when no explicit choice is passed,
+            // so a port/baud picked in GPS Options is actually used on connect (B1).
+            let (device, baud) = resolve_connect(&self.cfg.gps, device, baud);
             g.send(Command::ConnectSerial { device, baud });
         }
     }
@@ -634,5 +637,23 @@ impl eframe::App for App {
         } else {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
+    }
+}
+
+/// B1: explicit choice wins; otherwise fall back to saved GPS options.
+fn resolve_connect(cfg: &crate::config::GpsConfig, device: Option<String>, baud: Option<u32>) -> (Option<String>, Option<u32>) {
+    (device.or_else(|| cfg.device.clone()), baud.or(cfg.baud))
+}
+
+#[cfg(test)]
+mod gps_connect_tests {
+    use super::*;
+
+    #[test]
+    fn b1_explicit_choice_wins_else_saved_options() {
+        let cfg = crate::config::GpsConfig { device: Some("/dev/ttyUSB1".into()), baud: Some(9600), ..Default::default() };
+        assert_eq!(resolve_connect(&cfg, None, None), (Some("/dev/ttyUSB1".into()), Some(9600)));
+        assert_eq!(resolve_connect(&cfg, Some("/dev/ttyUSB9".into()), Some(115200)), (Some("/dev/ttyUSB9".into()), Some(115200)));
+        assert_eq!(resolve_connect(&cfg, None, Some(4800)), (Some("/dev/ttyUSB1".into()), Some(4800)));
     }
 }
