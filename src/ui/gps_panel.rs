@@ -44,6 +44,9 @@ fn status_window(ctx: &egui::Context, app: &mut App) {
                 ui.label("Last raw"); ui.label(state.last_sentence.map(|t| format!("{:.1}s ago", t.elapsed().as_secs_f64())).unwrap_or_else(|| "—".into())); ui.end_row();
                 ui.label("Last valid"); ui.label(state.last_valid.map(|t| format!("{:.1}s ago", t.elapsed().as_secs_f64())).unwrap_or_else(|| "—".into())); ui.end_row();
             });
+            if let Some(raw) = &state.last_raw {
+                ui.label(RichText::new(raw).small().monospace().weak());
+            }
             if let Some(err) = &state.last_error {
                 ui.colored_label(egui::Color32::from_rgb(180, 40, 40), err);
             }
@@ -67,6 +70,15 @@ fn status_window(ctx: &egui::Context, app: &mut App) {
             if ui.button("Options...").clicked() {
                 app.refresh_ports();
                 app.win.gps_options = true;
+            }
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label("Send NMEA");
+            ui.add(egui::TextEdit::singleline(&mut app.forms.nmea_out).desired_width(160.0).hint_text("$..*HH"));
+            if ui.button("Send").clicked() && !app.forms.nmea_out.trim().is_empty() {
+                let line = app.forms.nmea_out.trim().to_owned();
+                app.gps_send_nmea(&line); // G8 two-way
             }
         });
         ui.separator();
@@ -110,14 +122,19 @@ fn options_window(ctx: &egui::Context, app: &mut App) {
             }
         });
         ui.horizontal(|ui| {
+            ui.label("or type a device");
+            ui.add(egui::TextEdit::singleline(&mut app.forms.gps_device).desired_width(180.0).hint_text("/dev/ttyUSB0 or Auto"));
+        });
+        ui.horizontal(|ui| {
             ui.label("Baud");
             egui::ComboBox::from_id_salt("gps-baud").selected_text(app.forms.gps_baud.clone()).show_ui(ui, |ui| {
-                for b in ["Auto", "4800", "9600", "19200", "38400", "57600", "115200"] {
+                for b in ["Auto", "1200", "2400", "4800", "9600", "14400", "19200", "28800", "38400", "57600", "115200"] { // G2
                     if ui.selectable_label(app.forms.gps_baud == b, b).clicked() {
                         app.forms.gps_baud = b.into();
                     }
                 }
             });
+            ui.add(egui::TextEdit::singleline(&mut app.forms.gps_baud).desired_width(70.0).hint_text("Auto"));
         });
         ui.label(RichText::new("NMEA over UDP").weak());
         ui.horizontal(|ui| {

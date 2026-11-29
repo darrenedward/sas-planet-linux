@@ -69,9 +69,12 @@ pub struct GpsState {
     pub last_sentence: Option<Instant>,
     pub last_valid: Option<Instant>,
     pub last_error: Option<String>,
+    pub last_raw: Option<String>,
 }
 
 pub const TRAIL_LIMIT: usize = 20_000;
+/// G7: skip trail points closer than ~1 m to the last.
+pub const TRAIL_MIN_DEG: f64 = 1e-5;
 
 impl Default for GpsState {
     fn default() -> Self {
@@ -84,14 +87,20 @@ impl Default for GpsState {
             last_sentence: None,
             last_valid: None,
             last_error: None,
+            last_raw: None,
         }
     }
 }
 
 impl GpsState {
     pub fn push_trail(&mut self, p: LonLat) {
-        if self.trail.back().is_some_and(|last| (last.lon - p.lon).abs() < 1e-7 && (last.lat - p.lat).abs() < 1e-7) {
-            return;
+        // G7: duplicate-skip + min-distance filter + bounded.
+        if let Some(last) = self.trail.back() {
+            let d_lon = (last.lon - p.lon).abs();
+            let d_lat = (last.lat - p.lat).abs();
+            if d_lon < TRAIL_MIN_DEG && d_lat < TRAIL_MIN_DEG {
+                return; // ~1 m; no new point
+            }
         }
         self.trail.push_back(p);
         while self.trail.len() > TRAIL_LIMIT {

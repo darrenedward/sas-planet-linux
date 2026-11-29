@@ -72,6 +72,7 @@ pub struct Forms {
     pub offline_path: String,
     pub offline_source: String,
     pub coords: [f64; 4],
+    pub nmea_out: String,
 }
 
 /// An MBTiles export running on its own thread.
@@ -468,6 +469,12 @@ impl App {
         }
     }
     /// Push current GPS options to the running GPS service (B2 / G5).
+    /// Send a raw NMEA/command line to a serial receiver (G8).
+    pub fn gps_send_nmea(&self, line: &str) {
+        if let Some(g) = &self.gps {
+            g.send(Command::SendNmea(line.to_owned()));
+        }
+    }
     pub fn gps_apply_config(&self) {
         if let Some(g) = &self.gps {
             g.send(Command::UpdateConfig(self.cfg.gps.clone()));

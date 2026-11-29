@@ -5,8 +5,9 @@ use nmea::sentences::FixType;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Update {
     None,
-    Motion,
-    Position,
+    Fix,      // G3: altitude/fix-type/satellites/HDOP/time/etc changed, no position/motion
+    Motion,   // speed/course changed
+    Position, // lat/lon changed
 }
 
 /// Parses one NMEA 0183 sentence into `fix`.
@@ -40,12 +41,15 @@ pub fn parse_line(line: &str, fix: &mut Fix) -> Update {
     }
     if let Some(a) = parser.altitude {
         fix.altitude_m = Some(a);
+        update = update.max(Update::Fix);
     }
     if let Some(s) = parser.num_of_fix_satellites {
         fix.satellites = Some(s);
+        update = update.max(Update::Fix);
     }
     if let Some(h) = parser.hdop {
         fix.hdop = Some(h);
+        update = update.max(Update::Fix);
     }
     if let Some(v) = parser.speed_over_ground {
         fix.sog_kn = Some(v);
@@ -64,9 +68,11 @@ pub fn parse_line(line: &str, fix: &mut Fix) -> Update {
     // G4: more NMEA fields from `nmea::Nmea` (GSA/GSV), previously ignored.
     if let Some(v) = parser.vdop {
         fix.vdop = Some(v);
+        update = update.max(Update::Fix);
     }
     if let Some(p) = parser.pdop {
         fix.pdop = Some(p);
+        update = update.max(Update::Fix);
     }
     if let Some(g) = parser.geoid_separation {
         fix.geoid_separation_m = Some(g);

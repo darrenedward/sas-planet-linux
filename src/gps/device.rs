@@ -4,8 +4,11 @@ use crossbeam_channel::Sender;
 use serialport::{DataBits, Parity, SerialPort, SerialPortType, StopBits};
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// Shared two-way writer clone for NMEA output (G8).
+pub type SharedWriter = Arc<Mutex<Option<Box<dyn SerialPort>>>>;
 
 /// A serial port the user could pick.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,27 +19,25 @@ pub struct PortInfo {
 
 pub fn list_ports() -> Vec<PortInfo> {
     let Ok(ports) = serialport::available_ports() else { return Vec::new() };
-    let mut out: Vec<PortInfo> = ports
+    let mut out: Vec<(u8, PortInfo)> = ports
         .into_iter()
-        .filter(|p| matches!(p.port_type, SerialPortType::UsbPort(_)))
         .map(|p| {
-            let description = match &p.port_type {
-                SerialPortType::UsbPort(u) => u
-                    .product
-                    .clone()
-                    .or_else(|| u.manufacturer.clone())
-                    .unwrap_or_else(|| "USB serial device".into()),
-                _ => String::new(),
+            // G1: list ALL serial ports, USB first (was USB-only).
+            let (rank, description) = match &p.port_type {
+                SerialPortType::UsbPort(u) => (0, u.product.clone().or_else(|| u.manufacturer.clone()).unwrap_or_else(|| "USB serial device".into())),
+                SerialPortType::BluetoothPort => (1, "Bluetooth serial".into()),
+                SerialPortType::PciPort => (2, "PCI / built-in serial".into()),
+                SerialPortType::Unknown => (3, "serial device".into()),
             };
-            PortInfo { name: p.port_name, description }
+            (rank, PortInfo { name: p.port_name, description })
         })
         .collect();
-    out.sort_by(|a, b| a.name.cmp(&b.name));
-    out
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
+    out.into_iter().map(|(_, info)| info).collect()
 }
 
 /// Baud rates NMEA 0183 receivers use, in order of likelihood.
-pub const BAUD_CANDIDATES: &[u32] = &[4800, 9600, 38400, 19200, 115200, 57600];
+pub const BAUD_CANDIDATES: &[u32] = &[4800, 9600, 38400, 19200, 115200, 57600, 1200, 2400, 14400, 28800]; // G2
 
 fn open(port: &str, baud: u32) -> serialport::Result<Box<dyn SerialPort>> {
     serialport::new(port, baud)
@@ -48,7 +49,7 @@ fn open(port: &str, baud: u32) -> serialport::Result<Box<dyn SerialPort>> {
 }
 
 /// Reads lines from the port, trying each baud until a valid sentence shows up.
-pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>, stop: Arc<AtomicBool>) {
+pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>, stop: Arc<AtomicBool>, writer: SharedWriter) {
     std::thread::Builder::new()
         .name("gps-serial".into())
         .spawn(move || {
@@ -84,6 +85,12 @@ pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>, stop: 
                 let _ = tx.send(Event::Error(format!("{device}: no NMEA data at any baud rate")));
                 return;
             };
+            // G8: clone a writer so we can send NMEA out (two-way).
+            if let Ok(cloned) = port.try_clone() {
+                if let Ok(mut w) = writer.lock() {
+                    *w = Some(cloned);
+                }
+            }
             let _ = tx.send(Event::Opened { device: device.clone(), baud });
             // Robust line reader (B3): a read *timeout* is NOT end-of-stream;
             // only EOF / a real error / `stop` ends the reader. The port is
@@ -102,6 +109,9 @@ pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>, stop: 
                     }
                     Err(_) => break,
                 }
+            }
+            if let Ok(mut w) = writer.lock() {
+                *w = None;
             }
             if !stop.load(Ordering::Relaxed) {
                 let _ = tx.send(Event::Lost(format!("{device} disconnected")));

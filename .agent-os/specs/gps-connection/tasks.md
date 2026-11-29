@@ -13,16 +13,16 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [x] B8 UDP reassemble `pending` buffer; emit on `\n`; bound 64 KiB
 
 ## Gaps
-- [ ] G1 List all serial ports (Pci/Bluetooth/Unknown), USB first; free-text device; not USB-only
-- [ ] G2 More baud rates + free entry (not just 4800…115200)
-- [ ] G3 Richer `Update` enum (Fix/Motion/Position)
+- [x] G1 list ALL serial (USB/Bluetooth/PCI/Unknown, USB first); free-text device
+- [x] G2 more bauds + free entry; probe list extended
+- [x] G3 `Update::Fix` added (None<Fix<Motion<Position)
 - [~] G4 partial: VDOP/PDOP + geoid + (satellites) exposed; satellites-in-view+SNR/heading/mag-variation/water-speed/depth/GST/RTK/mode still open
 - [x] G5 `Command::UpdateConfig(GpsConfig)`; `app.gps_apply_config()`; (service still clones once at spawn, then updates live)
 - [x] G6 invalidate on loss [B4] + `last_valid` staleness; `Fix.received` folded into `GpsState.last_valid`
-- [ ] G7 Trail filtering (min distance/time)
-- [ ] G8 NMEA output / two-way
-- [ ] G9 NMEA log only valid sentences + rotation
-- [ ] G10 Surface proprietary/unknown sentences / raw stream view
+- [x] G7 trail min-distance ~1m + duplicate + bound
+- [x] G8 `Command::SendNmea` + `app.gps_send_nmea` + serial `try_clone` writer + UI; (UDP-out not)
+- [x] G9 log only valid; per-day file; **rotation/size cap still open**
+- [x] G10 `last_raw` + show raw line; proprietary/unknown not error
 
 ## Infra
 - [ ] Re-run `cargo test`, `cargo clippy --all-targets`, add tests per bug (esp. B1–B4, B8)

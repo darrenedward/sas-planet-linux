@@ -41,6 +41,8 @@ pub enum Command {
     Simulate,
     Disconnect,
     ClearTrail,
+    /// Send a raw NMEA/command line to a serial receiver (G8 two-way).
+    SendNmea(String),
     /// Push updated GPS options (device, baud, UDP, auto-connect, log) to the
     /// running service; `log` takes effect immediately (B2).
     UpdateConfig(crate::config::GpsConfig),
@@ -59,6 +61,8 @@ pub struct GpsSnapshot {
     pub last_sentence: Option<Instant>,
     pub last_valid: Option<Instant>,
     pub last_error: Option<String>,
+    /// G10: most recent raw line seen, valid or not.
+    pub last_raw: Option<String>,
 }
 
 impl GpsSnapshot {
@@ -81,6 +85,7 @@ impl GpsState {
             last_sentence: self.last_sentence,
             last_valid: self.last_valid,
             last_error: self.last_error.clone(),
+            last_raw: self.last_raw.clone(),
         }
     }
 }
@@ -123,10 +128,11 @@ struct Service {
     log_dir: PathBuf,
     /// Cancellation flag for the currently running reader thread (B3).
     active_stop: Option<Arc<AtomicBool>>,
+    writer: device::SharedWriter,
 }
 
 fn service(cmd_rx: Receiver<Command>, evt_tx: Sender<Tagged>, evt_rx: Receiver<Tagged>, state: Shared, cfg: GpsConfig, log_dir: PathBuf) {
-    let mut svc = Service { state, evt_tx, cfg, generation: 0, logger: None, log_dir, active_stop: None };
+    let mut svc = Service { state, evt_tx, cfg, generation: 0, logger: None, log_dir, active_stop: None, writer: Arc::new(Mutex::new(None)) };
     if svc.cfg.auto_connect {
         let cmd = if let Some(port) = svc.cfg.udp_port {
             Command::ListenUdp(port)
@@ -174,7 +180,7 @@ impl Service {
                 let tx = self.tagged_tx();
                 let stop = Arc::new(AtomicBool::new(false));
                 self.active_stop = Some(stop.clone());
-                device::spawn_serial(device, baud, wrap(gen, tx), stop);
+                device::spawn_serial(device, baud, wrap(gen, tx), stop, self.writer.clone());
             }
             Command::ListenUdp(port) => {
                 self.stop_active();
@@ -209,6 +215,15 @@ impl Service {
                     s.clear_trail();
                 }
             }
+            Command::SendNmea(line) => {
+                if let Ok(mut guard) = self.writer.lock() {
+                    if let Some(w) = guard.as_mut() {
+                        let _ = w.write_all(line.as_bytes());
+                        let _ = w.write_all(b"\r\n");
+                        let _ = w.flush();
+                    }
+                }
+            }
             Command::UpdateConfig(cfg) => {
                 self.cfg = cfg;
             }
@@ -219,6 +234,9 @@ impl Service {
     fn stop_active(&mut self) {
         if let Some(stop) = self.active_stop.take() {
             stop.store(true, Ordering::Relaxed);
+        }
+        if let Ok(mut w) = self.writer.lock() {
+            *w = None;
         }
     }
 
@@ -232,6 +250,7 @@ impl Service {
                 let Ok(mut s) = self.state.lock() else { return };
                 s.sentences += 1; // raw count (B6)
                 s.last_sentence = Some(now);
+                s.last_raw = Some(line.clone()); // G10
                 let mut fix = s.fix.clone().unwrap_or_default();
                 let update = parse_line(&line, &mut fix);
                 if update == Update::Position {
