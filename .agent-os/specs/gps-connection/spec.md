@@ -42,12 +42,13 @@
 - **Impact:** NMEA logging silently doesn't do what UI says. Original SAS.Planet logs NMEA on demand.
 - **Fix:** `Command::UpdateConfig` / setter on `Service`; Apply also `app.cfg.save()`. (Merge with B1.)
 
-### B3. Disconnect does not stop the reader / release the port  · **HIGH** · *confirmed in code*
-- **What:** `Disconnect` only `generation += 1`. The serial reader thread keeps reading and keeps the port open; no shutdown signal. Old events are dropped by `generation`, but nothing is closed. Same for UDP + simulator threads. **Stop** on UDP doesn't unbind. **Reconnect can fail** with "device busy"; **Stop→Listen** on UDP can fail to re-bind; old simulator keeps emitting.
-- **Evidence:** `mod.rs:178-182` `Command::Disconnect => generation+=1`. `device::spawn_serial` `for line in reader.lines()` no stop flag; `Box<dyn SerialPort>` lives in thread. `spawn_udp` infinite loop; `spawn_sim` infinite loop. `wrap()` keeps forwarding. No `JoinHandle`, no `AtomicBool`, no `kill`, no `set_read_timeout`-cancel.
-- **Repro:** Connect USB → Disconnect → Connect again (same port) → `open` error. UDP Listen → Stop → Listen same port → bind error. Simulator → Disconnect → still threads running.
-- **Impact:** flaky reconnect; resource/port leak; stray threads.
-- **Fix:** return `JoinHandle` + `Arc<AtomicBool>` cancel; on Disconnect/Drop stop thread, break loop, drop port; `reconnect` stops old first; restore read timeout to unblock. Keep `generation` as belt-and-braces.
+### B3. Disconnect does not reliably stop the reader / release the port  · **HIGH** · *confirmed in code; nuance corrected*
+- **What:** `Disconnect` only `generation += 1`. Old events are dropped by `generation`, but nothing is cancelled. **UDP + simulator threads run forever**; **Stop** on UDP doesn't unbind; **Stop→Listen** on UDP can fail to re-bind; no `JoinHandle`/`AtomicBool`.
+  - **Nuance (corrected after reading `serialport` 4.10):** serial is NOT "keeps reading + port stays open" as originally written. `spawn_serial` uses `for line in reader.lines() { … Err(_) => break }`, and `serialport`'s `read` returns `Err(TimedOut)` on a 500 ms idle timeout, so on Linux a real serial stream **breaks on the first idle tick**, sends `Lost`, drops the port — i.e. it can **stop early**, the opposite failure. And `probe()` correctly *ignores* `Err`, so the two paths disagree.
+- **Evidence:** `mod.rs:178-182`. `device::spawn_serial` `reader.lines()` `Err=>break`. `serialport-4.10 posix/tty.rs read` + `posix/poll.rs wait_fd` → `io::ErrorKind::TimedOut`. `spawn_udp`/`spawn_sim` infinite loops. `probe` `Err(_)=>{}`. No cancel.
+- **Repro:** UDP Listen→Stop→Listen same port → bind error; Simulator→Disconnect→thread still running; serial idle→`Lost`; no explicit disconnect cancel.
+- **Impact:** flaky reconnect; leaked threads/sockets; serial can die on idle OR (without cancel) not stop.
+- **Fix (implemented B3):** `Arc<AtomicBool>` cancel per reader; `Service::stop_active()`; stop old reader before new `ConnectSerial`/`ListenUdp`/`Simulate` and on `Disconnect`; **robust serial loop** — read timeout (`WouldBlock`/`TimedOut`) **continues**, only EOF/real error/`stop` breaks; drop port/socket to release; `Lost` only if not user-stopped; `generation` kept.
 
 ### B4. On disconnect/stale, last fix is kept and still used  · **MEDIUM** · *confirmed in code*
 - **What:** `Event::Lost`/`Error` set status=Error but **don't clear `s.fix`**; `fix.valid` stays. Stale only shows a warning. `follow_gps`/`centered_gps` keep recentring on the last valid position; `Add placemark at position` uses last fix; `is_live()` isn't consulted for `fix`.
