@@ -77,7 +77,7 @@ impl NavionicsConfig {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct GpsConfig {
     /// Serial port path; absent means the first USB serial device found.

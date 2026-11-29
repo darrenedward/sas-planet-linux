@@ -135,14 +135,21 @@ fn options_window(ctx: &egui::Context, app: &mut App) {
                 app.gps_disconnect();
             }
         });
-        ui.checkbox(&mut app.cfg.gps.auto_connect, "Connect automatically at start");
-        ui.checkbox(&mut app.cfg.gps.log, "Log NMEA sentences to file");
+        if ui.checkbox(&mut app.cfg.gps.auto_connect, "Connect automatically at start").changed() {
+            app.gps_apply_config();
+            let _ = app.cfg.save();
+        }
+        if ui.checkbox(&mut app.cfg.gps.log, "Log NMEA sentences to file").changed() {
+            app.gps_apply_config(); // B2: live, like original SAS.Planet NMEAlog
+            let _ = app.cfg.save();
+        }
         ui.separator();
         ui.horizontal(|ui| {
             if ui.button("Apply").clicked() {
                 app.cfg.gps.device = (app.forms.gps_device != "Auto").then(|| app.forms.gps_device.clone());
                 app.cfg.gps.baud = app.forms.gps_baud.parse::<u32>().ok();
                 let _ = app.cfg.save();
+                app.gps_apply_config();
                 if !app.gps_live() {
                     app.gps_connect(None, None);
                 }

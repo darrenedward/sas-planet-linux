@@ -467,6 +467,12 @@ impl App {
             g.send(Command::ConnectSerial { device, baud });
         }
     }
+    /// Push current GPS options to the running GPS service (B2 / G5).
+    pub fn gps_apply_config(&self) {
+        if let Some(g) = &self.gps {
+            g.send(Command::UpdateConfig(self.cfg.gps.clone()));
+        }
+    }
     pub fn gps_disconnect(&self) {
         if let Some(g) = &self.gps {
             g.send(Command::Disconnect);

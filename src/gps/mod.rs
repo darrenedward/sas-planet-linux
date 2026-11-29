@@ -40,6 +40,9 @@ pub enum Command {
     Simulate,
     Disconnect,
     ClearTrail,
+    /// Push updated GPS options (device, baud, UDP, auto-connect, log) to the
+    /// running service; `log` takes effect immediately (B2).
+    UpdateConfig(crate::config::GpsConfig),
 }
 
 pub type Shared = Arc<Mutex<GpsState>>;
@@ -183,6 +186,9 @@ impl Service {
                 if let Ok(mut s) = self.state.lock() {
                     s.clear_trail();
                 }
+            }
+            Command::UpdateConfig(cfg) => {
+                self.cfg = cfg;
             }
         }
     }

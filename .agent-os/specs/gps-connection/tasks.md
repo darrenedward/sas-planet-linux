@@ -4,7 +4,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 
 ## Bugs
 - [x] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None); `resolve_connect` + test
-- [ ] B2 Apply "Log NMEA" live
+- [x] B2 Apply "Log NMEA" live (+ `Command::UpdateConfig`, like original `NMEAlog`/`SetLowLevelLog`)
 - [ ] B3 Stop reader thread + close port/unbind UDP on Disconnect; reconnect stops old first; cancel sim
 - [ ] B4 Clear/invalidate fix on Lost; gate Follow/Centered + Add-placemark on is_live + not-stale
 - [ ] B5 Don't drop checksum-valid unsupported NMEA; use `nmea::parse_str`/`parse_for_fix`
@@ -17,7 +17,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [ ] G2 More baud rates + free entry (not just 4800…115200)
 - [ ] G3 Richer `Update` enum (Fix/Motion/Position)
 - [ ] G4 Expose VDOP/PDOP, geoid, satellites-in-view+SNR, heading, mag variation, water speed/depth, GST, RTK, mode
-- [ ] G5 `Command::UpdateConfig(GpsConfig)`; stop cloning cfg at spawn
+- [x] G5 `Command::UpdateConfig(GpsConfig)`; `app.gps_apply_config()`; (service still clones once at spawn, then updates live)
 - [ ] G6 `Fix.received` timestamp; invalidate on loss
 - [ ] G7 Trail filtering (min distance/time)
 - [ ] G8 NMEA output / two-way
