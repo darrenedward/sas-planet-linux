@@ -5,7 +5,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 ## Bugs
 - [x] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None); `resolve_connect` + test
 - [x] B2 Apply "Log NMEA" live (+ `Command::UpdateConfig`, like original `NMEAlog`/`SetLowLevelLog`)
-- [ ] B3 Stop reader thread + close port/unbind UDP on Disconnect; reconnect stops old first; cancel sim
+- [x] B3 `Arc<AtomicBool>` cancel + `Service::stop_active()`; stop old before reconnect; `Disconnect` stops + closes; **robust serial read (timeout != EOF)**; `Lost` not on user-stop
 - [ ] B4 Clear/invalidate fix on Lost; gate Follow/Centered + Add-placemark on is_live + not-stale
 - [ ] B5 Don't drop checksum-valid unsupported NMEA; use `nmea::parse_str`/`parse_for_fix`
 - [ ] B6 Count valid-NMEA vs raw sentences; stale on last valid fix, not last raw line

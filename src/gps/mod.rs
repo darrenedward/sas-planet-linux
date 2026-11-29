@@ -11,6 +11,7 @@ use nmea_parser::{parse_line, Update};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -116,10 +117,12 @@ struct Service {
     generation: u64,
     logger: Option<std::fs::File>,
     log_dir: PathBuf,
+    /// Cancellation flag for the currently running reader thread (B3).
+    active_stop: Option<Arc<AtomicBool>>,
 }
 
 fn service(cmd_rx: Receiver<Command>, evt_tx: Sender<Tagged>, evt_rx: Receiver<Tagged>, state: Shared, cfg: GpsConfig, log_dir: PathBuf) {
-    let mut svc = Service { state, evt_tx, cfg, generation: 0, logger: None, log_dir };
+    let mut svc = Service { state, evt_tx, cfg, generation: 0, logger: None, log_dir, active_stop: None };
     if svc.cfg.auto_connect {
         let cmd = if let Some(port) = svc.cfg.udp_port {
             Command::ListenUdp(port)
@@ -156,6 +159,7 @@ impl Service {
     fn handle(&mut self, cmd: Command) {
         match cmd {
             Command::ConnectSerial { device, baud } => {
+                self.stop_active();
                 self.generation += 1;
                 let Some(device) = device.or_else(|| device::list_ports().into_iter().next().map(|p| p.name)) else {
                     self.set_status(Status::Error("no USB serial device found".into()));
@@ -164,21 +168,30 @@ impl Service {
                 self.set_status(Status::Connecting(device.clone()));
                 let gen = self.generation;
                 let tx = self.tagged_tx();
-                device::spawn_serial(device, baud, wrap(gen, tx));
+                let stop = Arc::new(AtomicBool::new(false));
+                self.active_stop = Some(stop.clone());
+                device::spawn_serial(device, baud, wrap(gen, tx), stop);
             }
             Command::ListenUdp(port) => {
+                self.stop_active();
                 self.generation += 1;
                 let gen = self.generation;
                 let tx = self.tagged_tx();
-                device::spawn_udp(port, wrap(gen, tx));
+                let stop = Arc::new(AtomicBool::new(false));
+                self.active_stop = Some(stop.clone());
+                device::spawn_udp(port, wrap(gen, tx), stop);
             }
             Command::Simulate => {
+                self.stop_active();
                 self.generation += 1;
                 let gen = self.generation;
                 let tx = self.tagged_tx();
-                device::spawn_sim(wrap(gen, tx));
+                let stop = Arc::new(AtomicBool::new(false));
+                self.active_stop = Some(stop.clone());
+                device::spawn_sim(wrap(gen, tx), stop);
             }
             Command::Disconnect => {
+                self.stop_active();
                 self.generation += 1;
                 self.set_status(Status::Disconnected);
             }
@@ -190,6 +203,13 @@ impl Service {
             Command::UpdateConfig(cfg) => {
                 self.cfg = cfg;
             }
+        }
+    }
+
+    /// Stop any running reader thread and release its port/socket (B3).
+    fn stop_active(&mut self) {
+        if let Some(stop) = self.active_stop.take() {
+            stop.store(true, Ordering::Relaxed);
         }
     }
 

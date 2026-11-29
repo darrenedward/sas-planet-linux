@@ -3,6 +3,8 @@ use crate::geo::LonLat;
 use crossbeam_channel::Sender;
 use serialport::{DataBits, Parity, SerialPort, SerialPortType, StopBits};
 use std::io::{BufRead, BufReader};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// A serial port the user could pick.
@@ -46,13 +48,16 @@ fn open(port: &str, baud: u32) -> serialport::Result<Box<dyn SerialPort>> {
 }
 
 /// Reads lines from the port, trying each baud until a valid sentence shows up.
-pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>) {
+pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>, stop: Arc<AtomicBool>) {
     std::thread::Builder::new()
         .name("gps-serial".into())
         .spawn(move || {
             let candidates: Vec<u32> = baud.map(|b| vec![b]).unwrap_or_else(|| BAUD_CANDIDATES.to_vec());
             let mut port = None;
             for b in &candidates {
+                if stop.load(Ordering::Relaxed) {
+                    return;
+                }
                 let opened = match open(&device, *b) {
                     Ok(p) => p,
                     Err(e) => {
@@ -80,16 +85,27 @@ pub fn spawn_serial(device: String, baud: Option<u32>, tx: Sender<Event>) {
                 return;
             };
             let _ = tx.send(Event::Opened { device: device.clone(), baud });
-            let reader = BufReader::new(port);
-            for line in reader.lines() {
-                match line {
-                    Ok(l) => {
-                        let _ = tx.send(Event::Sentence(l));
+            // Robust line reader (B3): a read *timeout* is NOT end-of-stream;
+            // only EOF / a real error / `stop` ends the reader. The port is
+            // closed when `port`/`reader` is dropped on return.
+            let mut reader = BufReader::new(port);
+            let mut line = String::new();
+            while !stop.load(Ordering::Relaxed) {
+                match reader.read_line(&mut line) {
+                    Ok(0) => break, // EOF
+                    Ok(_) => {
+                        let _ = tx.send(Event::Sentence(line.trim_end_matches(['\r', '\n']).to_owned()));
+                        line.clear();
+                    }
+                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                        continue; // idle tick; not a disconnect
                     }
                     Err(_) => break,
                 }
             }
-            let _ = tx.send(Event::Lost(format!("{device} disconnected")));
+            if !stop.load(Ordering::Relaxed) {
+                let _ = tx.send(Event::Lost(format!("{device} disconnected")));
+            }
         })
         .ok();
 }
@@ -115,7 +131,7 @@ fn probe(port: Box<dyn SerialPort>, wait: Duration) -> bool {
 }
 
 /// Listens for NMEA sentences sent as UDP datagrams (phone apps, network receivers).
-pub fn spawn_udp(port: u16, tx: Sender<Event>) {
+pub fn spawn_udp(port: u16, tx: Sender<Event>, stop: Arc<AtomicBool>) {
     std::thread::Builder::new()
         .name("gps-udp".into())
         .spawn(move || {
@@ -129,7 +145,8 @@ pub fn spawn_udp(port: u16, tx: Sender<Event>) {
             let _ = socket.set_read_timeout(Some(Duration::from_millis(500)));
             let _ = tx.send(Event::UdpOpened(port));
             let mut buf = [0u8; 4096];
-            loop {
+            // `socket` is dropped on return, unbinding the port (B3).
+            while !stop.load(Ordering::Relaxed) {
                 match socket.recv_from(&mut buf) {
                     Ok((n, _)) => {
                         let text = String::from_utf8_lossy(&buf[..n]).to_string();
@@ -137,9 +154,11 @@ pub fn spawn_udp(port: u16, tx: Sender<Event>) {
                             let _ = tx.send(Event::Sentence(line.to_owned()));
                         }
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}
                     Err(e) => {
-                        let _ = tx.send(Event::Error(format!("UDP :{port}: {e}")));
+                        if !stop.load(Ordering::Relaxed) {
+                            let _ = tx.send(Event::Error(format!("UDP :{port}: {e}")));
+                        }
                         return;
                     }
                 }
@@ -149,7 +168,7 @@ pub fn spawn_udp(port: u16, tx: Sender<Event>) {
 }
 
 /// Generates a plausible passage off Castle Point at 1 Hz.
-pub fn spawn_sim(tx: Sender<Event>) {
+pub fn spawn_sim(tx: Sender<Event>, stop: Arc<AtomicBool>) {
     std::thread::Builder::new()
         .name("gps-sim".into())
         .spawn(move || {
@@ -158,8 +177,11 @@ pub fn spawn_sim(tx: Sender<Event>) {
             let mut kn = 6.2_f64;
             let mut t = 9 * 3600 + 27 * 60 + 51;
             let _ = tx.send(Event::SimStarted);
-            loop {
+            while !stop.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_millis(1000));
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
                 t += 1;
                 cog += 2.0 * (t as f64 * 0.37).sin();
                 kn += 0.3 * (t as f64 * 0.11).cos();
