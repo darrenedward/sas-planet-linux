@@ -120,7 +120,8 @@ fn probe(port: Box<dyn SerialPort>, wait: Duration) -> bool {
         match reader.read_line(&mut line) {
             Ok(0) => break,
             Ok(_) => {
-                if line.contains("$GP") || line.contains("$GN") || line.contains("$GL") || line.contains("$GA") {
+                // B7: require a checksum-valid NMEA sentence, not a `$GP` substring.
+                if nmea::parse_str(line.trim()).is_ok() {
                     return true;
                 }
             }
@@ -145,13 +146,20 @@ pub fn spawn_udp(port: u16, tx: Sender<Event>, stop: Arc<AtomicBool>) {
             let _ = socket.set_read_timeout(Some(Duration::from_millis(500)));
             let _ = tx.send(Event::UdpOpened(port));
             let mut buf = [0u8; 4096];
+            let mut pending = String::new(); // B8: reassemble NMEA across datagrams
             // `socket` is dropped on return, unbinding the port (B3).
             while !stop.load(Ordering::Relaxed) {
                 match socket.recv_from(&mut buf) {
                     Ok((n, _)) => {
-                        let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                        for line in text.lines() {
-                            let _ = tx.send(Event::Sentence(line.to_owned()));
+                        pending.push_str(&String::from_utf8_lossy(&buf[..n]));
+                        while let Some(nl) = pending.find('\n') {
+                            let line: String = pending.drain(..=nl).collect::<String>().trim_end_matches(['\r', '\n']).to_owned();
+                            if !line.is_empty() {
+                                let _ = tx.send(Event::Sentence(line));
+                            }
+                        }
+                        if pending.len() > 64 * 1024 {
+                            pending.clear(); // no newline in 64 KiB; drop garbage
                         }
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}

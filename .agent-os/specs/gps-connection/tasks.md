@@ -9,8 +9,8 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [x] B4 clear `fix` on Lost/Error/Disconnect; gate `follow_fix` on `gps_live` + not-stale; gate Add-placemark on `is_live`
 - [x] B5 don't drop checksum-valid unsupported NMEA (`Err(Unsupported)`); bad checksum/malformed still rejected
 - [x] B6 separate `sentences`/`valid_sentences`; stale on last valid fix; `last_raw`+`last_valid` shown
-- [ ] B7 Baud probe requires checksum-valid NMEA, not `$GP` substring
-- [ ] B8 UDP reassemble split datagrams on newline boundaries
+- [x] B7 baud probe requires `nmea::parse_str(...).is_ok()`
+- [x] B8 UDP reassemble `pending` buffer; emit on `\n`; bound 64 KiB
 
 ## Gaps
 - [ ] G1 List all serial ports (Pci/Bluetooth/Unknown), USB first; free-text device; not USB-only
