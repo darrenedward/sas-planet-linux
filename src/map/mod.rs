@@ -1,0 +1,7 @@
+pub mod decode;
+pub mod painter;
+pub mod textures;
+pub mod viewport;
+
+/// Colour behind tiles that have not arrived yet.
+pub const BACKGROUND: eframe::egui::Color32 = eframe::egui::Color32::from_rgb(34, 46, 58);

@@ -1,0 +1,32 @@
+mod app;
+mod config;
+mod geo;
+mod map;
+mod sources;
+mod storage;
+mod ui;
+
+use eframe::egui;
+
+fn main() -> eframe::Result<()> {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    let cfg = match config::Config::load_or_create() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("config: {e:#}");
+            std::process::exit(1);
+        }
+    };
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 800.0])
+            .with_min_inner_size([640.0, 480.0])
+            .with_title("SAS.Planet"),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "SAS.Planet",
+        options,
+        Box::new(move |_cc| Ok(Box::new(app::App::new(&cfg)?))),
+    )
+}

@@ -1,0 +1,30 @@
+[package]
+name = "sas-planet"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Linux chart viewer and tile downloader for SAS.Planet map sources (Navionics, ESRI, OpenSeaMap)"
+repository = "https://github.com/sasgis/sas.planet.src"
+
+[dependencies]
+anyhow = "1"
+crossbeam-channel = "0.5"
+dirs = "5"
+encoding_rs = "0.8"
+eframe = { version = "0.31", default-features = true }
+env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+log = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+rust-ini = "0.21"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
