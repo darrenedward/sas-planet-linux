@@ -8,6 +8,15 @@ use eframe::egui::Context;
 use std::collections::HashSet;
 use std::path::Path;
 
+/// One tile the downloader resolved this frame.
+#[derive(Debug, Clone, Copy)]
+pub struct Arrival {
+    pub source: usize,
+    pub tile: TileId,
+    pub ok: bool,
+    pub bytes: u64,
+}
+
 /// The UI side of the download pipeline: deduplicates requests, tracks what is
 /// in flight or has failed, and turns arrived tiles into textures.
 pub struct Loader {
@@ -43,8 +52,17 @@ impl Loader {
     /// Queues a tile unless it is already in flight or has failed. Returns
     /// `true` when a new request was sent.
     pub fn request(&mut self, source: usize, tile: TileId) -> bool {
+        if self.failed.contains(&(source, tile)) {
+            return false;
+        }
+        self.request_raw(source, tile)
+    }
+
+    /// Like [`request`](Self::request) but retries tiles that failed before;
+    /// region downloads use it so one 404 does not abort an area.
+    pub fn request_raw(&mut self, source: usize, tile: TileId) -> bool {
         let key = (source, tile);
-        if self.pending.contains(&key) || self.failed.contains(&key) {
+        if self.pending.contains(&key) {
             return false;
         }
         self.pending.insert(key);
@@ -52,12 +70,13 @@ impl Loader {
         true
     }
 
-    /// Moves every arrived tile into the texture cache; returns how many.
-    pub fn drain(&mut self, textures: &mut TextureCache, ctx: &Context) -> usize {
-        let mut arrived = 0;
+    /// Moves every arrived tile into the texture cache; returns the arrivals
+    /// so region jobs can count them.
+    pub fn drain(&mut self, textures: &mut TextureCache, ctx: &Context) -> Vec<Arrival> {
+        let mut arrived = Vec::new();
         while let Ok(resp) = self.responses.try_recv() {
-            arrived += 1;
             let key = (resp.source, resp.tile);
+            arrived.push(Arrival { source: resp.source, tile: resp.tile, ok: resp.result.is_ok(), bytes: resp.bytes as u64 });
             self.pending.remove(&key);
             match resp.result {
                 Ok(image) => {

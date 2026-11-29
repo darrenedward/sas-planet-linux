@@ -1,7 +1,9 @@
+pub mod export;
 pub mod mbtiles;
 
 use crate::geo::TileId;
 use anyhow::Result;
+
 use mbtiles::Mbtiles;
 use std::path::{Path, PathBuf};
 
@@ -49,6 +51,13 @@ impl PackSet {
             }
         }
         Ok(None)
+    }
+
+    /// Registers an MBTiles file the user opened explicitly.
+    pub fn add(&mut self, source_id: &str, path: &Path) -> Result<()> {
+        let pack = Pack::open(source_id, path)?;
+        self.packs.push(pack);
+        Ok(())
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Pack> {

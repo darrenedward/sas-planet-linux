@@ -1,0 +1,155 @@
+use super::{App, Tool};
+use eframe::egui;
+
+const KEYBOARD_PAN: f32 = 120.0;
+
+impl App {
+    /// Wheel/keyboard zoom centres on the pointer unless Zoom to Cursor is off.
+    pub(crate) fn zoom_anchor(&self) -> egui::Pos2 {
+        if self.cfg.ui.zoom_to_cursor {
+            if let Some(p) = self.pointer_over_map() {
+                return self.relative(p);
+            }
+        }
+        let half = self.viewport.half();
+        egui::pos2(half.x, half.y)
+    }
+
+    fn pointer_over_map(&self) -> Option<egui::Pos2> {
+        let p = self.pointer?;
+        self.map_rect.contains(p).then_some(p)
+    }
+
+    fn relative(&self, p: egui::Pos2) -> egui::Pos2 {
+        let d = p - self.map_rect.min;
+        egui::pos2(d.x, d.y)
+    }
+
+    pub(crate) fn follow_fix(&mut self) {
+        if !self.cfg.ui.follow_gps && !self.cfg.ui.centered_gps {
+            return;
+        }
+        let Some(fix) = self.gps_fix().filter(|f| f.valid) else { return };
+        if self.cfg.ui.centered_gps {
+            self.viewport.set_center(fix.position());
+            return;
+        }
+        let screen = self.viewport.screen;
+        let margin = screen * 0.1;
+        let inner = egui::Rect::from_min_size(egui::pos2(margin.x, margin.y), screen - 2.0 * margin);
+        if !inner.contains(self.viewport.lonlat_to_screen(fix.position())) {
+            self.viewport.set_center(fix.position());
+        }
+    }
+
+    pub(crate) fn handle_input(&mut self, ctx: &egui::Context, resp: &egui::Response) {
+        self.pointer = ctx.input(|i| i.pointer.latest_pos());
+        let pos = self.pointer_over_map().map(|p| self.relative(p));
+        let lonlat = pos.map(|p| self.viewport.screen_to_lonlat(p));
+        match self.tool {
+            Tool::Move => {
+                if resp.dragged() {
+                    self.viewport.pan_by(resp.drag_delta());
+                }
+            }
+            Tool::RectSelect => {
+                if resp.drag_started() {
+                    self.drag_start = lonlat;
+                }
+                if resp.dragged() {
+                    if let (Some(start), Some(now)) = (self.drag_start, lonlat) {
+                        let sel = crate::map::selection::Selection::between(start, now);
+                        if !sel.is_empty() {
+                            self.selection = Some(sel);
+                        }
+                    }
+                }
+                if resp.drag_stopped() {
+                    if let Some(sel) = self.selection {
+                        self.set_selection(sel);
+                        self.win.selection_manager = true;
+                    }
+                    self.drag_start = None;
+                }
+            }
+        }
+        if resp.hovered() {
+            let (scroll, pinch) = ctx.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let anchor = self.zoom_anchor();
+            if scroll != 0.0 {
+                self.viewport.zoom_by(2f32.powf(scroll / 300.0), anchor);
+            }
+            if pinch != 1.0 {
+                self.viewport.zoom_to(self.viewport.zoom + pinch.log2(), anchor);
+            }
+        }
+        self.mouse = lonlat;
+        self.handle_keys(ctx);
+    }
+
+    fn handle_keys(&mut self, ctx: &egui::Context) {
+        let (ctrl, none) = (egui::Modifiers::CTRL, egui::Modifiers::NONE);
+        if ctx.input_mut(|i| {
+            i.consume_key(none, egui::Key::Plus) | i.consume_key(none, egui::Key::Equals) | i.consume_key(none, egui::Key::PageUp)
+        }) {
+            self.zoom_step(1.0);
+        }
+        if ctx.input_mut(|i| i.consume_key(none, egui::Key::Minus) | i.consume_key(none, egui::Key::PageDown)) {
+            self.zoom_step(-1.0);
+        }
+        if ctx.input_mut(|i| i.consume_key(none, egui::Key::Home)) {
+            self.fit_to_packs();
+        }
+        if ctx.input_mut(|i| i.consume_key(none, egui::Key::F11)) {
+            crate::ui::menu::toggle_fullscreen(ctx);
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::I)) {
+            self.cfg.ui.night_mode = !self.cfg.ui.night_mode;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::G)) {
+            self.win.go_to = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::G)) {
+            if self.gps_live() {
+                self.gps_disconnect();
+            } else {
+                self.gps_connect(None, None);
+            }
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::T)) {
+            self.cfg.ui.show_gps_track = !self.cfg.ui.show_gps_track;
+        }
+        for (key, mode) in [
+            (egui::Key::F5, crate::sources::DownloadMode::CacheOnly),
+            (egui::Key::F6, crate::sources::DownloadMode::InternetOnly),
+            (egui::Key::F7, crate::sources::DownloadMode::CacheAndInternet),
+        ] {
+            if ctx.input_mut(|i| i.consume_key(ctrl, key)) {
+                self.set_download_mode(mode);
+            }
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::SHIFT, egui::Key::Z)) {
+            self.select_visible();
+            self.win.selection_manager = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::SHIFT, egui::Key::R)) {
+            self.set_tool(Tool::RectSelect);
+            self.win.selection_manager = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::SHIFT, egui::Key::L)) {
+            let sel = self.last_selection.unwrap_or_default();
+            self.set_selection(sel);
+            self.win.selection_manager = true;
+        }
+        let (pan_x, pan_y) = ctx.input_mut(|i| {
+            let left = i.consume_key(none, egui::Key::ArrowLeft);
+            let right = i.consume_key(none, egui::Key::ArrowRight);
+            let up = i.consume_key(none, egui::Key::ArrowUp);
+            let down = i.consume_key(none, egui::Key::ArrowDown);
+            (right as i32 - left as i32, down as i32 - up as i32)
+        });
+        if pan_x != 0 || pan_y != 0 {
+            self.viewport.pan_by(egui::vec2(pan_x as f32 * KEYBOARD_PAN, pan_y as f32 * KEYBOARD_PAN));
+        }
+    }
+}

@@ -101,6 +101,41 @@ impl Mbtiles {
         Ok(())
     }
 
+    /// Calls `f` for every tile of the `tiles` table inside the inclusive
+    /// column/row range at zoom `z`, with the rows in TMS order as stored.
+    pub fn for_tiles_in_range(
+        &self,
+        z: u8,
+        x0: i64,
+        x1: i64,
+        row_lo: i64,
+        row_hi: i64,
+        mut f: impl FnMut(TileId, &[u8]) -> Result<()>,
+    ) -> Result<()> {
+        let mut stmt = self.conn.prepare(
+            "SELECT tile_column, tile_row, tile_data FROM tiles
+             WHERE zoom_level = ?1 AND tile_column BETWEEN ?2 AND ?3 AND tile_row BETWEEN ?4 AND ?5",
+        )?;
+        let rows = stmt.query_map(params![z as i64, x0, x1, row_lo, row_hi], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?))
+        })?;
+        for row in rows {
+            let (x, tms_row, data) = row?;
+            let y = (1i64 << z) - 1 - tms_row;
+            if y < 0 {
+                continue;
+            }
+            f(TileId::new(z, x as u32, y as u32), &data)?;
+        }
+        Ok(())
+    }
+
+    /// Reclaims space after a bulk write; cheap on a fresh export file.
+    pub fn vacuum(&self) -> Result<()> {
+        self.conn.execute_batch("VACUUM")?;
+        Ok(())
+    }
+
     /// Smallest and largest zoom levels present in the file.
     pub fn zoom_range(&self) -> Result<Option<(u8, u8)>> {
         let range: Option<(Option<i64>, Option<i64>)> = self.conn.query_row(

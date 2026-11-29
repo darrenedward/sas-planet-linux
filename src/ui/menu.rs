@@ -21,10 +21,13 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
 fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
         if ui.button("Open...").clicked() {
-            app.notice("Open (KML/GPX/MBTiles import) is not implemented yet");
+            app.notice("Open (KML/GPX import) is not implemented yet");
             ui.close_menu();
         }
-        disabled(ui, "Open Offline Map...");
+        if ui.button("Open Offline Map...").clicked() {
+            app.win.open_offline = true;
+            ui.close_menu();
+        }
         ui.separator();
         if ui.button("Zoom In\tPgUp").clicked() {
             app.zoom_step(1.0);
@@ -41,18 +44,40 @@ fn operations(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Distance Calculation\tCtrl+R");
         disabled(ui, "Circle Calculation");
         egui::menu::menu_button(ui, "Selection Manager", |ui| {
-            for item in [
-                "Rectangular Selection",
-                "Polygonal Selection",
-                "Polyline Selection",
-                "By Coordinates",
-                "Visible Area\tCtrl+Shift+Z",
-                "Last Selection\tCtrl+Shift+L",
-                "Edit Last Selection",
-                "Load from File",
-            ] {
-                disabled(ui, item);
+            if ui.button("Selection Manager...").clicked() {
+                app.win.selection_manager = true;
+                ui.close_menu();
             }
+            ui.separator();
+            if ui.button("Rectangular Selection	Ctrl+Shift+R").clicked() {
+                app.set_tool(crate::app::Tool::RectSelect);
+                app.win.selection_manager = true;
+                ui.close_menu();
+            }
+            disabled(ui, "Polygonal Selection");
+            disabled(ui, "Polyline Selection");
+            if ui.button("By Coordinates").clicked() {
+                app.win.by_coordinates = true;
+                ui.close_menu();
+            }
+            if ui.button("Visible Area	Ctrl+Shift+Z").clicked() {
+                app.select_visible();
+                app.win.selection_manager = true;
+                ui.close_menu();
+            }
+            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection	Ctrl+Shift+L")).clicked() {
+                let sel = app.last_selection.unwrap_or_default();
+                app.set_selection(sel);
+                app.win.selection_manager = true;
+                ui.close_menu();
+            }
+            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Edit Last Selection")).clicked() {
+                let sel = app.last_selection.unwrap_or_default();
+                app.set_selection(sel);
+                app.set_tool(crate::app::Tool::RectSelect);
+                ui.close_menu();
+            }
+            disabled(ui, "Load from File");
         });
         if ui.button("Cache Manager").clicked() {
             app.win.cache_info = true;

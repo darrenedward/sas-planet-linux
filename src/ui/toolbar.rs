@@ -4,9 +4,13 @@ use eframe::egui::{self, RichText, Ui};
 /// The two SAS.Planet toolbars (Main + Sources + Zoom) as one row.
 pub fn bar(ui: &mut Ui, app: &mut App) {
     ui.horizontal(|ui| {
+        if ui.add(egui::Button::new(RichText::new("Move")).selected(app.tool == crate::app::Tool::Move).min_size(egui::vec2(44.0, 0.0))).on_hover_text("Move map (drag)").clicked() {
+            app.set_tool(crate::app::Tool::Move);
+        }
+        if ui.add(egui::Button::new(RichText::new("Rect")).selected(app.tool == crate::app::Tool::RectSelect).min_size(egui::vec2(44.0, 0.0))).on_hover_text("Rectangular selection: drag on the map, then Operations ▸ Selection Manager (Ctrl+Shift+R)").clicked() {
+            app.set_tool(crate::app::Tool::RectSelect);
+        }
         ui.add_enabled_ui(false, |ui| {
-            tool(ui, "Move", "Move map (drag)");
-            tool(ui, "Rect", "Rectangular selection");
             tool(ui, "Dist", "Distance calculation");
             tool(ui, "Circle", "Circle calculation");
         });

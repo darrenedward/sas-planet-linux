@@ -39,6 +39,8 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     layers(ctx, app);
     cache_info(ctx, app);
     command_line(ctx, app);
+    by_coordinates(ctx, app);
+    open_offline(ctx, app);
 }
 
 fn go_to(ctx: &egui::Context, app: &mut App) {
@@ -322,5 +324,90 @@ fn command_line(ctx: &egui::Context, app: &mut App) {
     });
     if !open {
         app.win.command_line = false;
+    }
+}
+
+fn by_coordinates(ctx: &egui::Context, app: &mut App) {
+    if !app.win.by_coordinates {
+        return;
+    }
+    let mut open = true;
+    let sel = app.selection.unwrap_or_else(|| {
+        let c = app.viewport.center;
+        crate::map::selection::Selection::new(c.lon - 0.1, c.lat - 0.1, c.lon + 0.1, c.lat + 0.1)
+    });
+    if app.forms.coords == [0.0; 4] {
+        app.forms.coords = [sel.west, sel.south, sel.east, sel.north];
+    }
+    egui::Window::new("Selection by Coordinates")
+        .id(egui::Id::new("by-coordinates"))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            let c = &mut app.forms.coords;
+            egui::Grid::new("coord-grid").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+                ui.label("West"); ui.add(egui::DragValue::new(&mut c[0]).speed(0.002).range(-180.0..=180.0)); ui.end_row();
+                ui.label("South"); ui.add(egui::DragValue::new(&mut c[1]).speed(0.002).range(-85.0..=85.0)); ui.end_row();
+                ui.label("East"); ui.add(egui::DragValue::new(&mut c[2]).speed(0.002).range(-180.0..=180.0)); ui.end_row();
+                ui.label("North"); ui.add(egui::DragValue::new(&mut c[3]).speed(0.002).range(-85.0..=85.0)); ui.end_row();
+            });
+            ui.label("Degrees, WGS 84.");
+            ui.horizontal(|ui| {
+                if ui.button("Select").clicked() {
+                    let c = app.forms.coords;
+                    app.set_selection(crate::map::selection::Selection::new(c[0], c[1], c[2], c[3]));
+                    app.win.by_coordinates = false;
+                    app.win.selection_manager = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    app.win.by_coordinates = false;
+                }
+            });
+        });
+    if !open {
+        app.win.by_coordinates = false;
+    }
+}
+
+fn open_offline(ctx: &egui::Context, app: &mut App) {
+    if !app.win.open_offline {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("Open Offline Map")
+        .id(egui::Id::new("open-offline"))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.label("View an MBTiles file as if it were downloaded cache. This is for checking a chart; the app normally works from its own cache.");
+            ui.horizontal(|ui| {
+                ui.label("File");
+                ui.add(egui::TextEdit::singleline(&mut app.forms.offline_path).desired_width(420.0));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Treat as");
+                let current = app.sources.iter().find(|s| s.id == app.forms.offline_source).map(|s| s.name.clone()).unwrap_or_default();
+                egui::ComboBox::from_id_salt("offline-source").selected_text(current).show_ui(ui, |ui| {
+                    for s in app.sources.iter().filter(|s| !s.overlay) {
+                        if ui.selectable_label(app.forms.offline_source == s.id, &s.name).clicked() {
+                            app.forms.offline_source = s.id.clone();
+                        }
+                    }
+                });
+                if ui.button("Open").clicked() {
+                    let path = app.forms.offline_path.clone();
+                    let source = app.forms.offline_source.clone();
+                    app.open_offline_map(&path, &source);
+                    app.win.open_offline = false;
+                }
+                if ui.button("Cancel").clicked() {
+                    app.win.open_offline = false;
+                }
+            });
+        });
+    if !open {
+        app.win.open_offline = false;
     }
 }

@@ -1,6 +1,7 @@
 pub mod decode;
 pub mod overlay;
 pub mod painter;
+pub mod selection;
 pub mod textures;
 pub mod viewport;
 

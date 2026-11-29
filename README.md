@@ -32,6 +32,14 @@ src/ui         SAS.Planet-style menu bar (from the Delphi TBXMainMenu tree), too
 src/app        application state, input, config persistence
 ```
 
+## The SAS.Planet workflow: Selection Manager
+
+1. **Operations ▸ Selection Manager ▸ Rectangular Selection** (or the **Rect** toolbar button, `Ctrl+Shift+R`), then drag a box on the chart. **Visible Area** (`Ctrl+Shift+Z`) selects what is on screen; **By Coordinates** takes W/S/E/N.
+2. In the **Selection Manager** window pick the zoom range (defaults to the current zoom) and press **Download selection**. Tiles are fetched from the current map source into the per-source cache in `~/.cache/sas-planet/<source>.mbtiles`, with progress, failure count and Cancel.
+3. Type a title (e.g. `Cook Strait`), check the folder (`~/Charts`), press **Export selection**. The result is `~/Charts/<Title>.<Source>.Z<min>-Z<max>.mbtiles` with OpenCPN-style metadata (`bounds`, `minzoom`/`maxzoom`, `format`, `scheme=tms`, `center`, attribution) — the same naming your existing charts use.
+
+`~/Charts` is therefore an *output* folder. To look at an existing chart, use **Operations ▸ Open Offline Map...**; nothing there is read automatically.
+
 ## Keys and mice
 
 Drag to pan · wheel to zoom (around the pointer) · `+`/`-`/PgUp/PgDn zoom · arrows pan ·
@@ -48,7 +56,8 @@ file per source in the cache dir.
 
 ## Not yet ported
 
-Region selection and batch export to MBTiles/PMTiles, KML/GPX import, grids, distance
-tools, the remaining scripted `.zmp` sources, and the current Navionics key flow (the
+Polygon/polyline selections, PMTiles export, KML/GPX import, grids, distance tools,
+the remaining scripted `.zmp` sources, and the current Navionics key flow (the
 2021 release's `get_key` endpoint answers 401; the token code lives in
-`src/sources/navionics.rs` and mirrors the SAS.Planet script one-to-one).
+`src/sources/navionics.rs` and mirrors the SAS.Planet script one-to-one, so porting the
+current script is a one-file change).

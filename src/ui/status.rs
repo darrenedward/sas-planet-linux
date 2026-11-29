@@ -21,6 +21,10 @@ pub fn bar(ui: &mut Ui, app: &App) {
                 ui.label(RichText::new(format!("GPS: {}", state.label())).monospace().small());
                 ui.separator();
             }
+            if let Some(sel) = app.selection {
+                ui.label(RichText::new(sel.describe()).monospace().small()).on_hover_text("Selection");
+                ui.separator();
+            }
             if let Some(m) = app.mouse {
                 let mpp = mercator::metres_per_pixel(m.lat, app.viewport.level()) / app.viewport.scale() as f64;
                 ui.label(RichText::new(format!("X {:.5}  Y {:.5}  {:.2} m/px", m.lon, m.lat, mpp)).monospace().small());

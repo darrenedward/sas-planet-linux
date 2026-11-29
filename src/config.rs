@@ -1,7 +1,7 @@
 use crate::sources::navionics::{DepthUnits, NavionicsOptions};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,6 +27,8 @@ pub struct General {
     pub workers: usize,
     /// Optional folder of SAS.Planet `.zmp` map sources to load as templates.
     pub maps_dir: Option<String>,
+    /// Where Selection Manager exports MBTiles charts for OpenCPN.
+    pub export_dir: String,
 }
 
 impl Default for General {
@@ -38,6 +40,7 @@ impl Default for General {
             base_source: "navionics".into(),
             workers: 3,
             maps_dir: None,
+            export_dir: "~/Charts".into(),
         }
     }
 }
@@ -209,7 +212,7 @@ impl Default for Config {
             navionics: NavionicsConfig::default(),
             gps: GpsConfig::default(),
             ui: UiConfig::default(),
-            packs: discover_packs(),
+            packs: Vec::new(),
             favorites: Vec::new(),
             placemarks: Vec::new(),
         }
@@ -266,50 +269,15 @@ pub fn expand_tilde(path: &str) -> PathBuf {
     }
 }
 
-/// MBTiles already on disk under `~/Charts`, matched to a source by name.
-fn discover_packs() -> Vec<PackConfig> {
-    let Some(home) = dirs::home_dir() else { return Vec::new() };
-    let dirs_to_scan = [home.join("Charts")];
-    let mut out = Vec::new();
-    for dir in dirs_to_scan {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if !is_mbtiles(&path) {
-                continue;
-            }
-            let Some(source) = source_for_name(&path.to_string_lossy()) else { continue };
-            out.push(PackConfig { path, source: source.to_owned() });
-        }
-    }
-    out.sort_by(|a, b| a.path.cmp(&b.path));
-    out
-}
-
-fn is_mbtiles(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("mbtiles")).unwrap_or(false)
-}
-
-fn source_for_name(name: &str) -> Option<&'static str> {
-    let lower = name.to_ascii_lowercase();
-    if lower.contains("sonarchart") {
-        Some("navionics_sonar")
-    } else if lower.contains("navionics") {
-        Some("navionics")
-    } else {
-        None
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn packs_map_by_name() {
-        assert_eq!(source_for_name("/x/Napier.Navionics Marine Charts.Z10-Z24.mbtiles"), Some("navionics"));
-        assert_eq!(source_for_name("/x/Cook Strait.Navionics SonarChart.Z12-Z22.mbtiles"), Some("navionics_sonar"));
-        assert_eq!(source_for_name("/x/other.mbtiles"), None);
+    fn export_dir_expands() {
+        let cfg = Config::default();
+        assert_eq!(expand_tilde(&cfg.general.export_dir), dirs::home_dir().unwrap().join("Charts"));
+        assert!(cfg.packs.is_empty());
     }
 
     #[test]

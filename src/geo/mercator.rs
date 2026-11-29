@@ -27,6 +27,15 @@ pub fn tile_origin(tile: TileId) -> (f64, f64) {
     (tile.x as f64 * TILE_SIZE, tile.y as f64 * TILE_SIZE)
 }
 
+/// North-west and south-east corners of `tile`.
+pub fn tile_bounds(tile: TileId) -> (LonLat, LonLat) {
+    let (x, y) = tile_origin(tile);
+    (
+        world_to_lonlat(x, y, tile.z),
+        world_to_lonlat(x + TILE_SIZE, y + TILE_SIZE, tile.z),
+    )
+}
+
 /// Ground resolution in metres per pixel at `lat` and zoom `z` (WGS84 equatorial radius).
 pub fn metres_per_pixel(lat: f64, z: u8) -> f64 {
     let cos = lat.to_radians().cos();

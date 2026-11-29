@@ -3,6 +3,7 @@ pub mod gps_panel;
 pub mod layers_panel;
 pub mod menu;
 pub mod minimap;
+pub mod selection_manager;
 pub mod status;
 pub mod toolbar;
 
