@@ -55,13 +55,15 @@ pub struct GpsSnapshot {
     pub fix: Option<Fix>,
     pub trail_len: usize,
     pub sentences: u64,
+    pub valid_sentences: u64,
     pub last_sentence: Option<Instant>,
+    pub last_valid: Option<Instant>,
     pub last_error: Option<String>,
 }
 
 impl GpsSnapshot {
     pub fn is_stale(&self, timeout: std::time::Duration) -> bool {
-        match self.last_sentence {
+        match self.last_valid { // B6: stale on last *valid* fix, not last raw line
             Some(t) => t.elapsed() > timeout,
             None => self.status.is_live(),
         }
@@ -75,7 +77,9 @@ impl GpsState {
             fix: self.fix.clone(),
             trail_len: self.trail.len(),
             sentences: self.sentences,
+            valid_sentences: self.valid_sentences,
             last_sentence: self.last_sentence,
+            last_valid: self.last_valid,
             last_error: self.last_error.clone(),
         }
     }
@@ -197,6 +201,7 @@ impl Service {
                 if let Ok(mut s) = self.state.lock() {
                     s.fix = None; // B4
                     s.last_sentence = None;
+                    s.last_valid = None;
                 }
             }
             Command::ClearTrail => {
@@ -225,7 +230,7 @@ impl Service {
             Event::Sentence(line) => {
                 let now = Instant::now();
                 let Ok(mut s) = self.state.lock() else { return };
-                s.sentences += 1;
+                s.sentences += 1; // raw count (B6)
                 s.last_sentence = Some(now);
                 let mut fix = s.fix.clone().unwrap_or_default();
                 let update = parse_line(&line, &mut fix);
@@ -233,10 +238,12 @@ impl Service {
                     s.push_trail(fix.position());
                 }
                 if update != Update::None {
+                    s.valid_sentences += 1; // B6: checksum-valid + useful
+                    s.last_valid = Some(now);
                     s.fix = Some(fix);
                 }
                 drop(s);
-                if self.cfg.log {
+                if self.cfg.log && update != Update::None { // B9: log only valid NMEA
                     self.log_line(&line);
                 }
             }

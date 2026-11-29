@@ -18,6 +18,10 @@ pub struct Fix {
     pub date: Option<String>,
     pub fix_type: String,
     pub valid: bool,
+    // G4: extra NMEA data the `nmea` crate exposes (B5).
+    pub vdop: Option<f32>,
+    pub pdop: Option<f32>,
+    pub geoid_separation_m: Option<f32>,
 }
 
 impl Fix {
@@ -61,7 +65,9 @@ pub struct GpsState {
     pub fix: Option<Fix>,
     pub trail: VecDeque<LonLat>,
     pub sentences: u64,
+    pub valid_sentences: u64,
     pub last_sentence: Option<Instant>,
+    pub last_valid: Option<Instant>,
     pub last_error: Option<String>,
 }
 
@@ -74,7 +80,9 @@ impl Default for GpsState {
             fix: None,
             trail: VecDeque::new(),
             sentences: 0,
+            valid_sentences: 0,
             last_sentence: None,
+            last_valid: None,
             last_error: None,
         }
     }

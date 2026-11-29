@@ -40,7 +40,9 @@ fn status_window(ctx: &egui::Context, app: &mut App) {
                 ui.label("Fix"); ui.label(if fix.fix_type.is_empty() { "—".into() } else { fix.fix_type.clone() }); ui.end_row();
                 ui.label("Time (UTC)"); ui.label(fix.time.clone().unwrap_or_else(|| "—".into())); ui.end_row();
                 ui.label("Trail points"); ui.label(state.trail_len.to_string()); ui.end_row();
-                ui.label("Sentences"); ui.label(state.sentences.to_string()); ui.end_row();
+                ui.label("Sentences"); ui.label(format!("{} ({} valid)", state.sentences, state.valid_sentences)); ui.end_row();
+                ui.label("Last raw"); ui.label(state.last_sentence.map(|t| format!("{:.1}s ago", t.elapsed().as_secs_f64())).unwrap_or_else(|| "—".into())); ui.end_row();
+                ui.label("Last valid"); ui.label(state.last_valid.map(|t| format!("{:.1}s ago", t.elapsed().as_secs_f64())).unwrap_or_else(|| "—".into())); ui.end_row();
             });
             if let Some(err) = &state.last_error {
                 ui.colored_label(egui::Color32::from_rgb(180, 40, 40), err);

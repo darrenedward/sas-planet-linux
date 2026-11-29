@@ -16,8 +16,12 @@ pub fn parse_line(line: &str, fix: &mut Fix) -> Update {
         return Update::None;
     }
     let mut parser = nmea::Nmea::default();
-    if parser.parse(line).is_err() {
-        return Update::None;
+    match parser.parse(line) {
+        Ok(_) => {}
+        // B5: a checksum-valid sentence `nmea` doesn't merge into `Nmea`
+        // (e.g. HDT/GST/VHW/ZDA) is NOT dropped; it just has nothing to add.
+        Err(nmea::Error::Unsupported(_)) => {}
+        Err(_) => return Update::None, // bad checksum / non-ASCII / malformed
     }
     let mut update = Update::None;
     if let (Some(lat), Some(lon)) = (parser.latitude, parser.longitude) {
@@ -56,6 +60,16 @@ pub fn parse_line(line: &str, fix: &mut Fix) -> Update {
     }
     if let Some(d) = parser.fix_date {
         fix.date = Some(d.format("%d%m%y").to_string());
+    }
+    // G4: more NMEA fields from `nmea::Nmea` (GSA/GSV), previously ignored.
+    if let Some(v) = parser.vdop {
+        fix.vdop = Some(v);
+    }
+    if let Some(p) = parser.pdop {
+        fix.pdop = Some(p);
+    }
+    if let Some(g) = parser.geoid_separation {
+        fix.geoid_separation_m = Some(g);
     }
     update
 }
