@@ -21,7 +21,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [x] G6 invalidate on loss [B4] + `last_valid` staleness; `Fix.received` folded into `GpsState.last_valid`
 - [x] G7 trail min-distance ~1m + duplicate + bound
 - [x] G8 `Command::SendNmea` + `app.gps_send_nmea` + serial `try_clone` writer + UI; (UDP-out not)
-- [x] G9 log only valid; per-day file; **rotation/size cap still open**
+- [x] G9 log only valid; per-day file; 5 MB size-cap rotate one `.1`
 - [x] G10 `last_raw` + show raw line; proprietary/unknown not error
 
 ## Infra

@@ -289,6 +289,17 @@ impl Service {
             let path = self.log_dir.join(format!("gps-{stamp}.log"));
             self.logger = OpenOptions::new().create(true).append(true).open(path).ok();
         }
+        // G9 rotation: cap size; keep one rotated copy.
+        const MAX_BYTES: u64 = 5 * 1024 * 1024;
+        let too_big = self.logger.as_ref().and_then(|f| f.metadata().ok()).map(|m| m.len()).unwrap_or(0) >= MAX_BYTES;
+        if too_big {
+            let stamp = chrono_date();
+            let cur = self.log_dir.join(format!("gps-{stamp}.log"));
+            let rot = self.log_dir.join(format!("gps-{stamp}.log.1"));
+            drop(self.logger.take());
+            let _ = std::fs::rename(&cur, &rot);
+            self.logger = OpenOptions::new().create(true).append(true).open(cur).ok();
+        }
         if let Some(f) = self.logger.as_mut() {
             let _ = writeln!(f, "{line}");
         }
