@@ -81,37 +81,36 @@ fn gps_button(ui: &mut Ui, app: &mut App) {
     }
 }
 
-/// SAS.Planet's left zoom control: + / slider / − with the level underneath.
+/// SAS.Planet's Zoom toolbar: a narrow rail docked to the left edge of the
+/// window with +, a vertical slider, − and the zoom level.
 pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
-    egui::Area::new(egui::Id::new("zoom-bar"))
-        .anchor(egui::Align2::LEFT_TOP, egui::vec2(8.0, 8.0))
-        .order(egui::Order::Foreground)
+    egui::SidePanel::left("zoom-rail")
+        .exact_width(40.0)
+        .resizable(false)
+        .frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(egui::Margin::symmetric(2, 6)))
         .show(ctx, |ui| {
-            egui::Frame::popup(ui.style())
-                .fill(egui::Color32::from_white_alpha(200))
-                .show(ui, |ui| {
-                    ui.vertical_centered_justified(|ui| {
-                        if ui.small_button("+").on_hover_text("Zoom in (PgUp)").clicked() {
-                            app.zoom_step(1.0);
-                        }
-                        let mut z = app.viewport.zoom;
-                        ui.add_space(4.0);
-                        let resp = ui.add(
-                            egui::Slider::new(&mut z, 0.0..=24.0)
-                                .vertical()
-                                .show_value(false)
-                                .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.4 }),
-                        );
-                        ui.add_space(4.0);
-                        if resp.changed() {
-                            let half = app.viewport.half();
-                            app.viewport.zoom_to(z, egui::pos2(half.x, half.y));
-                        }
-                        if ui.small_button("−").on_hover_text("Zoom out (PgDn)").clicked() {
-                            app.zoom_step(-1.0);
-                        }
-                        ui.label(RichText::new(format!("z{}", app.viewport.level())).monospace());
-                    });
-                });
+            ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+                ui.set_width(32.0);
+                if ui.add_sized([32.0, 22.0], egui::Button::new("+")).on_hover_text("Zoom in (PgUp)").clicked() {
+                    app.zoom_step(1.0);
+                }
+                let mut z = app.viewport.zoom;
+                ui.add_space(4.0);
+                let resp = ui.add(
+                    egui::Slider::new(&mut z, 0.0..=24.0)
+                        .vertical()
+                        .show_value(false)
+                        .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.4 }),
+                );
+                ui.add_space(4.0);
+                if resp.changed() {
+                    let half = app.viewport.half();
+                    app.viewport.zoom_to(z, egui::pos2(half.x, half.y));
+                }
+                if ui.add_sized([32.0, 22.0], egui::Button::new("−")).on_hover_text("Zoom out (PgDn)").clicked() {
+                    app.zoom_step(-1.0);
+                }
+                ui.label(RichText::new(format!("z{}", app.viewport.level())).monospace());
+            });
         });
 }

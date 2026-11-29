@@ -1,9 +1,8 @@
 use anyhow::{anyhow, Context, Result};
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::path::Path;
+use std::time::{Duration, Instant};
 
-/// Depth units of the Navionics `LAYERS` config.
+/// Depth units of the Navionics `du` parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DepthUnits {
     Meters,
@@ -21,128 +20,152 @@ impl DepthUnits {
     }
 }
 
-/// Everything that goes into the Navionics tile query string.
+/// Everything that goes into the Navionics tile query string, as the 2026
+/// SAS.Planet script builds it: `transparent=..&ugc=..&layer=..&du=..&sd=..&sa=..`.
 #[derive(Debug, Clone, Copy)]
 pub struct NavionicsOptions {
     pub units: DepthUnits,
-    /// Shallowest depth drawn in blue, in `units`.
+    /// Shallowest depth drawn in blue (`sd`), in `units`.
     pub safety_depth: f32,
-    /// SonarChart (user-generated bathymetry) instead of the official chart.
+    /// SonarChart (user-generated bathymetry, `layer=1`) instead of the official chart.
     pub sonar: bool,
     /// Transparent background, for painting over a satellite layer.
     pub transparent: bool,
-    /// Community icons (lights, reports) drawn on the chart.
+    /// Garmin ActiveCaptain community content (`ugc`).
     pub ugc: bool,
+    pub sa: bool,
 }
 
 impl Default for NavionicsOptions {
     fn default() -> Self {
-        Self {
-            units: DepthUnits::Meters,
-            safety_depth: 10.0,
-            sonar: false,
-            transparent: false,
-            ugc: false,
-        }
-    }
-}
-
-impl NavionicsOptions {
-    /// `LAYERS=config_<units>_<safety>_<sonar>` as the webapp expects it.
-    pub fn layers_param(&self) -> String {
-        let sonar = u8::from(self.sonar);
-        format!("config_{}_{:.2}_{}", self.units.code(), self.safety_depth, sonar)
-    }
-
-    pub fn query(&self) -> String {
-        format!(
-            "LAYERS={}&TRANSPARENT={}&UGC={}",
-            self.layers_param(),
-            flag(self.transparent),
-            flag(self.ugc)
-        )
+        Self { units: DepthUnits::Meters, safety_depth: 2.0, sonar: false, transparent: false, ugc: true, sa: false }
     }
 }
 
 fn flag(on: bool) -> &'static str {
-    if on { "TRUE" } else { "FALSE" }
+    if on { "true" } else { "false" }
 }
 
-pub const TILE_BASE: &str = "https://backend.navionics.com/tile/";
-const KEY_URL: &str =
-    "https://backend.navionics.com/tile/get_key/NAVIONICS_WEBAPP_P01/webapp.navionics.com";
-/// Refresh the key once it is older than half of its 24 h validity.
-const MAX_AGE: Duration = Duration::from_secs(12 * 60 * 60);
+fn format_depth(v: f32) -> String {
+    if (v - v.round()).abs() < 1e-3 {
+        format!("{}", v.round() as i32)
+    } else {
+        format!("{v:.1}")
+    }
+}
 
-/// Fetches and caches the `navtoken` the tile endpoint demands.
+impl NavionicsOptions {
+    pub fn query(&self) -> String {
+        format!(
+            "transparent={}&ugc={}&layer={}&du={}&sd={}&sa={}",
+            flag(self.transparent),
+            flag(self.ugc),
+            u8::from(self.sonar),
+            self.units.code(),
+            format_depth(self.safety_depth),
+            flag(self.sa)
+        )
+    }
+}
+
+pub const TILE_BASE: &str = "https://tile{s}.navionics.com/viewer/api/v1/tile/{z}/{x}/{y}";
+const TOKEN_URL: &str = "https://maps.garmin.com/marine/api/getNavionicsTokens";
+pub const REFERER: &str = "https://maps.garmin.com/";
+pub const ORIGIN: &str = "https://maps.garmin.com";
+/// Tokens live 10 minutes; refresh once they are older than half of that.
+const MAX_AGE: Duration = Duration::from_secs(5 * 60);
+
+/// Credentials the tile endpoint expects for every request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NavCreds {
+    pub config: String,
+    pub bearer: String,
+}
+
+/// `ServerNames=1,2,3,4,5`: requests spread over the five tile hosts.
+pub fn subdomain(x: u32, y: u32) -> u8 {
+    1 + ((x + y) % 5) as u8
+}
+
+pub fn tile_url(tile: crate::geo::TileId, options: &NavionicsOptions, creds: &NavCreds) -> String {
+    TILE_BASE
+        .replace("{s}", &subdomain(tile.x, tile.y).to_string())
+        .replace("{z}", &tile.z.to_string())
+        .replace("{x}", &tile.x.to_string())
+        .replace("{y}", &tile.y.to_string())
+        + &format!("?config={}&{}", creds.config, options.query())
+}
+
+/// Fetches and caches the token pair from Garmin's marine API, mirroring the
+/// nightly's `GetNavToken`.
 pub struct TokenManager {
-    path: PathBuf,
     client: reqwest::blocking::Client,
-    token: Option<(String, Instant)>,
+    creds: Option<(NavCreds, Instant)>,
+}
+
+impl Default for TokenManager {
+    fn default() -> Self {
+        Self {
+            client: reqwest::blocking::Client::builder()
+                .user_agent(super::user_agent())
+                .timeout(Duration::from_secs(20))
+                .build()
+                .expect("reqwest client"),
+            creds: None,
+        }
+    }
 }
 
 impl TokenManager {
-    pub fn new(cache_dir: &Path) -> Result<Self> {
-        fs::create_dir_all(cache_dir)?;
-        Ok(Self {
-            path: cache_dir.join("navionics.token"),
-            client: reqwest::blocking::Client::builder()
-                .user_agent(crate::sources::user_agent())
-                .timeout(Duration::from_secs(20))
-                .build()?,
-            token: None,
-        })
+    pub fn new(_cache_dir: &Path) -> Result<Self> {
+        Ok(Self::default())
     }
 
-    pub fn get(&mut self) -> Result<String> {
-        if let Some((value, at)) = &self.token {
+    pub fn get(&mut self) -> Result<NavCreds> {
+        if let Some((creds, at)) = &self.creds {
             if at.elapsed() < MAX_AGE {
-                return Ok(value.clone());
+                return Ok(creds.clone());
             }
         }
-        if let Ok(saved) = fs::read_to_string(&self.path) {
-            let mut parts = saved.splitn(2, '\n');
-            if let (Some(value), Some(stamp)) = (parts.next(), parts.next()) {
-                if let Ok(secs) = stamp.trim().parse::<u64>() {
-                    let age = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .saturating_sub(Duration::from_secs(secs));
-                    if !value.is_empty() && age < MAX_AGE {
-                        let value = value.trim().to_owned();
-                        self.token = Some((value.clone(), Instant::now() - age));
-                        return Ok(value);
-                    }
-                }
-            }
-        }
-        let value = self.fetch()?;
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-        let _ = fs::write(&self.path, format!("{value}\n{now}\n"));
-        self.token = Some((value.clone(), Instant::now()));
-        Ok(value)
+        let creds = self.fetch()?;
+        self.creds = Some((creds.clone(), Instant::now()));
+        Ok(creds)
     }
 
-    fn fetch(&self) -> Result<String> {
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
-        let url = format!("{KEY_URL}?_={stamp}123");
-        let resp = self
+    fn fetch(&self) -> Result<NavCreds> {
+        let response = self
             .client
-            .get(&url)
-            .header("Origin", "https://webapp.navionics.com")
-            .header("Referer", "https://webapp.navionics.com/")
+            .get(TOKEN_URL)
+            .header("Origin", ORIGIN)
+            .header("Referer", REFERER)
             .send()
-            .context("requesting Navionics key")?;
-        let status = resp.status();
-        let body = resp.text().unwrap_or_default().trim().to_owned();
-        if !status.is_success() {
-            return Err(anyhow!("Navionics key endpoint returned {status}: {body}"));
-        }
-        if body.is_empty() {
-            return Err(anyhow!("Navionics key endpoint returned an empty key"));
-        }
-        Ok(body)
+            .context("requesting Navionics tokens")?
+            .error_for_status()
+            .context("Navionics token endpoint")?;
+        let body = response.text().context("reading Navionics tokens")?;
+        parse_tokens(&body).ok_or_else(|| anyhow!("no configuration_token/access_token in Navionics response"))
     }
+}
+
+/// Pulls `"configuration_token":"…"` and `"access_token":"…"` out of the JSON
+/// without a JSON dependency; the response is a flat object.
+fn parse_tokens(body: &str) -> Option<NavCreds> {
+    let config = json_field(body, "configuration_token")?;
+    let bearer = json_field(body, "access_token")?;
+    (!config.is_empty() && !bearer.is_empty()).then_some(NavCreds { config, bearer })
+}
+
+fn json_field(body: &str, name: &str) -> Option<String> {
+    let needle = format!("\"{name}\"");
+    let start = body.find(&needle)? + needle.len();
+    let rest = &body[start..];
+    let colon = rest.find(':')?;
+    let rest = rest[colon + 1..].trim_start();
+    if !rest.starts_with('"') {
+        return None;
+    }
+    let end = rest[1..].find('"')? + 1;
+    Some(rest[1..end].to_owned())
 }
 
 #[cfg(test)]
@@ -150,10 +173,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn layers_string_matches_webapp_format() {
+    fn query_string_matches_the_nightly_script() {
         let o = NavionicsOptions::default();
-        assert_eq!(o.query(), "LAYERS=config_1_10.00_0&TRANSPARENT=FALSE&UGC=FALSE");
-        let s = NavionicsOptions { sonar: true, transparent: true, units: DepthUnits::Feet, safety_depth: 3.0, ..o };
-        assert_eq!(s.query(), "LAYERS=config_2_3.00_1&TRANSPARENT=TRUE&UGC=FALSE");
+        assert_eq!(o.query(), "transparent=false&ugc=true&layer=0&du=1&sd=2&sa=false");
+        let s = NavionicsOptions { sonar: true, transparent: true, units: DepthUnits::Feet, safety_depth: 3.5, ugc: false, sa: true };
+        assert_eq!(s.query(), "transparent=true&ugc=false&layer=1&du=2&sd=3.5&sa=true");
+    }
+
+    #[test]
+    fn parses_tokens_like_the_api_returns() {
+        let body = "{\"access_token\":\"eyJabc\",\"configuration_token\":\"cfg123\",\"expires_in\":600}";
+        let c = parse_tokens(body).unwrap();
+        assert_eq!(c, NavCreds { config: "cfg123".into(), bearer: "eyJabc".into() });
+        assert!(parse_tokens("{\"error\":\"nope\"}").is_none());
+    }
+
+    #[test]
+    fn url_uses_server_names_and_config() {
+        let t = crate::geo::TileId::new(13, 8105, 5117);
+        let creds = NavCreds { config: "CFG".into(), bearer: "B".into() };
+        let url = tile_url(t, &NavionicsOptions::default(), &creds);
+        assert!(url.starts_with("https://tile3.navionics.com/viewer/api/v1/tile/13/8105/5117?config=CFG&transparent=false"), "{url}");
+        assert_eq!(subdomain(0, 0), 1);
+        assert_eq!(subdomain(4, 0), 5);
+        assert_eq!(subdomain(5, 0), 1);
     }
 }

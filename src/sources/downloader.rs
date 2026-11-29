@@ -126,7 +126,7 @@ impl Worker {
         let keys = self.keys(&def);
         let url = tile_url(&def, tile, &keys)?;
         let mut request = self.client.get(&url);
-        for (name, value) in headers_for(&def) {
+        for (name, value) in headers_for(&def, &keys) {
             request = request.header(name, value);
         }
         let response = request.send().with_context(|| format!("GET {url}"))?;
@@ -157,8 +157,8 @@ impl Worker {
                     .map_err(|_| anyhow!("Navionics token lock poisoned"))
                     .and_then(|mut mgr| mgr.get());
                 match result {
-                    Ok(token) => keys.navionics = Some(token),
-                    Err(e) => log::warn!("navionics token: {e:#}"),
+                    Ok(creds) => keys.navionics = Some(creds),
+                    Err(e) => log::warn!("navionics tokens: {e:#}"),
                 }
             }
             SourceKind::Google { .. } => {

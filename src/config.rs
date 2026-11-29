@@ -57,7 +57,7 @@ pub struct NavionicsConfig {
 
 impl Default for NavionicsConfig {
     fn default() -> Self {
-        Self { units: "metres".into(), safety_depth: 10.0, ugc: false }
+        Self { units: "metres".into(), safety_depth: 2.0, ugc: true }
     }
 }
 

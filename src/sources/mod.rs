@@ -119,9 +119,9 @@ fn navionic(id: &str, name: &str, options: NavionicsOptions, overlay: bool) -> S
         kind: SourceKind::Navionics { options },
         overlay,
         max_zoom: 22,
-        referer: Some("http://webapp.navionics.com/".into()),
-        origin: Some("https://webapp.navionics.com".into()),
-        credit: "Navionics".into(),
+        referer: Some(navionics::REFERER.into()),
+        origin: Some(navionics::ORIGIN.into()),
+        credit: "Navionics, a Garmin brand".into(),
     }
 }
 
@@ -129,9 +129,11 @@ fn navionic(id: &str, name: &str, options: NavionicsOptions, overlay: bool) -> S
 pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
     let sonar = NavionicsOptions { sonar: true, ..nav };
     let sonar_layer = NavionicsOptions { sonar: true, transparent: true, ..nav };
+    let layer = NavionicsOptions { transparent: true, ..nav };
     let mut v = vec![
         navionic("navionics", "Navionics Marine Charts", nav, false),
         navionic("navionics_sonar", "Navionics SonarChart", sonar, false),
+        navionic("navionics_layer", "Navionics Marine Charts (overlay)", layer, true),
         navionic("navionics_sonar_layer", "Navionics SonarChart (overlay)", sonar_layer, true),
         SourceDef {
             id: "google_sat".into(),

@@ -20,7 +20,7 @@ cargo test
 ```
 src/geo        Web Mercator tile math (lon/lat ↔ pixels ↔ tiles, TMS rows, quadkeys)
 src/storage    MBTiles reader/writer (your offline Navionics packs, per-source caches)
-src/sources    Tile sources: Navionics token flow, Google version scrape, Bing quadkeys,
+src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google version scrape, Bing quadkeys,
                ESRI/Yandex/OpenSeaMap templates, SAS.Planet .zmp template loading
 src/sources/downloader   worker threads: cache → network → cache, download modes
 src/map        viewport (pan/zoom), GPU texture LRU, tile painting with lower-zoom fallback,
@@ -50,13 +50,12 @@ mode (Cache / Internet / Internet && Cache).
 ## Configuration
 
 `~/.config/sas-planet/config.toml`: cache dir, export folder, start view, Navionics depth
-units / safety depth, GPS device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
+units / safety depth / ActiveCaptain overlay, GPS device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
 file per source in the cache dir.
 
 ## Not yet ported
 
 Polygon/polyline selections, PMTiles export, KML/GPX import, grids, distance tools,
-the remaining scripted `.zmp` sources, and the current Navionics key flow (the
-2021 release's `get_key` endpoint answers 401; the token code lives in
-`src/sources/navionics.rs` and mirrors the SAS.Planet script one-to-one, so porting the
-current script is a one-file change).
+and the remaining scripted `.zmp` sources. Navionics follows the 2026 nightly's flow
+(`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
+with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.

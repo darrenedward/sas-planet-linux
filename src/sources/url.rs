@@ -1,3 +1,4 @@
+use super::navionics::NavCreds;
 use super::{navionics, SourceDef, SourceKind};
 use crate::geo::TileId;
 use anyhow::{Context, Result};
@@ -6,7 +7,7 @@ use std::path::Path;
 /// Per-request secrets a source may need, resolved by the downloader.
 #[derive(Debug, Clone, Default)]
 pub struct Keys {
-    pub navionics: Option<String>,
+    pub navionics: Option<NavCreds>,
     pub google_version: Option<String>,
 }
 
@@ -14,16 +15,8 @@ pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
     match &def.kind {
         SourceKind::Template { url } => Ok(expand_template(url, tile, "")),
         SourceKind::Navionics { options } => {
-            let token = keys.navionics.as_deref().context("no Navionics token available")?;
-            Ok(format!(
-                "{}{}/{}/{}?{}&navtoken={}",
-                navionics::TILE_BASE,
-                tile.z,
-                tile.x,
-                tile.y,
-                options.query(),
-                token
-            ))
+            let creds = keys.navionics.as_ref().context("no Navionics tokens available")?;
+            Ok(navionics::tile_url(tile, options, creds))
         }
         SourceKind::Google { versioned_url, fallback_url } => match keys.google_version.as_deref() {
             Some(v) => Ok(expand_template(versioned_url, tile, v)),
@@ -48,14 +41,20 @@ pub fn subdomain(tile: TileId) -> u8 {
     ((tile.x + tile.y) % 4) as u8
 }
 
-/// Headers every request for this source should carry.
-pub fn headers_for(def: &SourceDef) -> Vec<(&'static str, &str)> {
+/// Headers every request for this source should carry, including the
+/// Navionics bearer when the source needs one.
+pub fn headers_for(def: &SourceDef, keys: &Keys) -> Vec<(&'static str, String)> {
     let mut h = Vec::new();
     if let Some(r) = &def.referer {
-        h.push(("Referer", r.as_str()));
+        h.push(("Referer", r.clone()));
     }
     if let Some(o) = &def.origin {
-        h.push(("Origin", o.as_str()));
+        h.push(("Origin", o.clone()));
+    }
+    if let Some(creds) = &keys.navionics {
+        if matches!(def.kind, SourceKind::Navionics { .. }) {
+            h.push(("Authorization", format!("Bearer {}", creds.bearer)));
+        }
     }
     h
 }
@@ -159,9 +158,11 @@ mod tests {
     #[test]
     fn navionics_url_carries_layers_and_token() {
         let sources = crate::sources::builtin_sources(Default::default());
-        let url = tile_url(&sources[0], TileId::new(12, 2400, 1600), &Keys { navionics: Some("KEY".into()), google_version: None }).unwrap();
-        assert!(url.starts_with("https://backend.navionics.com/tile/12/2400/1600?LAYERS=config_1_10.00_0"), "{url}");
-        assert!(url.ends_with("&navtoken=KEY"));
+        let creds = NavCreds { config: "KEY".into(), bearer: "B".into() };
+        let url = tile_url(&sources[0], TileId::new(12, 2400, 1600), &Keys { navionics: Some(creds.clone()), google_version: None }).unwrap();
+        assert!(url.starts_with("https://tile1.navionics.com/viewer/api/v1/tile/12/2400/1600?config=KEY&transparent=false"), "{url}");
+        let headers = headers_for(&sources[0], &Keys { navionics: Some(creds), google_version: None });
+        assert!(headers.contains(&("Authorization", "Bearer B".to_string())));
     }
 
     #[test]
