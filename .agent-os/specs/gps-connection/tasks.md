@@ -1,0 +1,31 @@
+# Tasks — GPS connection gaps & bugs
+
+Investigation complete; see `spec.md`. Not yet implemented. Concise plain English.
+
+## Bugs
+- [ ] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None)
+- [ ] B2 Apply "Log NMEA" live
+- [ ] B3 Stop reader thread + close port/unbind UDP on Disconnect; reconnect stops old first; cancel sim
+- [ ] B4 Clear/invalidate fix on Lost; gate Follow/Centered + Add-placemark on is_live + not-stale
+- [ ] B5 Don't drop checksum-valid unsupported NMEA; use `nmea::parse_str`/`parse_for_fix`
+- [ ] B6 Count valid-NMEA vs raw sentences; stale on last valid fix, not last raw line
+- [ ] B7 Baud probe requires checksum-valid NMEA, not `$GP` substring
+- [ ] B8 UDP reassemble split datagrams on newline boundaries
+
+## Gaps
+- [ ] G1 List all serial ports (Pci/Bluetooth/Unknown), USB first; free-text device; not USB-only
+- [ ] G2 More baud rates + free entry (not just 4800…115200)
+- [ ] G3 Richer `Update` enum (Fix/Motion/Position)
+- [ ] G4 Expose VDOP/PDOP, geoid, satellites-in-view+SNR, heading, mag variation, water speed/depth, GST, RTK, mode
+- [ ] G5 `Command::UpdateConfig(GpsConfig)`; stop cloning cfg at spawn
+- [ ] G6 `Fix.received` timestamp; invalidate on loss
+- [ ] G7 Trail filtering (min distance/time)
+- [ ] G8 NMEA output / two-way
+- [ ] G9 NMEA log only valid sentences + rotation
+- [ ] G10 Surface proprietary/unknown sentences / raw stream view
+
+## Infra
+- [ ] Re-run `cargo test`, `cargo clippy --all-targets`, add tests per bug (esp. B1–B4, B8)
+- [ ] Keep files <500 lines; commit per change; update this tasks.md
+
+Suggested order in `spec.md`. 
