@@ -49,9 +49,8 @@ mode (Cache / Internet / Internet && Cache).
 
 ## Configuration
 
-`~/.config/sas-planet/config.toml`: cache dir, start view, `[[packs]]` of MBTiles files
-with the source they belong to, Navionics depth units / safety depth, GPS device/baud/UDP,
-and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
+`~/.config/sas-planet/config.toml`: cache dir, export folder, start view, Navionics depth
+units / safety depth, GPS device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
 file per source in the cache dir.
 
 ## Not yet ported

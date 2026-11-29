@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
     pub general: General,
@@ -202,20 +202,6 @@ impl Overrides {
 
     pub fn zoom(&self, cfg: &Config) -> f32 {
         self.zoom.unwrap_or(cfg.general.zoom)
-    }
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            general: General::default(),
-            navionics: NavionicsConfig::default(),
-            gps: GpsConfig::default(),
-            ui: UiConfig::default(),
-            packs: Vec::new(),
-            favorites: Vec::new(),
-            placemarks: Vec::new(),
-        }
     }
 }
 
