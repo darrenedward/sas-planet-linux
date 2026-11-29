@@ -226,9 +226,11 @@ fn gps(ui: &mut Ui, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
         ui.separator();
-        if ui.add_enabled(app.gps_fix().is_some(), egui::Button::new("Add Placemark\tCtrl+Alt+R")).clicked() {
-            if let Some(p) = app.gps_fix().map(|f| f.position()) {
-                app.add_placemark("GPS point", p);
+        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some(), egui::Button::new("Add Placemark\tCtrl+Alt+R")).clicked() {
+            if app.gps_live() {
+                if let Some(p) = app.gps_fix().map(|f| f.position()) {
+                    app.add_placemark("GPS point", p);
+                }
             }
             ui.close_menu();
         }

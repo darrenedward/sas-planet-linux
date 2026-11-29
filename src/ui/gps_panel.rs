@@ -71,8 +71,8 @@ fn status_window(ctx: &egui::Context, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.show_gps_track, "Show GPS Track");
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
-        ui.add_enabled_ui(state.fix.is_some(), |ui| {
-            if ui.button("Add placemark at position").clicked() {
+        ui.add_enabled_ui(state.fix.is_some() && state.status.is_live(), |ui| {
+            if ui.button("Add placemark at position").clicked() && state.status.is_live() {
                 if let Some(f) = state.fix {
                     app.add_placemark("GPS point", f.position());
                 }

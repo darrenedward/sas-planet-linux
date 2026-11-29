@@ -6,7 +6,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [x] B1 Apply chosen USB device + baud on connect (`app.gps_connect` pass cfg, not None); `resolve_connect` + test
 - [x] B2 Apply "Log NMEA" live (+ `Command::UpdateConfig`, like original `NMEAlog`/`SetLowLevelLog`)
 - [x] B3 `Arc<AtomicBool>` cancel + `Service::stop_active()`; stop old before reconnect; `Disconnect` stops + closes; **robust serial read (timeout != EOF)**; `Lost` not on user-stop
-- [ ] B4 Clear/invalidate fix on Lost; gate Follow/Centered + Add-placemark on is_live + not-stale
+- [x] B4 clear `fix` on Lost/Error/Disconnect; gate `follow_fix` on `gps_live` + not-stale; gate Add-placemark on `is_live`
 - [ ] B5 Don't drop checksum-valid unsupported NMEA; use `nmea::parse_str`/`parse_for_fix`
 - [ ] B6 Count valid-NMEA vs raw sentences; stale on last valid fix, not last raw line
 - [ ] B7 Baud probe requires checksum-valid NMEA, not `$GP` substring
@@ -18,7 +18,7 @@ Investigation complete; see `spec.md`. Not yet implemented. Concise plain Englis
 - [ ] G3 Richer `Update` enum (Fix/Motion/Position)
 - [ ] G4 Expose VDOP/PDOP, geoid, satellites-in-view+SNR, heading, mag variation, water speed/depth, GST, RTK, mode
 - [x] G5 `Command::UpdateConfig(GpsConfig)`; `app.gps_apply_config()`; (service still clones once at spawn, then updates live)
-- [ ] G6 `Fix.received` timestamp; invalidate on loss
+- [ ] G6 `Fix.received` timestamp (partially covered by `GpsState.last_sentence` + staleness gate); invalidate on loss [done B4]
 - [ ] G7 Trail filtering (min distance/time)
 - [ ] G8 NMEA output / two-way
 - [ ] G9 NMEA log only valid sentences + rotation

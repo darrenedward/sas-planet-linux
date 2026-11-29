@@ -194,6 +194,10 @@ impl Service {
                 self.stop_active();
                 self.generation += 1;
                 self.set_status(Status::Disconnected);
+                if let Ok(mut s) = self.state.lock() {
+                    s.fix = None; // B4
+                    s.last_sentence = None;
+                }
             }
             Command::ClearTrail => {
                 if let Ok(mut s) = self.state.lock() {
@@ -244,6 +248,7 @@ impl Service {
                 if let Ok(mut s) = self.state.lock() {
                     s.last_error = Some(msg.clone());
                     s.status = Status::Error(msg);
+                    s.fix = None; // B4: don't keep a stale fix
                 }
             }
         }

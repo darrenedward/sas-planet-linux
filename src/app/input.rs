@@ -29,6 +29,14 @@ impl App {
         if !self.cfg.ui.follow_gps && !self.cfg.ui.centered_gps {
             return;
         }
+        if !self.gps_live() {
+            return; // B4: don't follow a stale/disconnected GPS
+        }
+        if let Some(snap) = self.gps_snapshot() {
+            if snap.is_stale(std::time::Duration::from_secs(5)) {
+                return;
+            }
+        }
         let Some(fix) = self.gps_fix().filter(|f| f.valid) else { return };
         if self.cfg.ui.centered_gps {
             self.viewport.set_center(fix.position());
