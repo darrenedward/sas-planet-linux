@@ -19,14 +19,6 @@ impl DepthUnits {
             DepthUnits::Fathoms => 3,
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            DepthUnits::Meters => "metres",
-            DepthUnits::Feet => "feet",
-            DepthUnits::Fathoms => "fathoms",
-        }
-    }
 }
 
 /// Everything that goes into the Navionics tile query string.
@@ -74,7 +66,6 @@ impl NavionicsOptions {
 
 fn flag(on: bool) -> &'static str {
     if on { "TRUE" } else { "FALSE" }
-}
 }
 
 pub const TILE_BASE: &str = "https://backend.navionics.com/tile/";

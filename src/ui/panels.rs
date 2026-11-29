@@ -3,7 +3,7 @@ use crate::geo::mercator;
 use eframe::egui::{self, Color32, Layout, RichText};
 
 pub fn top_bar(ctx: &egui::Context, app: &mut App) {
-    egui::TopBottomBar::top("top-bar").show(ctx, |ui| {
+    egui::TopBottomPanel::top("top-bar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new("SAS.Planet").strong());
             ui.label(RichText::new("rust").weak());
@@ -61,8 +61,9 @@ pub fn side_panel(ctx: &egui::Context, app: &mut App) {
                     continue;
                 }
                 let name = app.sources[i].name.clone();
-                let on = app.overlays.contains(&i);
-                if ui.checkbox(on, name).changed() {
+                let before = app.overlays.contains(&i);
+                let mut on = before;
+                if ui.checkbox(&mut on, name).changed() && on != before {
                     app.toggle_overlay(i);
                 }
             }
@@ -110,7 +111,7 @@ pub fn side_panel(ctx: &egui::Context, app: &mut App) {
 }
 
 pub fn status_bar(ctx: &egui::Context, app: &App) {
-    egui::TopBottomBar::bottom("status-bar").show(ctx, |ui| {
+    egui::TopBottomPanel::bottom("status-bar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             let vp = &app.viewport;
             ui.label(format!("z{:.1}", vp.zoom));

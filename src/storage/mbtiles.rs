@@ -58,14 +58,6 @@ impl Mbtiles {
         Ok(())
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    pub fn is_writable(&self) -> bool {
-        self.writable
-    }
-
     pub fn metadata(&self) -> Result<HashMap<String, String>> {
         let mut stmt = self.conn.prepare("SELECT name, value FROM metadata")?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
@@ -109,17 +101,14 @@ impl Mbtiles {
         Ok(())
     }
 
-    pub fn has_tile(&self, tile: TileId) -> Result<bool> {
-        Ok(self.get_tile(tile)?.is_some())
-    }
-
     /// Smallest and largest zoom levels present in the file.
     pub fn zoom_range(&self) -> Result<Option<(u8, u8)>> {
         let range: Option<(Option<i64>, Option<i64>)> = self.conn.query_row(
             "SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles",
             [],
             |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        )
+        .optional()?;
         Ok(match range {
             Some((Some(lo), Some(hi))) => Some((lo as u8, hi as u8)),
             _ => None,

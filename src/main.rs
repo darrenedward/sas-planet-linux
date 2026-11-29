@@ -1,6 +1,7 @@
 mod app;
 mod config;
 mod geo;
+mod gps;
 mod map;
 mod sources;
 mod storage;
@@ -9,7 +10,14 @@ mod ui;
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,sas_planet=info")).init();
+    let overrides = match config::Overrides::parse(std::env::args()) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("arguments: {e:#}\nusage: sas-planet [--base <source-id>] [--zoom <n>] [--center <lon>,<lat>] [--gps-sim]");
+            std::process::exit(2);
+        }
+    };
     let cfg = match config::Config::load_or_create() {
         Ok(cfg) => cfg,
         Err(e) => {
@@ -27,6 +35,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "SAS.Planet",
         options,
-        Box::new(move |_cc| Ok(Box::new(app::App::new(&cfg)?))),
+        Box::new(move |_cc| Ok(Box::new(app::App::new(cfg, overrides)?))),
     )
 }

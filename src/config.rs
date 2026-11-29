@@ -8,7 +8,11 @@ use std::path::{Path, PathBuf};
 pub struct Config {
     pub general: General,
     pub navionics: NavionicsConfig,
+    pub gps: GpsConfig,
+    pub ui: UiConfig,
     pub packs: Vec<PackConfig>,
+    pub favorites: Vec<Favorite>,
+    pub placemarks: Vec<Placemark>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,6 +25,8 @@ pub struct General {
     pub zoom: f32,
     pub base_source: String,
     pub workers: usize,
+    /// Optional folder of SAS.Planet `.zmp` map sources to load as templates.
+    pub maps_dir: Option<String>,
 }
 
 impl Default for General {
@@ -31,6 +37,7 @@ impl Default for General {
             zoom: 11.0,
             base_source: "navionics".into(),
             workers: 3,
+            maps_dir: None,
         }
     }
 }
@@ -68,14 +75,144 @@ impl NavionicsConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GpsConfig {
+    /// Serial port path; absent means the first USB serial device found.
+    pub device: Option<String>,
+    /// Absent means probe the common NMEA baud rates.
+    pub baud: Option<u32>,
+    /// Listen for NMEA over UDP on this port instead of serial.
+    pub udp_port: Option<u16>,
+    pub auto_connect: bool,
+    pub log: bool,
+}
+
+impl Default for GpsConfig {
+    fn default() -> Self {
+        Self { device: None, baud: None, udp_port: None, auto_connect: true, log: true }
+    }
+}
+
+/// Everything the View menu toggles, remembered between runs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiConfig {
+    pub status_bar: bool,
+    pub minimap: bool,
+    pub scale_legend: bool,
+    pub layers_panel: bool,
+    pub zoom_to_cursor: bool,
+    pub lower_zoom_fallback: bool,
+    pub night_mode: bool,
+    pub download_mode: String,
+    pub show_gps_track: bool,
+    pub follow_gps: bool,
+    pub centered_gps: bool,
+    pub debug_info: bool,
+    pub show_placemark_names: bool,
+    pub overlays: Vec<String>,
+    pub opacity: f32,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self {
+            status_bar: true,
+            minimap: true,
+            scale_legend: true,
+            layers_panel: false,
+            zoom_to_cursor: true,
+            lower_zoom_fallback: true,
+            night_mode: false,
+            download_mode: "cache_internet".into(),
+            show_gps_track: true,
+            follow_gps: false,
+            centered_gps: false,
+            debug_info: false,
+            show_placemark_names: true,
+            overlays: vec!["openseamap".into()],
+            opacity: 0.8,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackConfig {
     pub path: PathBuf,
     pub source: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Favorite {
+    pub name: String,
+    pub center: (f64, f64),
+    pub zoom: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Placemark {
+    pub name: String,
+    pub lon: f64,
+    pub lat: f64,
+}
+
+/// Command-line overrides applied on top of the config file.
+#[derive(Debug, Clone, Default)]
+pub struct Overrides {
+    pub base: Option<String>,
+    pub zoom: Option<f32>,
+    pub center: Option<(f64, f64)>,
+    pub simulate_gps: bool,
+}
+
+impl Overrides {
+    pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut out = Self::default();
+        let mut args = args.into_iter().skip(1);
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--base" => out.base = Some(args.next().context("--base needs a source id")?),
+                "--zoom" => out.zoom = Some(args.next().context("--zoom needs a number")?.parse()?),
+                "--center" => {
+                    let v = args.next().context("--center needs lon,lat")?;
+                    let mut it = v.split(',').map(|p| p.trim().parse::<f64>());
+                    let (Some(Ok(lon)), Some(Ok(lat)), None) = (it.next(), it.next(), it.next()) else {
+                        anyhow::bail!("--center expects lon,lat");
+                    };
+                    out.center = Some((lon, lat));
+                }
+                "--gps-sim" => out.simulate_gps = true,
+                other => anyhow::bail!("unknown argument {other:?}"),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Which base map to show: the override if given, else the saved choice.
+    pub fn base<'a>(&'a self, cfg: &'a Config) -> &'a str {
+        self.base.as_deref().unwrap_or(&cfg.general.base_source)
+    }
+
+    pub fn center(&self, cfg: &Config) -> (f64, f64) {
+        self.center.unwrap_or(cfg.general.center)
+    }
+
+    pub fn zoom(&self, cfg: &Config) -> f32 {
+        self.zoom.unwrap_or(cfg.general.zoom)
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
-        Self { general: General::default(), navionics: NavionicsConfig::default(), packs: discover_packs() }
+        Self {
+            general: General::default(),
+            navionics: NavionicsConfig::default(),
+            gps: GpsConfig::default(),
+            ui: UiConfig::default(),
+            packs: discover_packs(),
+            favorites: Vec::new(),
+            placemarks: Vec::new(),
+        }
     }
 }
 
@@ -93,17 +230,32 @@ impl Config {
             return Ok(cfg);
         }
         let cfg = Config::default();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let text = toml::to_string_pretty(&cfg)?;
-        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        cfg.save()?;
         log::info!("wrote default config to {}", path.display());
         Ok(cfg)
     }
 
+    pub fn save(&self) -> Result<()> {
+        let path = Self::path()?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string_pretty(self)?;
+        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        Ok(())
+    }
+
     pub fn cache_dir(&self) -> PathBuf {
         expand_tilde(&self.general.cache_dir)
+    }
+
+    pub fn maps_dir(&self) -> Option<PathBuf> {
+        self.general.maps_dir.as_deref().map(expand_tilde)
+    }
+
+    /// Where GPS logs go.
+    pub fn gps_log_dir(&self) -> PathBuf {
+        expand_tilde(&self.general.cache_dir).parent().map(|p| p.join("sas-planet-logs")).unwrap_or_else(|| self.cache_dir())
     }
 }
 
@@ -167,5 +319,25 @@ mod tests {
         assert_eq!(o.units, DepthUnits::Feet);
         assert_eq!(o.safety_depth, 3.0);
         assert!(o.ugc);
+    }
+
+    #[test]
+    fn cli_overrides_parse() {
+        let o = Overrides::parse(["sas-planet", "--base", "esri_imagery", "--zoom", "13", "--center", "176.2,-40.9", "--gps-sim"].map(String::from)).unwrap();
+        assert_eq!(o.base.as_deref(), Some("esri_imagery"));
+        assert_eq!(o.zoom, Some(13.0));
+        assert_eq!(o.center, Some((176.2, -40.9)));
+        assert!(o.simulate_gps);
+        assert!(Overrides::parse(["x", "--zoom"].map(String::from)).is_err());
+    }
+
+    #[test]
+    fn config_round_trips_through_toml() {
+        let cfg = Config::default();
+        let text = toml::to_string_pretty(&cfg).unwrap();
+        let back: Config = toml::from_str(&text).unwrap();
+        assert_eq!(back.ui.download_mode, "cache_internet");
+        assert_eq!(back.ui.overlays, vec!["openseamap".to_string()]);
+        assert!(back.gps.auto_connect);
     }
 }

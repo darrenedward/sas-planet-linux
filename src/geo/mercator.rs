@@ -22,29 +22,9 @@ pub fn world_to_lonlat(x: f64, y: f64, z: u8) -> LonLat {
     LonLat::new(lon, lat)
 }
 
-/// The tile containing `p` at zoom `z`.
-pub fn lonlat_to_tile(p: LonLat, z: u8) -> TileId {
-    let (x, y) = lonlat_to_world(p, z);
-    let max = TileId::max_index(z) as f64;
-    TileId::new(
-        z,
-        (x / TILE_SIZE).floor().clamp(0.0, max) as u32,
-        (y / TILE_SIZE).floor().clamp(0.0, max) as u32,
-    )
-}
-
 /// Top-left pixel of `tile` at its own zoom.
 pub fn tile_origin(tile: TileId) -> (f64, f64) {
     (tile.x as f64 * TILE_SIZE, tile.y as f64 * TILE_SIZE)
-}
-
-/// North-west and south-east corners of `tile`.
-pub fn tile_bounds(tile: TileId) -> (LonLat, LonLat) {
-    let (x, y) = tile_origin(tile);
-    (
-        world_to_lonlat(x, y, tile.z),
-        world_to_lonlat(x + TILE_SIZE, y + TILE_SIZE, tile.z),
-    )
 }
 
 /// Ground resolution in metres per pixel at `lat` and zoom `z` (WGS84 equatorial radius).
@@ -79,19 +59,21 @@ mod tests {
 
     #[test]
     fn tile_addressing() {
-        let t = lonlat_to_tile(LonLat::new(176.22, -40.91), 12);
+        let (x, y) = lonlat_to_world(LonLat::new(176.22, -40.91), 12);
+        let t = TileId::new(12, (x / TILE_SIZE) as u32, (y / TILE_SIZE) as u32);
         assert_eq!(t.z, 12);
         assert_eq!(t.tms_row(), TileId::max_index(12) - t.y);
-        let parent = t.parent().unwrap();
+        let parent = t.ancestor(1).unwrap();
         assert_eq!(parent.x, t.x / 2);
         assert_eq!(parent.y, t.y / 2);
-        assert_eq!(t.ancestor(2), parent.parent());
+        assert_eq!(t.ancestor(2), parent.ancestor(1));
+        assert_eq!(TileId::new(0, 0, 0).ancestor(1), None);
     }
 
     #[test]
     fn quadkey_matches_bing_examples() {
         assert_eq!(TileId::new(1, 0, 0).quadkey(), "0");
         assert_eq!(TileId::new(2, 3, 1).quadkey(), "13");
-        assert_eq!(TileId::new(3, 5, 2).quadkey(), "120");
+        assert_eq!(TileId::new(3, 5, 2).quadkey(), "121");
     }
 }

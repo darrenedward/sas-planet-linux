@@ -1,4 +1,5 @@
 pub mod decode;
+pub mod overlay;
 pub mod painter;
 pub mod textures;
 pub mod viewport;

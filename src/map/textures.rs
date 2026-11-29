@@ -46,6 +46,7 @@ impl TextureCache {
             magnification: TextureFilter::Linear,
             minification: TextureFilter::Linear,
             wrap_mode: TextureWrapMode::ClampToEdge,
+            mipmap_mode: None,
         };
         let handle = ctx.load_texture(format!("tile-{}-{}-{}", key.1.z, key.1.x, key.1.y), image, options);
         let id = handle.id();
@@ -57,7 +58,4 @@ impl TextureCache {
         self.entries.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }

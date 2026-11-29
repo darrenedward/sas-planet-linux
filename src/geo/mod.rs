@@ -41,10 +41,6 @@ impl TileId {
         (1u32 << self.z) - 1 - self.y
     }
 
-    pub fn parent(&self) -> Option<TileId> {
-        (self.z > 0).then(|| TileId::new(self.z - 1, self.x / 2, self.y / 2))
-    }
-
     /// Ancestor `levels` up; `None` when that is above zoom 0.
     pub fn ancestor(&self, levels: u8) -> Option<TileId> {
         if self.z < levels {

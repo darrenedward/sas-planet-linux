@@ -1,7 +1,7 @@
 use crate::geo::TileId;
 use crate::map::textures::{TextureCache, TileKey};
 use crate::sources::downloader::{Downloader, TileRequest, TileResponse};
-use crate::sources::SourceDef;
+use crate::sources::{ModeSwitch, SourceDef};
 use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender};
 use eframe::egui::Context;
@@ -18,14 +18,14 @@ pub struct Loader {
     pub failed: HashSet<TileKey>,
     pub from_network: u64,
     pub from_cache: u64,
+    pub downloaded_bytes: u64,
     pub failures: u64,
     pub last_error: Option<String>,
 }
 
 impl Loader {
-    pub fn spawn(sources: &[SourceDef], cache_dir: &Path, workers: usize) -> Result<Self> {
-        let shared = std::sync::Arc::new(sources.to_vec());
-        let dl = Downloader::spawn(shared, cache_dir, workers)?;
+    pub fn spawn(sources: Arc<Vec<SourceDef>>, cache_dir: &Path, workers: usize, mode: ModeSwitch) -> Result<Self> {
+        let dl = Downloader::spawn(sources.clone(), cache_dir, workers, mode)?;
         Ok(Self {
             requests: dl.requests,
             responses: dl.responses,
@@ -34,13 +34,10 @@ impl Loader {
             failed: HashSet::new(),
             from_network: 0,
             from_cache: 0,
+            downloaded_bytes: 0,
             failures: 0,
             last_error: None,
         })
-    }
-
-    pub fn source_id(&self, idx: usize) -> &str {
-        &self.source_ids[idx]
     }
 
     /// Queues a tile unless it is already in flight or has failed. Returns
@@ -66,6 +63,7 @@ impl Loader {
                 Ok(image) => {
                     if resp.from_network {
                         self.from_network += 1;
+                        self.downloaded_bytes += resp.bytes as u64;
                     } else {
                         self.from_cache += 1;
                     }
@@ -92,3 +90,5 @@ impl Loader {
         self.last_error = None;
     }
 }
+
+use std::sync::Arc;

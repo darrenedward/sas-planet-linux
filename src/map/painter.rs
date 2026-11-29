@@ -4,7 +4,7 @@ use super::viewport::Viewport;
 use crate::app::loader::Loader;
 use crate::sources::SourceDef;
 use crate::storage::PackSet;
-use eframe::egui::{pos2, Color32, Rect, Ui};
+use eframe::egui::{pos2, Color32, Pos2, Rect, Ui};
 use std::collections::HashSet;
 
 fn full_uv() -> Rect {
@@ -29,6 +29,12 @@ pub struct Painter<'a> {
     /// Tiles confirmed absent from the local packs, so the packs are not
     /// queried for them again this session.
     pub not_in_packs: &'a mut HashSet<TileKey>,
+    /// View ▸ "Use Maps from Lower Zooms": scale ancestors into gaps.
+    pub lower_zoom_fallback: bool,
+    /// Ask for missing tiles (off while painting the overview).
+    pub request_missing: bool,
+    /// Screen position of the viewport's top-left corner (panels offset it).
+    pub origin: Pos2,
 }
 
 impl Painter<'_> {
@@ -39,7 +45,7 @@ impl Painter<'_> {
         let tiles = self.vp.visible_tiles(z, 64);
         for tile in tiles {
             let key: TileKey = (source, tile);
-            let rect = self.vp.tile_rect(tile);
+            let rect = self.vp.tile_rect(tile).translate(self.origin.to_vec2());
             if let Some(tex) = self.textures.get(&key) {
                 ui.painter().image(tex, rect, full_uv(), tint);
                 stats.drawn += 1;
@@ -49,10 +55,10 @@ impl Painter<'_> {
                 stats.drawn += 1;
                 continue;
             }
-            if self.loader.request(source, tile) {
+            if self.request_missing && self.loader.request(source, tile) {
                 stats.requested += 1;
             }
-            if self.paint_ancestor(ui, key, rect, tint) {
+            if self.lower_zoom_fallback && self.paint_ancestor(ui, key, rect, tint) {
                 stats.fallback += 1;
             } else {
                 stats.missing += 1;
@@ -67,20 +73,18 @@ impl Painter<'_> {
         }
         let source_id = self.sources[key.0].id.as_str();
         match self.packs.lookup(source_id, key.1) {
-            Ok(Some(bytes)) => {
-                match decode_tile(&bytes) {
-                    Ok(image) => {
-                        let tex = self.textures.insert(ui.ctx(), key, image);
-                        ui.painter().image(tex, rect, full_uv(), tint);
-                        true
-                    }
-                    Err(e) => {
-                        log::warn!("pack tile {} z{} {}/{}: {e:#}", source_id, key.1.z, key.1.x, key.1.y);
-                        self.not_in_packs.insert(key);
-                        false
-                    }
+            Ok(Some(bytes)) => match decode_tile(&bytes) {
+                Ok(image) => {
+                    let tex = self.textures.insert(ui.ctx(), key, image);
+                    ui.painter().image(tex, rect, full_uv(), tint);
+                    true
                 }
-            }
+                Err(e) => {
+                    log::warn!("pack tile {} z{} {}/{}: {e:#}", source_id, key.1.z, key.1.x, key.1.y);
+                    self.not_in_packs.insert(key);
+                    false
+                }
+            },
             Ok(None) => {
                 self.not_in_packs.insert(key);
                 false

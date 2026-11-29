@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 pub struct Pack {
     pub source_id: String,
     pub label: String,
-    pub path: PathBuf,
     pub db: Mbtiles,
 }
 
@@ -19,7 +18,6 @@ impl Pack {
         Ok(Self {
             source_id: source_id.to_owned(),
             label: path.file_stem().and_then(|s| s.to_str()).unwrap_or("pack").to_owned(),
-            path: path.to_path_buf(),
             db,
         })
     }
@@ -61,7 +59,4 @@ impl PackSet {
         self.packs.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.packs.is_empty()
-    }
 }

@@ -1,6 +1,7 @@
+use super::google::VersionManager;
 use super::navionics::TokenManager;
-use super::url::{headers_for, tile_url};
-use super::{SourceDef, SourceKind};
+use super::url::{headers_for, tile_url, Keys};
+use super::{DownloadMode, ModeSwitch, SourceDef, SourceKind};
 use crate::geo::TileId;
 use crate::map::decode::decode_tile;
 use crate::storage::mbtiles::Mbtiles;
@@ -23,6 +24,8 @@ pub struct TileResponse {
     pub result: Result<ColorImage, String>,
     /// `false` when the bytes came from the local cache file.
     pub from_network: bool,
+    /// Encoded size of the tile as fetched or read.
+    pub bytes: usize,
 }
 
 /// Spawns worker threads that resolve tiles: local cache first, then network,
@@ -32,30 +35,41 @@ pub struct Downloader {
     pub responses: Receiver<TileResponse>,
 }
 
+/// Secrets and switches shared by every worker.
+pub struct Shared {
+    pub sources: Arc<Vec<SourceDef>>,
+    pub navionics: Arc<Mutex<TokenManager>>,
+    pub google: Arc<Mutex<VersionManager>>,
+    pub mode: ModeSwitch,
+}
+
 impl Downloader {
-    pub fn spawn(sources: Arc<Vec<SourceDef>>, cache_dir: &Path, workers: usize) -> Result<Self> {
+    pub fn spawn(sources: Arc<Vec<SourceDef>>, cache_dir: &Path, workers: usize, mode: ModeSwitch) -> Result<Self> {
         std::fs::create_dir_all(cache_dir)?;
         let (requests, rx) = crossbeam_channel::unbounded::<TileRequest>();
         let (tx, responses) = crossbeam_channel::unbounded::<TileResponse>();
-        let token = Arc::new(Mutex::new(TokenManager::new(cache_dir)?));
+        let shared = Arc::new(Shared {
+            sources,
+            navionics: Arc::new(Mutex::new(TokenManager::new(cache_dir)?)),
+            google: Arc::new(Mutex::new(VersionManager::default())),
+            mode,
+        });
         for n in 0..workers.max(1) {
             let rx = rx.clone();
             let tx = tx.clone();
-            let sources = sources.clone();
-            let token = token.clone();
+            let shared = shared.clone();
             let cache_dir = cache_dir.to_path_buf();
             std::thread::Builder::new()
                 .name(format!("tiles-{n}"))
                 .spawn(move || {
-                    let worker = Worker::new(sources, cache_dir, token);
-                    let worker = match worker {
+                    let worker = Worker::new(shared, cache_dir);
+                    let mut worker = match worker {
                         Ok(w) => w,
                         Err(e) => {
                             log::error!("tile worker {n} could not start: {e:#}");
                             return;
                         }
                     };
-                    let mut worker = worker;
                     for req in rx {
                         worker.handle(req, &tx);
                     }
@@ -66,48 +80,51 @@ impl Downloader {
 }
 
 struct Worker {
-    sources: Arc<Vec<SourceDef>>,
+    shared: Arc<Shared>,
     cache_dir: PathBuf,
     client: reqwest::blocking::Client,
     caches: HashMap<usize, Mbtiles>,
-    token: Arc<Mutex<TokenManager>>,
 }
 
 impl Worker {
-    fn new(sources: Arc<Vec<SourceDef>>, cache_dir: PathBuf, token: Arc<Mutex<TokenManager>>) -> Result<Self> {
+    fn new(shared: Arc<Shared>, cache_dir: PathBuf) -> Result<Self> {
         let client = reqwest::blocking::Client::builder()
             .user_agent(super::user_agent())
             .timeout(Duration::from_secs(30))
             .build()?;
-        Ok(Self { sources, cache_dir, client, caches: HashMap::new(), token })
+        Ok(Self { shared, cache_dir, client, caches: HashMap::new() })
     }
 
     fn handle(&mut self, req: TileRequest, tx: &Sender<TileResponse>) {
         let result = self.fetch(req.source, req.tile);
-        let from_network = matches!(result, Ok((_, true)));
+        let (from_network, bytes) = match &result {
+            Ok((_, net, n)) => (*net, *n),
+            Err(_) => (false, 0),
+        };
         let result = match result {
-            Ok((image, _)) => Ok(image),
+            Ok((image, _, _)) => Ok(image),
             Err(e) => {
-                log::warn!("{}: {e:#}", self.sources[req.source].id);
+                log::warn!("{}: {e:#}", self.shared.sources[req.source].id);
                 Err(format!("{e:#}"))
             }
         };
-        let _ = tx.send(TileResponse { source: req.source, tile: req.tile, result, from_network });
+        let _ = tx.send(TileResponse { source: req.source, tile: req.tile, result, from_network, bytes });
     }
 
-    fn fetch(&mut self, idx: usize, tile: TileId) -> Result<(ColorImage, bool)> {
-        let def = self.sources[idx].clone();
-        if let Some(bytes) = self.cache(&def, idx)?.get_tile(tile)? {
-            return Ok((decode_tile(&bytes)?, false));
-        }
-        let token = match def.kind {
-            SourceKind::Navionics { .. } => {
-                let mut mgr = self.token.lock().map_err(|_| anyhow!("Navionics token lock poisoned"))?;
-                Some(mgr.get()?)
+    fn fetch(&mut self, idx: usize, tile: TileId) -> Result<(ColorImage, bool, usize)> {
+        let def = self.shared.sources[idx].clone();
+        let mode = self.shared.mode.get();
+        if mode != DownloadMode::InternetOnly {
+            if let Some(bytes) = self.cache(&def, idx)?.get_tile(tile)? {
+                let n = bytes.len();
+                return Ok((decode_tile(&bytes)?, false, n));
             }
-            SourceKind::Template { .. } => None,
-        };
-        let url = tile_url(&def, tile, token.as_deref())?;
+        }
+        if mode == DownloadMode::CacheOnly {
+            return Err(anyhow!("not in cache (Source menu is set to Cache only)"));
+        }
+        let keys = self.keys(&def);
+        let url = tile_url(&def, tile, &keys)?;
         let mut request = self.client.get(&url);
         for (name, value) in headers_for(&def) {
             request = request.header(name, value);
@@ -122,8 +139,36 @@ impl Worker {
             return Err(anyhow!("empty tile body from {url}"));
         }
         let image = decode_tile(&bytes)?;
-        self.cache(&def, idx)?.put_tile(tile, &bytes)?;
-        Ok((image, true))
+        if mode != DownloadMode::InternetOnly {
+            self.cache(&def, idx)?.put_tile(tile, &bytes)?;
+        }
+        Ok((image, true, bytes.len()))
+    }
+
+    /// Resolves whatever the source needs before a request can be built.
+    fn keys(&self, def: &SourceDef) -> Keys {
+        let mut keys = Keys::default();
+        match def.kind {
+            SourceKind::Navionics { .. } => {
+                let result = self
+                    .shared
+                    .navionics
+                    .lock()
+                    .map_err(|_| anyhow!("Navionics token lock poisoned"))
+                    .and_then(|mut mgr| mgr.get());
+                match result {
+                    Ok(token) => keys.navionics = Some(token),
+                    Err(e) => log::warn!("navionics token: {e:#}"),
+                }
+            }
+            SourceKind::Google { .. } => {
+                if let Ok(mut mgr) = self.shared.google.lock() {
+                    keys.google_version = mgr.get();
+                }
+            }
+            SourceKind::Template { .. } => {}
+        }
+        keys
     }
 
     fn cache(&mut self, def: &SourceDef, idx: usize) -> Result<&Mbtiles> {
