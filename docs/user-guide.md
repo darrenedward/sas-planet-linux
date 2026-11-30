@@ -294,3 +294,9 @@ Pascal Script IDE.
 
 Disabled menu entries are shown so the Pascal workflow remains recognizable;
 they are not claims that those operations work in Rust.
+
+The enabled menu actions were audited against their handlers. KML/GPX
+**Open...** is disabled because import is not implemented; **Open Offline
+Map...** is the working MBTiles path. Help links open externally, while
+**Help ▸ Update instructions** reports the current source-build update path
+instead of claiming that an automatic updater exists.

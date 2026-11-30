@@ -21,10 +21,7 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
 fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
         disabled(ui, "Create Shortcut");
-        if ui.button("Open...").clicked() {
-            app.notice("Open (KML/GPX import) is not implemented yet");
-            ui.close_menu();
-        }
+        disabled(ui, "Open...\t(KML/GPX import)");
         if ui.button("Open Offline Map...").clicked() {
             app.win.open_offline = true;
             ui.close_menu();
@@ -157,7 +154,6 @@ fn view(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Navigation Arrow");
         disabled(ui, "Sun Calculator");
         disabled(ui, "Moon Calculator");
-        disabled(ui, "Debug Info");
     });
 }
 
@@ -265,11 +261,9 @@ fn gps(ui: &mut Ui, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
         ui.separator();
-        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some(), egui::Button::new("Add Placemark\tCtrl+Alt+S")).clicked() {
-            if app.gps_live() {
-                if let Some(p) = app.gps_fix().map(|f| f.position()) {
-                    app.add_placemark("GPS point", p);
-                }
+        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Add Placemark\tCtrl+Alt+S")).clicked() {
+            if let Some(p) = app.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
+                app.add_placemark("GPS point", p);
             }
             ui.close_menu();
         }
@@ -298,9 +292,7 @@ fn settings(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Options");
         disabled(ui, "Interface Options");
         ui.menu_button("Language", |ui| {
-            if ui.add(egui::Button::new("English").selected(true)).clicked() {
-                ui.close_menu();
-            }
+            ui.label("English (only available language)");
         });
         ui.separator();
         if ui.button("Save settings").clicked() {
@@ -330,8 +322,8 @@ fn help(ui: &mut Ui, app: &mut App) {
             app.win.command_line = true;
             ui.close_menu();
         }
-        if ui.button("Check for Updates").clicked() {
-            app.notice("Updates: pull the git repository and rebuild");
+        if ui.button("Update instructions").clicked() {
+            app.notice("Update: pull the git repository and rebuild");
             ui.close_menu();
         }
         if ui.button("About").clicked() {
