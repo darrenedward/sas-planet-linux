@@ -76,10 +76,10 @@ maps_dir = "~/Chart Software/SasPlanet_GDAYII/SasPlanet/Maps"
 ```
 
 The Rust loader adds safe deterministic `.zmp` definitions to Maps and
-Layers, including nested groups such as GoogleEarth and Marine maps. It
-skips definitions that need callbacks, conditionals, random host selection,
-or other Pascal-script behavior that cannot be represented safely as a
-simple tile URL.
+Layers, including nested groups such as GoogleEarth and Marine maps. Aqua Maps
+is included through a dedicated translation of its two known URL branches.
+Other definitions that need callbacks, random host selection, or unrelated
+Pascal-script behavior are skipped rather than exposed as broken URLs.
 
 ## 4. Move around the map
 

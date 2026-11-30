@@ -18,6 +18,9 @@ pub enum SourceKind {
     Navionics { options: NavionicsOptions },
     /// Google satellite: a scraped `v=` version, with an `lyrs=s` fallback.
     Google { versioned_url: String, fallback_url: String },
+    /// Aqua Maps' two URL branches from its SAS.Planet definition:
+    /// C-Map below zoom 9 and Global Terra Maps above it.
+    AquaMaps { low_zoom_url: String, high_zoom_url: String },
 }
 
 #[derive(Debug, Clone)]

@@ -166,7 +166,7 @@ impl Worker {
                     keys.google_version = mgr.get();
                 }
             }
-            SourceKind::Template { .. } => {}
+            SourceKind::Template { .. } | SourceKind::AquaMaps { .. } => {}
         }
         keys
     }

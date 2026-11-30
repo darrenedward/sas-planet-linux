@@ -29,6 +29,25 @@ pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
             Some(v) => Ok(expand_template(versioned_url, tile, v)),
             None => Ok(expand_template(fallback_url, tile, "")),
         },
+        SourceKind::AquaMaps {
+            low_zoom_url,
+            high_zoom_url,
+        } => {
+            if tile.z < 9 {
+                Ok(expand_template(low_zoom_url, tile, ""))
+            } else {
+                // The Pascal script keeps GetX/GetY at the current level but
+                // requests the provider's previous zoom and inverted Y row.
+                let provider_zoom = tile.z - 1;
+                let max_y = 1_i64 << provider_zoom;
+                let inverted_y = (max_y - i64::from(tile.y) - 1).unsigned_abs() as u32;
+                Ok(expand_template(
+                    high_zoom_url,
+                    TileId::new(provider_zoom, tile.x, inverted_y),
+                    "",
+                ))
+            }
+        }
     }
 }
 
@@ -98,6 +117,23 @@ pub fn headers_for(def: &SourceDef, keys: &Keys) -> Vec<(&'static str, String)> 
 pub fn template_from_zmp(dir: &Path) -> Result<Option<SourceDef>> {
     let params = super::zmp::read_params(&dir.join("params.txt"))?;
     let get = |k: &str| params.get(k).cloned().unwrap_or_default();
+    if get("GUID").eq_ignore_ascii_case("{95d71f02-f100-48d5-83c9-3d0d1f837bce}") {
+        return Ok(Some(SourceDef {
+            id: source_id(&get("NameInCache"), "Aqua_Maps"),
+            name: "Aqua Maps".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::AquaMaps {
+                low_zoom_url: "https://tiles.c-map.com/wmts/maxnp_noaa/webmercator/{z-1}/{x}/{y}.png".into(),
+                high_zoom_url: "https://www.globalterramaps.com/GetMyPNG.php?z={z}&x={x}&y={y}".into(),
+            },
+            overlay: false,
+            max_zoom: 24,
+            referer: Some("https://www.c-map.com/chartexplorer".into()),
+            origin: None,
+            credit: "Aqua Maps / C-Map".into(),
+        }));
+    }
     let script_path = dir.join("GetUrlScript.txt");
     let script = if script_path.exists() {
         super::zmp::read_text(&script_path)?
@@ -334,5 +370,32 @@ mod tests {
         assert_eq!(earth.group, "GoogleEarth");
         assert_eq!(earth.max_zoom, 21);
         assert!(sources.iter().any(|source| source.id == "google_earth_terrain"));
+    }
+
+    #[test]
+    fn aqua_maps_preserves_both_pascal_url_branches() {
+        let def = SourceDef {
+            id: "aqua_maps".into(),
+            name: "Aqua Maps".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::AquaMaps {
+                low_zoom_url: "https://low/{z-1}/{x}/{y}".into(),
+                high_zoom_url: "https://high?z={z}&x={x}&y={y}".into(),
+            },
+            overlay: false,
+            max_zoom: 24,
+            referer: None,
+            origin: None,
+            credit: "Aqua Maps".into(),
+        };
+        assert_eq!(
+            tile_url(&def, TileId::new(8, 100, 200), &Keys::default()).unwrap(),
+            "https://low/7/100/200"
+        );
+        assert_eq!(
+            tile_url(&def, TileId::new(13, 8105, 5117), &Keys::default()).unwrap(),
+            "https://high?z=12&x=8105&y=1022"
+        );
     }
 }

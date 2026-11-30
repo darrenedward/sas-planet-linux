@@ -68,9 +68,10 @@ distance/circle tools, cached-tile map controls, tile and geographic grids,
 projection selection, map/version cycling, animated/inertial movement, navigation,
 sun/moon calculators, and the original toolbar/search controls are not yet ported.
 
-The `.zmp` loader exposes only deterministic URL templates; callback, conditional,
-random, and other dynamic scripts remain intentionally skipped. The local catalogue
-currently loads 86 safe templates and skips the rest. Google Earth imagery/terrain
+The `.zmp` loader exposes deterministic URL templates plus a dedicated Aqua Maps
+adapter for its two known URL branches; callback, random, and other dynamic
+scripts remain intentionally skipped. The local catalogue currently loads 87
+safe/translated templates and skips the rest. Google Earth imagery/terrain
 entries are available as Google tile endpoints, but the original Google Earth
 GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
 
