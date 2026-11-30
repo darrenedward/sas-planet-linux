@@ -38,6 +38,23 @@ The Rust app follows the Pascal layout:
 - **Status bar**: zoom, tile activity, source attribution, cursor coordinates,
   scale, GPS status, and selection details.
 
+### Toolbar groups
+
+Use **View ▸ Toolbars** to show or hide the working toolbar groups. The
+choices are saved in `config.toml`:
+
+- **Main**: move, selection, Go to, zoom, fit, and full screen.
+- **Zoom**: the left-side zoom rail.
+- **Sources**: base-map and layer selectors.
+- **Favorites**: open/manage favorites and add the current view.
+- **Placemarks**: add/manage placemarks and hide their names.
+- **GPS**: connect, track, follow/center, add a GPS placemark, clear the
+  track, and open GPS status.
+
+Search, Search Results, elevation profile, and cached-tile time interval
+toolbars remain disabled because their underlying workflows are not yet
+implemented.
+
 ## 3. Choose a map and layers
 
 ### Base map

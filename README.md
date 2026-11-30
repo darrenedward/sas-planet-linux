@@ -66,7 +66,8 @@ providers (Stitch, Generate, Delete, Copy, and Marks), Pascal's other export for
 polyline selection, selection-file import, KML/GPX import, cache-management mutations,
 distance/circle tools, cached-tile map controls, tile and geographic grids,
 projection selection, map/version cycling, animated/inertial movement, navigation,
-sun/moon calculators, and the original toolbar/search controls are not yet ported.
+sun/moon calculators, and search controls are not yet ported. Existing toolbar
+groups can be shown or hidden from **View ▸ Toolbars**.
 
 The `.zmp` loader exposes deterministic URL templates plus a dedicated Aqua Maps
 adapter for its two known URL branches; callback, random, and other dynamic

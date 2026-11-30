@@ -97,12 +97,12 @@ fn operations(ui: &mut Ui, app: &mut App) {
 fn view(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "View", |ui| {
         ui.menu_button("Toolbars", |ui| {
-            disabled(ui, "Main");
-            disabled(ui, "Zoom");
-            disabled(ui, "Sources");
-            disabled(ui, "Favorites");
-            disabled(ui, "GPS");
-            disabled(ui, "Placemarks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
+            ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
+            ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Sources");
+            ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Favorites");
+            ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
+            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Placemarks");
             disabled(ui, "Search");
             disabled(ui, "Search Results");
             disabled(ui, "Merge Polygons");

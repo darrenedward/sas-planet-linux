@@ -116,6 +116,13 @@ pub struct UiConfig {
     pub show_placemark_names: bool,
     pub overlays: Vec<String>,
     pub opacity: f32,
+    /// Visibility of the Pascal-style dockable toolbar groups.
+    pub toolbar_main: bool,
+    pub toolbar_zoom: bool,
+    pub toolbar_sources: bool,
+    pub toolbar_favorites: bool,
+    pub toolbar_placemarks: bool,
+    pub toolbar_gps: bool,
 }
 
 impl Default for UiConfig {
@@ -137,6 +144,12 @@ impl Default for UiConfig {
             show_placemark_names: true,
             overlays: vec!["openseamap".into()],
             opacity: 0.8,
+            toolbar_main: true,
+            toolbar_zoom: true,
+            toolbar_sources: true,
+            toolbar_favorites: true,
+            toolbar_placemarks: true,
+            toolbar_gps: true,
         }
     }
 }
@@ -294,6 +307,7 @@ mod tests {
         let back: Config = toml::from_str(&text).unwrap();
         assert_eq!(back.ui.download_mode, "cache_internet");
         assert_eq!(back.ui.overlays, vec!["openseamap".to_string()]);
+        assert!(back.ui.toolbar_gps);
         assert!(back.gps.auto_connect);
     }
 }

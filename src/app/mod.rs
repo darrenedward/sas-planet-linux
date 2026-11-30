@@ -660,7 +660,9 @@ impl eframe::App for App {
         if self.cfg.ui.minimap {
             crate::ui::minimap::show(ctx, self);
         }
-        crate::ui::toolbar::zoom_bar(ctx, self);
+        if self.cfg.ui.toolbar_zoom {
+            crate::ui::toolbar::zoom_bar(ctx, self);
+        }
         crate::ui::gps_panel::windows(ctx, self);
         crate::ui::selection_manager::window(ctx, self);
         crate::ui::dialogs::windows(ctx, self);
