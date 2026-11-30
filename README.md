@@ -6,6 +6,8 @@ Google Earth, Yandex), seamarks, and GPS/NMEA input for use as a chartplotter.
 
 Pure Rust (egui/eframe). GPL-3.0-or-later, like the original SAS.Planet.
 
+For step-by-step usage, see the [Rust user guide](docs/user-guide.md).
+
 ## Build and run
 
 ```bash

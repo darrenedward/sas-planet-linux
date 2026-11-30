@@ -1,0 +1,279 @@
+# sas-planet-rs user guide
+
+This is the Rust/Linux user guide for the SAS.Planet-style workflows. It uses
+the same menu names as the Pascal application where those workflows are
+available, but documents the behavior of this port rather than promising
+features that are still unavailable.
+
+## 1. Start the application
+
+From the repository, run:
+
+```bash
+cargo run --release
+```
+
+Useful startup overrides are:
+
+```bash
+cargo run --release -- --base esri_imagery --zoom 13 --center 176.21,-40.92
+cargo run --release -- --gps-sim
+```
+
+The configuration is saved at
+`~/.config/sas-planet/config.toml`. The default cache is
+`~/.cache/sas-planet`; the default export folder is `~/Charts`.
+
+## 2. The main window
+
+The Rust app follows the Pascal layout:
+
+- **Top menu**: Operations, View, Source, Maps, Layers, Favorites,
+  Placemarks, GPS, Settings, and Help.
+- **Main toolbar**: move, rectangular selection, map/layer choices,
+  favorites, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
+- **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
+- **Map**: the selected base map, transparent overlays, GPS trail, vessel
+  position, placemarks, and favorites.
+- **Status bar**: zoom, tile activity, source attribution, cursor coordinates,
+  scale, GPS status, and selection details.
+
+## 3. Choose a map and layers
+
+### Base map
+
+Open **Maps** in the menu or use the **Map** combo box on the toolbar. Choose
+one base map. Built-in groups include Navionics, Google, Google Earth, Bing,
+ESRI, Yandex, and other catalogue sources.
+
+The current map can also be changed with a source hotkey when the source
+definition provides one. The shortcut is shown beside the source name.
+
+### Transparent layers
+
+Open **Layers** or use the **Layers** combo box. Check one or more overlays,
+such as OpenSeaMap seamarks, ESRI labels, Bing labels, or a catalogue layer.
+Use the opacity slider in the Layers window to change transparency, or choose
+**Hide All** to clear every overlay.
+
+### Source mode
+
+Use **Source** to control where tiles come from:
+
+- **Cache**: use only the local per-source MBTiles cache.
+- **Internet**: fetch from the provider and do not write new tiles to cache.
+- **Internet & Cache**: use cached tiles first and cache successful downloads.
+
+`Internet & Cache` is the normal mode for building an offline chart.
+
+### Load SAS.Planet map definitions
+
+Set `general.maps_dir` in `config.toml` to a SAS.Planet `Maps` directory:
+
+```toml
+[general]
+maps_dir = "~/Chart Software/SasPlanet_GDAYII/SasPlanet/Maps"
+```
+
+The Rust loader adds safe deterministic `.zmp` definitions to Maps and
+Layers, including nested groups such as GoogleEarth and Marine maps. It
+skips definitions that need callbacks, conditionals, random host selection,
+or other Pascal-script behavior that cannot be represented safely as a
+simple tile URL.
+
+## 4. Move around the map
+
+- Drag with the mouse to pan.
+- Use the wheel or pinch gesture to zoom around the pointer.
+- Use `+`, `−`, `PgUp`, and `PgDn` to zoom.
+- Use the arrow keys to pan.
+- Press `Home` or click **Fit** to fit registered offline charts.
+- Open **Operations ▸ Go to...** or press `Ctrl+G` to enter WGS 84
+  longitude, latitude, and zoom.
+- Use **View ▸ Zoom to Cursor** to switch pointer-anchored zooming.
+- Use **View ▸ Full screen** (`F11`) or **Hide Window Borders** (`Alt+F11`).
+- Use **View ▸ Night Mode** (`Alt+N`, or `Ctrl+I`) for a dark/inverted view.
+
+## 5. Make a selection
+
+Selections are the starting point for downloading and exporting.
+
+### Rectangle
+
+1. Choose **Operations ▸ Selection Manager ▸ Rectangular Selection**, press
+   `Alt+R`, or click **Rect** on the toolbar.
+2. Drag across the map.
+3. The Selection Manager opens when the drag finishes.
+
+### Polygon
+
+1. Choose **Operations ▸ Selection Manager ▸ Polygonal Selection** or press
+   `Alt+P`.
+2. Click each vertex.
+3. Double-click or press `Enter` to close the polygon.
+4. Press `Escape` to cancel the unfinished polygon.
+
+Tiles touched by the polygon are included in a download or export.
+
+### Other selection methods
+
+- **Visible Area** / `Ctrl+Shift+Z`: select the current map viewport.
+- **By Coordinates**: enter west, south, east, and north in WGS 84 degrees.
+- **Last Selection** / `Ctrl+B`: restore the previous selection.
+- **Edit Last Selection**: restore the last selection as a rectangle.
+- **Clear**: remove the current selection in Selection Manager.
+
+## 6. Download selected tiles
+
+1. Create a selection.
+2. Open **Selection Manager** and choose the **Download** tab.
+3. Select the **Map/Overlay layer** to download.
+4. Check the required zoom levels. **All**, **None**, and **Invert** control
+   the checklist; each level shows its tile count.
+5. Set **Source** to **Internet & Cache**.
+6. Press **Download selection**.
+
+The worker downloads tiles into:
+
+```text
+~/.cache/sas-planet/<source-id>.mbtiles
+```
+
+The window shows progress, failed tiles, bytes, and tiles per second. Use
+**Cancel** to stop a running job. **Cache Manager ▸ Retry failed tiles**
+clears the current failure suppression so the map can try them again.
+
+## 7. Export an offline chart
+
+The Rust port currently exports **MBTiles**, suitable for OpenCPN and other
+MBTiles readers.
+
+1. Download the selection first. Export reads the local cache; it does not
+   fetch missing tiles.
+2. Open Selection Manager and choose **Export**.
+3. Enter a title and output folder.
+4. Select the zoom levels.
+5. Press **Export selection**.
+
+The output name follows the SAS.Planet convention:
+
+```text
+Title.Source Name.Z12-Z14.mbtiles
+```
+
+The file includes bounds, center, zoom range, tile format, TMS scheme,
+attribution, and base-layer/overlay metadata. The export window reports
+progress and allows cancellation.
+
+## 8. Open an existing offline map
+
+Choose **Operations ▸ Open Offline Map...**, select an MBTiles file, and
+choose the source it belongs to. The file is opened read-only and used as
+offline coverage for that source.
+
+The app does not automatically import every file in `~/Charts`. Register
+files through this dialog when you want to inspect them. Registered files are
+also listed in the optional Layers panel and Cache Manager.
+
+## 9. Favorites and placemarks
+
+### Favorites
+
+Use **Favorites ▸ Add** to save the current center and zoom. Open
+**Favorites ▸ Manage** to jump to or delete saved views. Favorites are
+stored in `config.toml` and can be shown on the map.
+
+### Placemarks
+
+Use **Placemarks ▸ Add Placemark** to save the current map center, or use the
+GPS menu to save the current valid GPS fix. **Placemark Manager** lists saved
+points and lets you jump to or delete them.
+
+**Show Placemark Names** controls their labels. The current Rust port supports
+point placemarks; Pascal path/polygon construction and marks-database
+workflows are not yet available.
+
+## 10. GPS and NMEA
+
+Open **GPS ▸ Options** to select:
+
+- a serial device, or `Auto` for the first detected USB serial device;
+- a baud rate, or `Auto` to probe common NMEA rates;
+- an NMEA-over-UDP port;
+- automatic connection and NMEA logging.
+
+Then use:
+
+- **GPS ▸ Connect to GPS Receiver** / `Ctrl+Alt+G`;
+- **GPS ▸ Listen on UDP...** for network NMEA;
+- **GPS ▸ Show GPS Track** / `Ctrl+Alt+T`;
+- **GPS ▸ Follow GPS Position** or **Centered GPS Position**;
+- **GPS ▸ Add Placemark** / `Ctrl+Alt+S`;
+- **GPS ▸ Delete Track** to clear the in-memory trail;
+- **GPS ▸ GPS Status** to inspect fix, speed, course, altitude, satellites,
+  HDOP, sentence counts, and errors.
+
+The simulator is available with `--gps-sim` or from the GPS status window.
+When enabled, valid NMEA sentences can also be sent to a connected receiver
+from the **Send NMEA** field. Logs are written under the configured cache
+parent in `sas-planet-logs`.
+
+## 11. Configuration
+
+The main settings are stored in TOML:
+
+```toml
+[general]
+cache_dir = "~/.cache/sas-planet"
+export_dir = "~/Charts"
+base_source = "navionics"
+center = [176.22, -40.913]
+zoom = 11.0
+workers = 3
+
+[navionics]
+units = "metres"
+safety_depth = 2.0
+ugc = true
+```
+
+The application also persists UI toggles, overlays, favorites, placemarks,
+GPS settings, and explicitly registered offline packs. Use **Settings ▸ Save
+settings** after changing settings that should be saved immediately.
+
+## 12. Shortcut reference
+
+| Shortcut | Action |
+| --- | --- |
+| `PgUp`, `+` | Zoom in |
+| `PgDn`, `−` | Zoom out |
+| Arrow keys | Pan |
+| `Home` | Fit offline charts |
+| `F11` | Full screen |
+| `Alt+F11` | Toggle window borders |
+| `Ctrl+G` | Go to coordinates |
+| `Ctrl+I` / `Alt+N` | Night mode |
+| `Ctrl+Alt+G` | Connect or disconnect GPS |
+| `Ctrl+Alt+T` | Show or hide GPS track |
+| `Ctrl+Alt+S` | Add a placemark at a valid GPS fix |
+| `Ctrl+Shift+Z` | Select visible area |
+| `Alt+R` | Rectangular selection |
+| `Alt+P` | Polygonal selection |
+| `Ctrl+A` | Select visible area |
+| `Ctrl+B` | Restore last selection |
+| `Ctrl+F5` / `Alt+C` | Cache mode |
+| `Ctrl+F6` / `Alt+I` | Internet mode |
+| `Ctrl+F7` / `Alt+B` | Internet & Cache mode |
+
+## 13. Pascal features not yet available in the Rust app
+
+The Pascal menu still contains options that are intentionally disabled in the
+Linux port. They include KML/GPX import, polyline selection, distance and
+circle calculations, Stitch/Generate/Delete/Copy Selection Manager tabs,
+non-MBTiles export formats, cache deletion/maintenance, grids, projection
+selection, map/version cycling, zoom animation, inertial movement, navigation
+and sun/moon tools, search, path/polygon placemarks, marks databases, and the
+Pascal Script IDE.
+
+Disabled menu entries are shown so the Pascal workflow remains recognizable;
+they are not claims that those operations work in Rust.

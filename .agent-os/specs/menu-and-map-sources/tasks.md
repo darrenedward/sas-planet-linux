@@ -10,3 +10,4 @@
 - [x] 8. Make nested menus open on hover like SAS.Planet.
 - [x] 9. Keep global satellite providers available and add Google Earth imagery/terrain entries.
 - [x] 10. Audit Rust actions and Selection Manager providers against the Pascal handlers and record remaining parity gaps.
+- [x] 11. Convert the current Pascal-style user workflows into a Rust/Linux user guide.
