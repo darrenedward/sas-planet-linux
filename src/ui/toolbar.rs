@@ -110,7 +110,33 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 if ui.add_sized([32.0, 22.0], egui::Button::new("−")).on_hover_text("Zoom out (PgDn)").clicked() {
                     app.zoom_step(-1.0);
                 }
-                ui.label(RichText::new(format!("z{}", app.viewport.level())).monospace());
+                let (fill, border, text) = if app.cfg.ui.night_mode {
+                    (
+                        egui::Color32::from_rgb(32, 50, 72),
+                        egui::Color32::from_rgb(108, 162, 224),
+                        egui::Color32::from_rgb(231, 241, 255),
+                    )
+                } else {
+                    (
+                        egui::Color32::WHITE,
+                        egui::Color32::from_rgb(75, 95, 120),
+                        egui::Color32::from_rgb(15, 35, 60),
+                    )
+                };
+                egui::Frame::new()
+                    .fill(fill)
+                    .stroke(egui::Stroke::new(1.0, border))
+                    .inner_margin(egui::Margin::symmetric(4, 2))
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new(format!("z{}", app.viewport.level()))
+                                .monospace()
+                                .strong()
+                                .color(text),
+                        )
+                    })
+                    .response
+                    .on_hover_text("Current zoom level");
             });
         });
 }
