@@ -46,7 +46,7 @@ fn operations(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Distance Calculation\tCtrl+L");
         disabled(ui, "Circle Calculation");
         ui.separator();
-        egui::menu::menu_button(ui, "Selection Manager", |ui| {
+        ui.menu_button("Selection Manager", |ui| {
             if ui.button("Rectangular Selection\tAlt+R").clicked() {
                 app.set_tool(crate::app::Tool::RectSelect);
                 app.win.selection_manager = true;
@@ -96,7 +96,7 @@ fn operations(ui: &mut Ui, app: &mut App) {
 
 fn view(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "View", |ui| {
-        egui::menu::menu_button(ui, "Toolbars", |ui| {
+        ui.menu_button("Toolbars", |ui| {
             disabled(ui, "Main");
             disabled(ui, "Zoom");
             disabled(ui, "Sources");
@@ -108,28 +108,28 @@ fn view(ui: &mut Ui, app: &mut App) {
             disabled(ui, "Merge Polygons");
             disabled(ui, "Elevation Profile");
             disabled(ui, "Time Interval for Cached Tiles Map");
-            egui::menu::menu_button(ui, "Sensors", |ui| disabled(ui, "Sensors"));
+            ui.menu_button("Sensors", |ui| disabled(ui, "Sensors"));
             ui.separator();
             disabled(ui, "Lock Toolbars");
         });
-        egui::menu::menu_button(ui, "Interface", |ui| {
+        ui.menu_button("Interface", |ui| {
             ui.checkbox(&mut app.cfg.ui.status_bar, "Status Bar");
             ui.checkbox(&mut app.cfg.ui.minimap, "Overview Map");
             ui.checkbox(&mut app.cfg.ui.scale_legend, "Scale Legend");
             ui.checkbox(&mut app.cfg.ui.layers_panel, "Layers Panel");
             ui.checkbox(&mut app.cfg.ui.debug_info, "Debug Info");
         });
-        egui::menu::menu_button(ui, "Cached Tiles Map", |ui| disabled(ui, "Show cached tiles"));
-        egui::menu::menu_button(ui, "Tile Boundaries", |ui| disabled(ui, "Show tile boundaries"));
-        egui::menu::menu_button(ui, "GenShtab Maps Boundaries", |ui| disabled(ui, "Show map boundaries"));
-        egui::menu::menu_button(ui, "Lat/Lon Grid", |ui| {
+        ui.menu_button("Cached Tiles Map", |ui| disabled(ui, "Show cached tiles"));
+        ui.menu_button("Tile Boundaries", |ui| disabled(ui, "Show tile boundaries"));
+        ui.menu_button("GenShtab Maps Boundaries", |ui| disabled(ui, "Show map boundaries"));
+        ui.menu_button("Lat/Lon Grid", |ui| {
             disabled(ui, "No");
             disabled(ui, "Auto");
             disabled(ui, "1°");
         });
-        egui::menu::menu_button(ui, "Projection", |ui| disabled(ui, "Map Original Projection (from zmp)"));
-        egui::menu::menu_button(ui, "Maps", |ui| disabled(ui, "Map Settings"));
-        egui::menu::menu_button(ui, "Versions", |ui| disabled(ui, "Map versions"));
+        ui.menu_button("Projection", |ui| disabled(ui, "Map Original Projection (from zmp)"));
+        ui.menu_button("Maps", |ui| disabled(ui, "Map Settings"));
+        ui.menu_button("Versions", |ui| disabled(ui, "Map versions"));
         ui.separator();
         if ui.button("Full screen\tF11").clicked() {
             toggle_fullscreen(ui.ctx());
@@ -235,7 +235,7 @@ fn placemarks(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
         ui.separator();
-        egui::menu::menu_button(ui, "Marks Database", |ui| disabled(ui, "Default"));
+        ui.menu_button("Marks Database", |ui| disabled(ui, "Default"));
         ui.separator();
         ui.checkbox(&mut app.cfg.ui.show_placemark_names, "Show Placemark Names");
         disabled(ui, "Project New Placemark");
@@ -293,11 +293,11 @@ fn gps(ui: &mut Ui, app: &mut App) {
 fn settings(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Settings", |ui| {
         disabled(ui, "Map Settings\tCtrl+Alt+P");
-        egui::menu::menu_button(ui, "Layer Settings", |ui| disabled(ui, "OpenSeaMap"));
+        ui.menu_button("Layer Settings", |ui| disabled(ui, "OpenSeaMap"));
         ui.separator();
         disabled(ui, "Options");
         disabled(ui, "Interface Options");
-        egui::menu::menu_button(ui, "Language", |ui| {
+        ui.menu_button("Language", |ui| {
             if ui.add(egui::Button::new("English").selected(true)).clicked() {
                 ui.close_menu();
             }

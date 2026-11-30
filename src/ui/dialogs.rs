@@ -14,7 +14,7 @@ pub fn source_list(ui: &mut egui::Ui, app: &mut App, overlays: bool) {
         if group.is_empty() {
             source_items(ui, app, overlays, "");
         } else {
-            egui::menu::menu_button(ui, &group, |ui| source_items(ui, app, overlays, &group));
+            ui.menu_button(&group, |ui| source_items(ui, app, overlays, &group));
         }
     }
 }

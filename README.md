@@ -2,7 +2,7 @@
 
 A Linux chart viewer and tile downloader built from the SAS.Planet map-source
 definitions: Navionics marine charts, satellite imagery (ESRI, Bing, Google,
-Yandex), seamarks, and GPS/NMEA input for use as a chartplotter.
+Google Earth, Yandex), seamarks, and GPS/NMEA input for use as a chartplotter.
 
 Pure Rust (egui/eframe). GPL-3.0-or-later, like the original SAS.Planet.
 
@@ -20,8 +20,8 @@ cargo test
 ```
 src/geo        Web Mercator tile math (lon/lat ↔ pixels ↔ tiles, TMS rows, quadkeys)
 src/storage    MBTiles reader/writer (your offline Navionics packs, per-source caches)
-src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google version scrape, Bing quadkeys,
-               ESRI/Yandex/OpenSeaMap templates, safe deterministic SAS.Planet .zmp template loading
+src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google/Google Earth version scrape,
+               Bing quadkeys, ESRI/Yandex/OpenSeaMap templates, safe deterministic SAS.Planet .zmp template loading
 src/sources/downloader   worker threads: cache → network → cache, download modes
 src/map        viewport (pan/zoom), GPU texture LRU, tile painting with lower-zoom fallback,
                GPS trail / vessel / placemark overlays
@@ -40,7 +40,7 @@ src/app        application state, input, config persistence
 
 `~/Charts` is therefore an *output* folder. To look at an existing chart, use **Operations ▸ Open Offline Map...**; nothing there is read automatically.
 Set `general.maps_dir` to a SAS.Planet `Maps` folder to add safe deterministic `.zmp`
-sources to the Maps/Layers submenus. Scripted sources that require callbacks,
+sources, including nested Google Earth definitions, to the Maps/Layers submenus. Scripted sources that require callbacks,
 conditionals, or dynamic geographic calculations are skipped rather than exposed as
 broken URLs.
 
@@ -57,9 +57,21 @@ mode (Cache / Internet / Internet && Cache).
 units / safety depth / ActiveCaptain overlay, GPS device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
 file per source in the cache dir.
 
-## Not yet ported
+## Known parity gaps
 
-Polygon/polyline selections, PMTiles export, KML/GPX import, grids, distance tools,
-and the remaining scripted `.zmp` sources. Navionics follows the 2026 nightly's flow
+Polygon selection and MBTiles export are implemented. The remaining Selection Manager
+providers (Stitch, Generate, Delete, Copy, and Marks), Pascal's other export formats,
+polyline selection, selection-file import, KML/GPX import, cache-management mutations,
+distance/circle tools, cached-tile map controls, tile and geographic grids,
+projection selection, map/version cycling, animated/inertial movement, navigation,
+sun/moon calculators, and the original toolbar/search controls are not yet ported.
+
+The `.zmp` loader exposes only deterministic URL templates; callback, conditional,
+random, and other dynamic scripts remain intentionally skipped. The local catalogue
+currently loads 86 safe templates and skips the rest. Google Earth imagery/terrain
+entries are available as Google tile endpoints, but the original Google Earth
+GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
+
+Navionics follows the 2026 nightly's flow
 (`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
 with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.

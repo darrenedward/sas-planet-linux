@@ -7,3 +7,6 @@
 - [x] 5. Match Pascal action labels and shortcuts for the photographed Operations/View menus.
 - [x] 6. Add map hotkeys and a Map/Overlay layer choice to Selection Manager.
 - [x] 7. Match the Selection Manager provider tabs while keeping unsupported operations clearly disabled.
+- [x] 8. Make nested menus open on hover like SAS.Planet.
+- [x] 9. Keep global satellite providers available and add Google Earth imagery/terrain entries.
+- [x] 10. Audit Rust actions and Selection Manager providers against the Pascal handlers and record remaining parity gaps.

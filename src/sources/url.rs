@@ -201,8 +201,9 @@ fn source_id(name_in_cache: &str, fallback: &str) -> String {
     }
 }
 
-/// Every safe `.zmp` template under `dir` (up to three levels). Broken and
-/// low-quality archival folders are intentionally excluded, as in SAS.Planet.
+/// Every safe `.zmp` template under `dir`, including nested Google Earth
+/// definitions. Broken and low-quality archival folders are intentionally
+/// excluded, as in SAS.Planet.
 pub fn templates_from_dir(dir: &Path) -> (Vec<SourceDef>, usize) {
     let mut found = Vec::new();
     let mut skipped = 0;
@@ -221,7 +222,8 @@ pub fn templates_from_dir(dir: &Path) -> (Vec<SourceDef>, usize) {
 }
 
 fn visit(dir: &Path, depth: usize, f: &mut impl FnMut(&Path)) {
-    if depth > 3 {
+    const MAX_SCAN_DEPTH: usize = 8;
+    if depth > MAX_SCAN_DEPTH {
         return;
     }
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -323,5 +325,14 @@ mod tests {
         assert_eq!(crate::sources::shortcut_label(16462).as_deref(), Some("Ctrl+N"));
         assert_eq!(crate::sources::shortcut_label(32850).as_deref(), Some("Alt+R"));
         assert_eq!(crate::sources::shortcut_label(0), None);
+    }
+
+    #[test]
+    fn builtin_catalogue_includes_global_google_earth_sources() {
+        let sources = crate::sources::builtin_sources(Default::default());
+        let earth = sources.iter().find(|source| source.id == "google_earth").unwrap();
+        assert_eq!(earth.group, "GoogleEarth");
+        assert_eq!(earth.max_zoom, 21);
+        assert!(sources.iter().any(|source| source.id == "google_earth_terrain"));
     }
 }
