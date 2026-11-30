@@ -128,7 +128,11 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(none, egui::Key::F11)) {
             crate::ui::menu::toggle_fullscreen(ctx);
         }
-        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::I)) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::F11)) {
+            self.cfg.ui.window_borders = !self.cfg.ui.window_borders;
+            crate::ui::menu::set_window_borders(ctx, self.cfg.ui.window_borders);
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::N) | i.consume_key(ctrl, egui::Key::I)) {
             self.cfg.ui.night_mode = !self.cfg.ui.night_mode;
         }
         if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::G)) {
@@ -144,12 +148,26 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::T)) {
             self.cfg.ui.show_gps_track = !self.cfg.ui.show_gps_track;
         }
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::S)) && self.gps_live() {
+            if let Some(position) = self.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
+                self.add_placemark("GPS point", position);
+            }
+        }
         for (key, mode) in [
             (egui::Key::F5, crate::sources::DownloadMode::CacheOnly),
             (egui::Key::F6, crate::sources::DownloadMode::InternetOnly),
             (egui::Key::F7, crate::sources::DownloadMode::CacheAndInternet),
         ] {
             if ctx.input_mut(|i| i.consume_key(ctrl, key)) {
+                self.set_download_mode(mode);
+            }
+        }
+        for (key, mode) in [
+            (egui::Key::C, crate::sources::DownloadMode::CacheOnly),
+            (egui::Key::I, crate::sources::DownloadMode::InternetOnly),
+            (egui::Key::B, crate::sources::DownloadMode::CacheAndInternet),
+        ] {
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, key)) {
                 self.set_download_mode(mode);
             }
         }

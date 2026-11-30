@@ -120,7 +120,16 @@ impl App {
         let mut sources = sources::builtin_sources(cfg.navionics.options());
         let mut zmp_loaded = None;
         if let Some(dir) = cfg.maps_dir() {
-            let (extra, skipped) = url::templates_from_dir(&dir);
+            let (extra, mut skipped) = url::templates_from_dir(&dir);
+            let existing: HashSet<String> = sources.iter().map(|s| s.id.clone()).collect();
+            let extra: Vec<SourceDef> = extra
+                .into_iter()
+                .filter(|s| {
+                    let keep = !existing.contains(&s.id);
+                    skipped += usize::from(!keep);
+                    keep
+                })
+                .collect();
             log::info!("loaded {} .zmp templates from {} (skipped {skipped})", extra.len(), dir.display());
             zmp_loaded = Some((extra.len(), skipped));
             sources.extend(extra);

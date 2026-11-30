@@ -1,7 +1,7 @@
 use crate::app::App;
 use eframe::egui::{self, RichText};
 
-/// Base maps (radio) or overlays (checkboxes), grouped like SAS.Planet's submenu.
+/// Base maps (radio) or overlays (checkboxes), in SAS.Planet-style submenus.
 pub fn source_list(ui: &mut egui::Ui, app: &mut App, overlays: bool) {
     let mut groups: Vec<String> = Vec::new();
     for s in app.sources.iter().filter(|s| s.overlay == overlays) {
@@ -9,23 +9,42 @@ pub fn source_list(ui: &mut egui::Ui, app: &mut App, overlays: bool) {
             groups.push(s.group.clone());
         }
     }
+    groups.sort_by_key(|group| (group_rank(group), group.to_lowercase()));
     for group in groups {
-        ui.label(RichText::new(&group).strong().small());
-        let indices: Vec<usize> = app.sources.iter().enumerate().filter(|(_, s)| s.overlay == overlays && s.group == group).map(|(i, _)| i).collect();
-        for i in indices {
-            let name = app.sources[i].name.clone();
-            if overlays {
-                let before = app.overlay_on(i);
-                let mut on = before;
-                if ui.checkbox(&mut on, &name).changed() && on != before {
-                    app.toggle_overlay(i);
-                }
-            } else if ui.radio(app.base == i, &name).clicked() {
-                app.set_base(i);
-                ui.close_menu();
-            }
+        if group.is_empty() {
+            source_items(ui, app, overlays, "");
+        } else {
+            egui::menu::menu_button(ui, &group, |ui| source_items(ui, app, overlays, &group));
         }
     }
+}
+
+fn source_items(ui: &mut egui::Ui, app: &mut App, overlays: bool, group: &str) {
+    let indices: Vec<usize> = app.sources.iter().enumerate().filter(|(_, s)| s.overlay == overlays && s.group == group).map(|(i, _)| i).collect();
+    for i in indices {
+        let name = app.sources[i].name.clone();
+        if overlays {
+            let before = app.overlay_on(i);
+            let mut on = before;
+            if ui.checkbox(&mut on, &name).changed() && on != before {
+                app.toggle_overlay(i);
+            }
+        } else if ui.radio(app.base == i, &name).clicked() {
+            app.set_base(i);
+            ui.close_menu();
+        }
+    }
+}
+
+fn group_rank(group: &str) -> usize {
+    const ORDER: &[&str] = &[
+        "Google", "Yandex", "Kosmosnimki.ru", "Nokia", "Navteq", "GeoHub",
+        "Genplan of Moscow (Yabloko)", "Bing", "Geoportal", "Yahoo!", "Other maps",
+        "Historic", "Tourism", "Marine maps", "Water maps", "Space", "Local Maps",
+        "OSM", "Genshtab", "ESRI", "Fly maps", "GoogleEarth", "Rosreestr", "Here",
+        "ITO Map (OSM)", "Hillshade", "Mapbox", "Mobile coverage area",
+    ];
+    ORDER.iter().position(|candidate| candidate.eq_ignore_ascii_case(group)).unwrap_or(ORDER.len())
 }
 
 pub fn windows(ctx: &egui::Context, app: &mut App) {

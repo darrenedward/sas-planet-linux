@@ -21,7 +21,7 @@ cargo test
 src/geo        Web Mercator tile math (lon/lat ↔ pixels ↔ tiles, TMS rows, quadkeys)
 src/storage    MBTiles reader/writer (your offline Navionics packs, per-source caches)
 src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google version scrape, Bing quadkeys,
-               ESRI/Yandex/OpenSeaMap templates, SAS.Planet .zmp template loading
+               ESRI/Yandex/OpenSeaMap templates, safe deterministic SAS.Planet .zmp template loading
 src/sources/downloader   worker threads: cache → network → cache, download modes
 src/map        viewport (pan/zoom), GPU texture LRU, tile painting with lower-zoom fallback,
                GPS trail / vessel / placemark overlays
@@ -39,6 +39,10 @@ src/app        application state, input, config persistence
 3. Type a title (e.g. `Cook Strait`), check the folder (`~/Charts`), press **Export selection**. The result is `~/Charts/<Title>.<Source>.Z<min>-Z<max>.mbtiles` with OpenCPN-style metadata (`bounds`, `minzoom`/`maxzoom`, `format`, `scheme=tms`, `center`, attribution) — the same naming your existing charts use.
 
 `~/Charts` is therefore an *output* folder. To look at an existing chart, use **Operations ▸ Open Offline Map...**; nothing there is read automatically.
+Set `general.maps_dir` to a SAS.Planet `Maps` folder to add safe deterministic `.zmp`
+sources to the Maps/Layers submenus. Scripted sources that require callbacks,
+conditionals, or dynamic geographic calculations are skipped rather than exposed as
+broken URLs.
 
 ## Keys and mice
 

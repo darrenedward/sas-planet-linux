@@ -7,8 +7,7 @@ use std::path::Path;
 /// Files are Windows-1251 or UTF-8 with CRLF endings; keys are matched
 /// case-insensitively and returned in their canonical casing.
 pub fn read_params(path: &Path) -> Result<HashMap<String, String>> {
-    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    let text = decode(&bytes);
+    let text = read_text(path)?;
     let ini = ini::Ini::load_from_str(&text).context("parsing params.txt")?;
     let mut out = HashMap::new();
     if let Some(section) = ini.section(Some("PARAMS")) {
@@ -17,6 +16,12 @@ pub fn read_params(path: &Path) -> Result<HashMap<String, String>> {
         }
     }
     Ok(out)
+}
+
+/// Reads either of the two encodings shipped in SAS.Planet map definitions.
+pub fn read_text(path: &Path) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    Ok(decode(&bytes))
 }
 
 /// The encoding the file was written in; SAS.Planet ships both.
@@ -29,8 +34,9 @@ fn decode(bytes: &[u8]) -> String {
 
 fn canon(key: &str) -> String {
     const KNOWN: &[&str] = &[
-        "GUID", "name", "NameInCache", "ParentSubMenu", "ParentSubMenu_ru", "DefURLBase",
-        "ContentType", "Ext", "projection", "sradiusa", "sradiusb", "RequestHead",
+        "GUID", "name", "name_en", "NameInCache", "ParentSubMenu", "ParentSubMenu_en",
+        "ParentSubMenu_ru", "DefURLBase", "ContentType", "Ext", "projection", "sradiusa",
+        "sradiusb", "RequestHead", "asLayer",
         "IsUseDownloaderInScript", "aszoomlayer", "EPSG", "default_charset", "sleep",
         "modereq", "cache", "Lic", "License", "delimiter", "separator", "DefColorConfig",
         "Iterator", "Eta", "Version", "MemOnCache", "UseOverlay", "Gamma",

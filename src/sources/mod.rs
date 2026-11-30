@@ -3,6 +3,7 @@ pub mod google;
 pub mod navionics;
 pub mod url;
 pub mod zmp;
+pub mod zmp_url;
 
 use navionics::NavionicsOptions;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -69,7 +70,7 @@ impl DownloadMode {
         match self {
             DownloadMode::CacheOnly => "Cache",
             DownloadMode::InternetOnly => "Internet",
-            DownloadMode::CacheAndInternet => "Internet && Cache",
+            DownloadMode::CacheAndInternet => "Internet & Cache",
         }
     }
 }
@@ -138,7 +139,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         SourceDef {
             id: "google_sat".into(),
             name: "Satellite (Google maps)".into(),
-            group: "Satellite".into(),
+            group: "Google".into(),
             kind: SourceKind::Google {
                 versioned_url: "https://khms{s}.google.com/kh/v={v}&src=app&x={x}&y={y}&z={z}".into(),
                 fallback_url: "https://mt{s}.google.com/vt/lyrs=s&hl=en&x={x}&y={y}&z={z}".into(),
@@ -152,7 +153,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         SourceDef {
             id: "google_hybrid".into(),
             name: "Hybrid (Google maps)".into(),
-            group: "Satellite".into(),
+            group: "Google".into(),
             kind: SourceKind::Template {
                 url: "https://mt{s}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}".into(),
             },
@@ -165,7 +166,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "bing_aerial",
             "Bing Maps - satellite",
-            "Satellite",
+            "Bing",
             "https://ecn.t{s}.tiles.virtualearth.net/tiles/a{q}.jpeg?g=1",
             false,
             20,
@@ -174,7 +175,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "bing_hybrid",
             "Bing Maps - hybrid",
-            "Satellite",
+            "Bing",
             "https://ecn.t{s}.tiles.virtualearth.net/tiles/h{q}.jpeg?g=1",
             false,
             20,
@@ -183,7 +184,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "esri_imagery",
             "ArcGIS.Imagery",
-            "Satellite",
+            "ESRI",
             "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             false,
             19,
@@ -192,7 +193,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "yandex_sat",
             "Satellite (Yandex.Maps)",
-            "Satellite",
+            "Yandex",
             "https://core-sat.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&scale=1&lang=en_RU",
             false,
             19,
@@ -202,7 +203,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "google_road",
             "Map (Google maps)",
-            "Road maps",
+            "Google",
             "https://mt{s}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}",
             false,
             21,
@@ -211,7 +212,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "google_terrain",
             "Terrain (Google maps)",
-            "Road maps",
+            "Google",
             "https://mt{s}.google.com/vt/lyrs=p&hl=en&x={x}&y={y}&z={z}",
             false,
             16,
@@ -220,7 +221,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         template(
             "bing_road",
             "Bing Maps - road",
-            "Road maps",
+            "Bing",
             "https://ecn.t{s}.tiles.virtualearth.net/tiles/r{q}.jpeg?g=1",
             false,
             20,
@@ -237,7 +238,7 @@ pub fn builtin_overlays() -> Vec<SourceDef> {
         template(
             "esri_labels",
             "ArcGIS Hybrid labels (overlay)",
-            "Overlays",
+            "ESRI",
             "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
             true,
             19,
@@ -246,8 +247,8 @@ pub fn builtin_overlays() -> Vec<SourceDef> {
         template(
             "bing_labels",
             "Bing labels (overlay)",
-            "Overlays",
-            "https://ak.dynamic.t{s}.tiles.virtualearth.net/comp/ch/{q}?mkt=en-US&it=Z,L",
+            "Bing",
+            "http://ak.dynamic.t{s}.tiles.virtualearth.net/comp/ch/{q}?mkt=en-US&it=Z,L",
             true,
             19,
             "Bing Maps",
@@ -255,7 +256,7 @@ pub fn builtin_overlays() -> Vec<SourceDef> {
         template(
             "openseamap",
             "OpenSeaMap seamarks (overlay)",
-            "Overlays",
+            "Marine maps",
             "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png",
             true,
             18,

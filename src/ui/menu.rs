@@ -97,43 +97,63 @@ fn operations(ui: &mut Ui, app: &mut App) {
 
 fn view(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "View", |ui| {
+        egui::menu::menu_button(ui, "Toolbars", |ui| {
+            disabled(ui, "Main");
+            disabled(ui, "Sources");
+            disabled(ui, "Zoom");
+        });
         egui::menu::menu_button(ui, "Interface", |ui| {
             ui.checkbox(&mut app.cfg.ui.status_bar, "Status Bar");
             ui.checkbox(&mut app.cfg.ui.minimap, "Overview Map");
             ui.checkbox(&mut app.cfg.ui.scale_legend, "Scale Legend");
             ui.checkbox(&mut app.cfg.ui.layers_panel, "Layers Panel");
+            ui.checkbox(&mut app.cfg.ui.debug_info, "Debug Info");
         });
+        egui::menu::menu_button(ui, "Cached Tiles Map", |ui| disabled(ui, "Show cached tiles"));
+        egui::menu::menu_button(ui, "Tile Boundaries", |ui| disabled(ui, "Show tile boundaries"));
+        egui::menu::menu_button(ui, "GenShtab Maps Boundaries", |ui| disabled(ui, "Show map boundaries"));
         egui::menu::menu_button(ui, "Lat/Lon Grid", |ui| {
-            if ui.add(egui::Button::new("No")).clicked() {
-                app.notice("Grids arrive in a later milestone");
-                ui.close_menu();
-            }
+            disabled(ui, "No");
             disabled(ui, "Auto");
             disabled(ui, "1°");
         });
-        egui::menu::menu_button(ui, "Projection", |ui| {
-            disabled(ui, "Map Original Projection (from zmp)");
-        });
-        ui.separator();
-        ui.checkbox(&mut app.cfg.ui.zoom_to_cursor, "Zoom to Cursor");
-        ui.checkbox(&mut app.cfg.ui.lower_zoom_fallback, "Use Maps from Lower Zooms");
-        ui.checkbox(&mut app.cfg.ui.night_mode, "Night Mode (Color Inversion)\tCtrl+I");
+        egui::menu::menu_button(ui, "Projection", |ui| disabled(ui, "Map Original Projection (from zmp)"));
+        egui::menu::menu_button(ui, "Maps", |ui| disabled(ui, "Map Settings"));
+        egui::menu::menu_button(ui, "Versions", |ui| disabled(ui, "Map versions"));
         ui.separator();
         if ui.button("Full screen\tF11").clicked() {
             toggle_fullscreen(ui.ctx());
             ui.close_menu();
         }
-        if ui.button("Debug Info").clicked() {
-            app.cfg.ui.debug_info = !app.cfg.ui.debug_info;
+        if ui.button("Hide Window Borders\tAlt+F11").clicked() {
+            app.cfg.ui.window_borders = !app.cfg.ui.window_borders;
+            set_window_borders(ui.ctx(), app.cfg.ui.window_borders);
             ui.close_menu();
         }
+        ui.checkbox(&mut app.cfg.ui.zoom_to_cursor, "Zoom to Cursor");
+        ui.checkbox(&mut app.cfg.ui.lower_zoom_fallback, "Use Maps from Lower Zooms");
+        disabled(ui, "Use Layers from Lower Zooms");
+        disabled(ui, "Use Vector Layers from Lower Zooms");
+        disabled(ui, "Zoom Animation");
+        disabled(ui, "Inertial Movement");
+        disabled(ui, "Azimuth Circle");
+        ui.checkbox(&mut app.cfg.ui.night_mode, "Night Mode (Color Inversion)\tAlt+N");
+        if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Previous Selection")).clicked() {
+            let selection = app.last_selection.clone().unwrap_or_default();
+            app.set_selection(selection);
+            app.win.selection_manager = true;
+            ui.close_menu();
+        }
+        disabled(ui, "Navigation Arrow");
+        disabled(ui, "Sun Calculator");
+        disabled(ui, "Moon Calculator");
     });
 }
 
 fn source(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Source", |ui| {
         let current = DownloadMode::from_id(&app.cfg.ui.download_mode);
-        for (id, label) in [("cache", "Cache\tCtrl+F5"), ("internet", "Internet\tCtrl+F6"), ("cache_internet", "Internet && Cache\tCtrl+F7")] {
+        for (id, label) in [("cache", "Cache\tAlt+C"), ("internet", "Internet\tAlt+I"), ("cache_internet", "Internet & Cache\tAlt+B")] {
             if ui.add(egui::Button::new(label).selected(current.id() == id)).clicked() {
                 app.set_download_mode(DownloadMode::from_id(id));
                 ui.close_menu();
@@ -144,21 +164,22 @@ fn source(ui: &mut Ui, app: &mut App) {
 
 fn maps(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Maps", |ui| {
-        crate::ui::dialogs::source_list(ui, app, false);
-        ui.separator();
-        disabled(ui, "Map Settings\tCtrl+Shift+H");
+        egui::ScrollArea::vertical().max_height(620.0).show(ui, |ui| {
+            crate::ui::dialogs::source_list(ui, app, false);
+        });
     });
 }
 
 fn layers(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Layers", |ui| {
-        crate::ui::dialogs::source_list(ui, app, true);
-        ui.separator();
         if ui.button("Hide All").clicked() {
             app.cfg.ui.overlays.clear();
             ui.close_menu();
         }
-        disabled(ui, "Layer Settings");
+        ui.separator();
+        egui::ScrollArea::vertical().max_height(580.0).show(ui, |ui| {
+            crate::ui::dialogs::source_list(ui, app, true);
+        });
     });
 }
 
@@ -193,6 +214,7 @@ fn placemarks(ui: &mut Ui, app: &mut App) {
         }
         disabled(ui, "Add Path");
         disabled(ui, "Add Polygon");
+        ui.separator();
         if ui.button("Placemark Manager").clicked() {
             app.win.placemarks = true;
             ui.close_menu();
@@ -201,8 +223,14 @@ fn placemarks(ui: &mut Ui, app: &mut App) {
             app.cfg.ui.show_placemark_names = false;
             ui.close_menu();
         }
+        ui.separator();
         egui::menu::menu_button(ui, "Marks Database", |ui| disabled(ui, "Default"));
+        ui.separator();
         ui.checkbox(&mut app.cfg.ui.show_placemark_names, "Show Placemark Names");
+        disabled(ui, "Project New Placemark");
+        disabled(ui, "Merge Polygons");
+        ui.separator();
+        disabled(ui, "Icons Settings");
     });
 }
 
@@ -226,7 +254,7 @@ fn gps(ui: &mut Ui, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
         ui.separator();
-        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some(), egui::Button::new("Add Placemark\tCtrl+Alt+R")).clicked() {
+        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some(), egui::Button::new("Add Placemark\tCtrl+Alt+S")).clicked() {
             if app.gps_live() {
                 if let Some(p) = app.gps_fix().map(|f| f.position()) {
                     app.add_placemark("GPS point", p);
@@ -253,11 +281,11 @@ fn gps(ui: &mut Ui, app: &mut App) {
 
 fn settings(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Settings", |ui| {
-        disabled(ui, "Map Settings");
-        egui::menu::menu_button(ui, "Layer Settings", |ui| {
-            disabled(ui, "Options");
-            disabled(ui, "Interface Options");
-        });
+        disabled(ui, "Map Settings\tCtrl+Alt+P");
+        egui::menu::menu_button(ui, "Layer Settings", |ui| disabled(ui, "OpenSeaMap"));
+        ui.separator();
+        disabled(ui, "Options");
+        disabled(ui, "Interface Options");
         egui::menu::menu_button(ui, "Language", |ui| {
             if ui.add(egui::Button::new("English").selected(true)).clicked() {
                 ui.close_menu();
@@ -311,4 +339,8 @@ fn disabled(ui: &mut Ui, label: &str) {
 pub fn toggle_fullscreen(ctx: &egui::Context) {
     let now = ctx.input(|i| i.viewport().fullscreen).unwrap_or(false);
     ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!now));
+}
+
+pub fn set_window_borders(ctx: &egui::Context, decorated: bool) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(decorated));
 }
