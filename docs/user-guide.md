@@ -107,7 +107,14 @@ Pascal-script behavior are skipped rather than exposed as broken URLs.
 - Press `Home` or click **Fit** to fit registered offline charts.
 - Open **Operations ▸ Go to...** or press `Ctrl+G` to enter WGS 84
   longitude, latitude, and zoom.
+- Use **Operations ▸ Distance Calculation** (`Ctrl+L`) or **Circle
+  Calculation**, then click two points on the map. Distance shows metres or
+  kilometres and bearing; Circle shows the radius. Press `Escape` or close
+  the measurement window to return to map movement.
 - Use **View ▸ Zoom to Cursor** to switch pointer-anchored zooming.
+- Use **View ▸ Lat/Lon Grid** to turn the geographic grid off, use automatic
+  spacing, or force one-degree spacing. **View ▸ Tile Boundaries** outlines
+  the visible XYZ tiles.
 - Use **View ▸ Full screen** (`F11`) or **Hide Window Borders** (`Alt+F11`).
 - Use **View ▸ Night Mode** (`Alt+N`, or `Ctrl+I`) for a dark/inverted view.
 
@@ -269,6 +276,7 @@ settings** after changing settings that should be saved immediately.
 | `F11` | Full screen |
 | `Alt+F11` | Toggle window borders |
 | `Ctrl+G` | Go to coordinates |
+| `Ctrl+L` | Distance measurement |
 | `Ctrl+I` / `Alt+N` | Night mode |
 | `Ctrl+Alt+G` | Connect or disconnect GPS |
 | `Ctrl+Alt+T` | Show or hide GPS track |
@@ -285,9 +293,9 @@ settings** after changing settings that should be saved immediately.
 ## 13. Pascal features not yet available in the Rust app
 
 The Pascal menu still contains options that are intentionally disabled in the
-Linux port. They include KML/GPX import, polyline selection, distance and
-circle calculations, Stitch/Generate/Delete/Copy Selection Manager tabs,
-non-MBTiles export formats, cache deletion/maintenance, grids, projection
+Linux port. They include KML/GPX import, polyline selection, Stitch/Generate/
+Delete/Copy Selection Manager tabs, non-MBTiles export formats,
+cache deletion/maintenance, projection
 selection, map/version cycling, zoom animation, inertial movement, navigation
 and sun/moon tools, search, path/polygon placemarks, marks databases, and the
 Pascal Script IDE.

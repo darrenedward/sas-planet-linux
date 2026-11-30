@@ -58,10 +58,26 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
     {
         app.set_tool(crate::app::Tool::RectSelect);
     }
-    ui.add_enabled_ui(false, |ui| {
-        tool(ui, "Dist", "Distance calculation");
-        tool(ui, "Circle", "Circle calculation");
-    });
+    if ui
+        .add(
+            egui::Button::new(RichText::new("Dist"))
+                .selected(app.tool == crate::app::Tool::MeasureDistance),
+        )
+        .on_hover_text("Distance calculation (Ctrl+L)")
+        .clicked()
+    {
+        app.set_tool(crate::app::Tool::MeasureDistance);
+    }
+    if ui
+        .add(
+            egui::Button::new(RichText::new("Circle"))
+                .selected(app.tool == crate::app::Tool::MeasureCircle),
+        )
+        .on_hover_text("Circle measurement")
+        .clicked()
+    {
+        app.set_tool(crate::app::Tool::MeasureCircle);
+    }
     if ui.small_button("Go to").on_hover_text("Go to coordinates (Ctrl+G)").clicked() {
         app.win.go_to = true;
     }
@@ -147,16 +163,6 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
         app.gps_clear_track();
     }
     gps_button(ui, app);
-}
-
-fn tool(ui: &mut Ui, text: &str, tip: &str) {
-    if ui
-        .add(egui::Button::new(RichText::new(text)).min_size(egui::vec2(38.0, 0.0)))
-        .on_hover_text(tip)
-        .clicked()
-    {
-        ui.close_menu();
-    }
 }
 
 fn gps_button(ui: &mut Ui, app: &mut App) {

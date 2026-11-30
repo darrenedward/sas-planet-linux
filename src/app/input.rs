@@ -77,6 +77,17 @@ impl App {
                     self.cancel_polygon();
                 }
             }
+            Tool::MeasureDistance | Tool::MeasureCircle => {
+                self.measurement.update_cursor(lonlat);
+                if resp.clicked() && !resp.double_clicked() {
+                    if let Some(point) = lonlat {
+                        self.measurement.record(point);
+                    }
+                }
+                if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    self.set_tool(Tool::Move);
+                }
+            }
             Tool::RectSelect => {
                 if resp.drag_started() {
                     self.drag_start = lonlat;
@@ -137,6 +148,9 @@ impl App {
         }
         if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::G)) {
             self.win.go_to = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::L)) {
+            self.set_tool(Tool::MeasureDistance);
         }
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::G)) {
             if self.gps_live() {

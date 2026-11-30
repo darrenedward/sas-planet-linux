@@ -1,4 +1,6 @@
 pub mod decode;
+pub mod grid;
+pub mod measurement;
 pub mod overlay;
 pub mod painter;
 pub mod selection;

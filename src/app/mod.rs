@@ -53,6 +53,8 @@ pub enum Tool {
     Move,
     RectSelect,
     PolygonSelect,
+    MeasureDistance,
+    MeasureCircle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -120,6 +122,7 @@ pub struct App {
     pub tool: Tool,
     /// In-progress polygon vertices while `Tool::PolygonSelect` is active.
     pub poly_points: Vec<LonLat>,
+    pub measurement: crate::map::measurement::State,
     pub selection: Option<Selection>,
     pub last_selection: Option<Selection>,
     pub drag_start: Option<LonLat>,
@@ -223,6 +226,7 @@ impl App {
             zmp_loaded,
             tool: Tool::Move,
             poly_points: Vec::new(),
+            measurement: crate::map::measurement::State::default(),
             selection: None,
             last_selection: None,
             drag_start: None,
@@ -316,6 +320,15 @@ impl App {
     // ----- selection -------------------------------------------------------
 
     pub fn set_tool(&mut self, tool: Tool) {
+        if let Some(mode) = match tool {
+            Tool::MeasureDistance => Some(crate::map::measurement::Mode::Distance),
+            Tool::MeasureCircle => Some(crate::map::measurement::Mode::Circle),
+            _ => None,
+        } {
+            self.measurement.activate(mode);
+        } else if self.measurement.mode.is_some() {
+            self.measurement.deactivate();
+        }
         self.tool = tool;
         self.drag_start = None;
         if tool != Tool::PolygonSelect {
@@ -614,6 +627,14 @@ impl eframe::App for App {
                 for overlay in overlays {
                     painter.paint_layer(ui, overlay, overlay_tint);
                 }
+                crate::map::grid::paint(
+                    ui,
+                    &self.viewport,
+                    rect.min,
+                    crate::map::grid::Mode::from_id(&self.cfg.ui.lat_lon_grid),
+                    self.cfg.ui.tile_boundaries,
+                    self.cfg.ui.night_mode,
+                );
                 let trail: Vec<LonLat> = if self.cfg.ui.show_gps_track {
                     self.gps.as_ref().and_then(|g| g.with_state(|s| s.trail.iter().copied().collect())).unwrap_or_default()
                 } else {
@@ -636,9 +657,10 @@ impl eframe::App for App {
                 );
                 self.cfg.placemarks = marks;
                 self.cfg.favorites = favorites;
-                if let Some(sel) = &self.selection {
-                    sel.paint(ui, &self.viewport, rect.min);
-                }
+        if let Some(sel) = &self.selection {
+            sel.paint(ui, &self.viewport, rect.min);
+        }
+        crate::map::measurement::paint(ui, &self.viewport, rect.min, &self.measurement);
                 if self.tool == Tool::PolygonSelect && !self.poly_points.is_empty() {
                     let origin = rect.min.to_vec2();
                     let mut pts: Vec<egui::Pos2> = self.poly_points.iter().map(|p| self.viewport.lonlat_to_screen(*p) + origin).collect();
@@ -664,6 +686,7 @@ impl eframe::App for App {
             crate::ui::toolbar::zoom_bar(ctx, self);
         }
         crate::ui::gps_panel::windows(ctx, self);
+        crate::ui::measurement::window(ctx, self);
         crate::ui::selection_manager::window(ctx, self);
         crate::ui::dialogs::windows(ctx, self);
 

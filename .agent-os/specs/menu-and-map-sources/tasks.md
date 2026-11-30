@@ -13,3 +13,4 @@
 - [x] 11. Convert the current Pascal-style user workflows into a Rust/Linux user guide.
 - [x] 12. Add persistent visibility controls and working actions for the Rust toolbar groups.
 - [x] 13. Audit every menu dropdown and disable misleading actions while preserving working workflows.
+- [x] 14. Implement distance/circle measurement tools and geographic grid/tile-boundary display.

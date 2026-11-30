@@ -2,6 +2,7 @@ pub mod dialogs;
 pub mod gps_panel;
 pub mod layers_panel;
 pub mod menu;
+pub mod measurement;
 pub mod minimap;
 pub mod selection_manager;
 pub mod status;

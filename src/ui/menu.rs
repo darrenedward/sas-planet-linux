@@ -40,8 +40,14 @@ fn operations(ui: &mut Ui, app: &mut App) {
             app.win.go_to = true;
             ui.close_menu();
         }
-        disabled(ui, "Distance Calculation\tCtrl+L");
-        disabled(ui, "Circle Calculation");
+        if ui.button("Distance Calculation\tCtrl+L").clicked() {
+            app.set_tool(crate::app::Tool::MeasureDistance);
+            ui.close_menu();
+        }
+        if ui.button("Circle Calculation").clicked() {
+            app.set_tool(crate::app::Tool::MeasureCircle);
+            ui.close_menu();
+        }
         ui.separator();
         ui.menu_button("Selection Manager", |ui| {
             if ui.button("Rectangular Selection\tAlt+R").clicked() {
@@ -117,12 +123,23 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut app.cfg.ui.debug_info, "Debug Info");
         });
         ui.menu_button("Cached Tiles Map", |ui| disabled(ui, "Show cached tiles"));
-        ui.menu_button("Tile Boundaries", |ui| disabled(ui, "Show tile boundaries"));
+        ui.menu_button("Tile Boundaries", |ui| {
+            if ui.checkbox(&mut app.cfg.ui.tile_boundaries, "Show tile boundaries").changed() {
+                ui.close_menu();
+            }
+        });
         ui.menu_button("GenShtab Maps Boundaries", |ui| disabled(ui, "Show map boundaries"));
         ui.menu_button("Lat/Lon Grid", |ui| {
-            disabled(ui, "No");
-            disabled(ui, "Auto");
-            disabled(ui, "1°");
+            for (mode, label) in [
+                (crate::map::grid::Mode::None, "No"),
+                (crate::map::grid::Mode::Auto, "Auto"),
+                (crate::map::grid::Mode::OneDegree, "1°"),
+            ] {
+                if ui.radio(crate::map::grid::Mode::from_id(&app.cfg.ui.lat_lon_grid) == mode, label).clicked() {
+                    app.cfg.ui.lat_lon_grid = mode.id().into();
+                    ui.close_menu();
+                }
+            }
         });
         ui.menu_button("Projection", |ui| disabled(ui, "Map Original Projection (from zmp)"));
         ui.menu_button("Maps", |ui| disabled(ui, "Map Settings"));
