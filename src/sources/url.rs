@@ -150,13 +150,24 @@ pub fn template_from_zmp(dir: &Path) -> Result<Option<SourceDef>> {
             license
         }
     };
+    let hotkey = get("HotKey")
+        .parse::<u16>()
+        .or_else(|_| get("DefHotKey").parse::<u16>())
+        .ok()
+        .filter(|shortcut| *shortcut != 0);
+    let max_zoom = if group.eq_ignore_ascii_case("Marine maps") {
+        24
+    } else {
+        19
+    };
     Ok(Some(SourceDef {
         id,
         name,
         group,
+        hotkey,
         kind: SourceKind::Template { url },
         overlay: get("aszoomlayer") == "1" || get("asLayer") == "1",
-        max_zoom: 19,
+        max_zoom,
         referer,
         origin: None,
         credit,
@@ -305,5 +316,12 @@ mod tests {
             "Aqua_Maps_World"
         );
         assert_eq!(source_id("", "Mapnik.zmp"), "Mapnik.zmp");
+    }
+
+    #[test]
+    fn formats_delphi_map_shortcuts() {
+        assert_eq!(crate::sources::shortcut_label(16462).as_deref(), Some("Ctrl+N"));
+        assert_eq!(crate::sources::shortcut_label(32850).as_deref(), Some("Alt+R"));
+        assert_eq!(crate::sources::shortcut_label(0), None);
     }
 }

@@ -20,6 +20,7 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
 
 fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
+        disabled(ui, "Create Shortcut");
         if ui.button("Open...").clicked() {
             app.notice("Open (KML/GPX import) is not implemented yet");
             ui.close_menu();
@@ -37,24 +38,21 @@ fn operations(ui: &mut Ui, app: &mut App) {
             app.zoom_step(-1.0);
             ui.close_menu();
         }
+        ui.separator();
         if ui.button("Go to...\tCtrl+G").clicked() {
             app.win.go_to = true;
             ui.close_menu();
         }
-        disabled(ui, "Distance Calculation\tCtrl+R");
+        disabled(ui, "Distance Calculation\tCtrl+L");
         disabled(ui, "Circle Calculation");
+        ui.separator();
         egui::menu::menu_button(ui, "Selection Manager", |ui| {
-            if ui.button("Selection Manager...").clicked() {
-                app.win.selection_manager = true;
-                ui.close_menu();
-            }
-            ui.separator();
-            if ui.button("Rectangular Selection	Ctrl+Shift+R").clicked() {
+            if ui.button("Rectangular Selection\tAlt+R").clicked() {
                 app.set_tool(crate::app::Tool::RectSelect);
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            if ui.selectable_label(app.tool == crate::app::Tool::PolygonSelect, "Polygonal Selection").clicked() {
+            if ui.selectable_label(app.tool == crate::app::Tool::PolygonSelect, "Polygonal Selection\tAlt+P").clicked() {
                 app.set_tool(crate::app::Tool::PolygonSelect);
                 app.win.selection_manager = true;
                 ui.close_menu();
@@ -64,12 +62,12 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 app.win.by_coordinates = true;
                 ui.close_menu();
             }
-            if ui.button("Visible Area	Ctrl+Shift+Z").clicked() {
+            if ui.button("Visible Area\tCtrl+A").clicked() {
                 app.select_visible();
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection	Ctrl+Shift+L")).clicked() {
+            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection\tCtrl+B")).clicked() {
                 let sel = app.last_selection.clone().unwrap_or_default();
                 app.set_selection(sel);
                 app.win.selection_manager = true;
@@ -81,8 +79,9 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 app.set_tool(crate::app::Tool::RectSelect);
                 ui.close_menu();
             }
-            disabled(ui, "Load from File");
+            disabled(ui, "Load from File\tCtrl+F");
         });
+        ui.separator();
         if ui.button("Cache Manager").clicked() {
             app.win.cache_info = true;
             ui.close_menu();
@@ -99,8 +98,19 @@ fn view(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "View", |ui| {
         egui::menu::menu_button(ui, "Toolbars", |ui| {
             disabled(ui, "Main");
-            disabled(ui, "Sources");
             disabled(ui, "Zoom");
+            disabled(ui, "Sources");
+            disabled(ui, "Favorites");
+            disabled(ui, "GPS");
+            disabled(ui, "Placemarks");
+            disabled(ui, "Search");
+            disabled(ui, "Search Results");
+            disabled(ui, "Merge Polygons");
+            disabled(ui, "Elevation Profile");
+            disabled(ui, "Time Interval for Cached Tiles Map");
+            egui::menu::menu_button(ui, "Sensors", |ui| disabled(ui, "Sensors"));
+            ui.separator();
+            disabled(ui, "Lock Toolbars");
         });
         egui::menu::menu_button(ui, "Interface", |ui| {
             ui.checkbox(&mut app.cfg.ui.status_bar, "Status Bar");
@@ -147,6 +157,7 @@ fn view(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Navigation Arrow");
         disabled(ui, "Sun Calculator");
         disabled(ui, "Moon Calculator");
+        disabled(ui, "Debug Info");
     });
 }
 

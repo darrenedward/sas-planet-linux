@@ -175,6 +175,23 @@ impl App {
             self.select_visible();
             self.win.selection_manager = true;
         }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::R)) {
+            self.set_tool(Tool::RectSelect);
+            self.win.selection_manager = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::P)) {
+            self.set_tool(Tool::PolygonSelect);
+            self.win.selection_manager = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::A)) {
+            self.select_visible();
+            self.win.selection_manager = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::B)) {
+            let sel = self.last_selection.clone().unwrap_or_default();
+            self.set_selection(sel);
+            self.win.selection_manager = true;
+        }
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::SHIFT, egui::Key::R)) {
             self.set_tool(Tool::RectSelect);
             self.win.selection_manager = true;
@@ -183,6 +200,17 @@ impl App {
             let sel = self.last_selection.clone().unwrap_or_default();
             self.set_selection(sel);
             self.win.selection_manager = true;
+        }
+        for index in 0..self.sources.len() {
+            let Some(shortcut) = self.sources[index].hotkey else { continue };
+            if consume_source_shortcut(ctx, shortcut) {
+                if self.sources[index].overlay {
+                    self.toggle_overlay(index);
+                } else {
+                    self.set_base(index);
+                }
+                break;
+            }
         }
         let (pan_x, pan_y) = ctx.input_mut(|i| {
             let left = i.consume_key(none, egui::Key::ArrowLeft);
@@ -195,4 +223,54 @@ impl App {
             self.viewport.pan_by(egui::vec2(pan_x as f32 * KEYBOARD_PAN, pan_y as f32 * KEYBOARD_PAN));
         }
     }
+}
+
+fn consume_source_shortcut(ctx: &egui::Context, shortcut: u16) -> bool {
+    let key = match shortcut & 0x1fff {
+        0x30 => egui::Key::Num0,
+        0x31 => egui::Key::Num1,
+        0x32 => egui::Key::Num2,
+        0x33 => egui::Key::Num3,
+        0x34 => egui::Key::Num4,
+        0x35 => egui::Key::Num5,
+        0x36 => egui::Key::Num6,
+        0x37 => egui::Key::Num7,
+        0x38 => egui::Key::Num8,
+        0x39 => egui::Key::Num9,
+        0x41 => egui::Key::A,
+        0x42 => egui::Key::B,
+        0x43 => egui::Key::C,
+        0x44 => egui::Key::D,
+        0x45 => egui::Key::E,
+        0x46 => egui::Key::F,
+        0x47 => egui::Key::G,
+        0x48 => egui::Key::H,
+        0x49 => egui::Key::I,
+        0x4a => egui::Key::J,
+        0x4b => egui::Key::K,
+        0x4c => egui::Key::L,
+        0x4d => egui::Key::M,
+        0x4e => egui::Key::N,
+        0x4f => egui::Key::O,
+        0x50 => egui::Key::P,
+        0x51 => egui::Key::Q,
+        0x52 => egui::Key::R,
+        0x53 => egui::Key::S,
+        0x54 => egui::Key::T,
+        0x55 => egui::Key::U,
+        0x56 => egui::Key::V,
+        0x57 => egui::Key::W,
+        0x58 => egui::Key::X,
+        0x59 => egui::Key::Y,
+        0x5a => egui::Key::Z,
+        _ => return false,
+    };
+    let modifiers = egui::Modifiers {
+        alt: shortcut & 0x8000 != 0,
+        ctrl: shortcut & 0x4000 != 0,
+        shift: shortcut & 0x2000 != 0,
+        mac_cmd: false,
+        command: false,
+    };
+    ctx.input_mut(|input| input.consume_key(modifiers, key))
 }

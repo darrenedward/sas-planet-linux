@@ -25,6 +25,8 @@ pub struct SourceDef {
     pub id: String,
     pub name: String,
     pub group: String,
+    /// Optional SAS.Planet `TShortCut` value from the `.zmp` definition.
+    pub hotkey: Option<u16>,
     pub kind: SourceKind,
     /// Overlays are painted on top of the base layer with alpha.
     pub overlay: bool,
@@ -103,6 +105,7 @@ fn template(id: &str, name: &str, group: &str, url: &str, overlay: bool, max_zoo
         id: id.into(),
         name: name.into(),
         group: group.into(),
+        hotkey: None,
         kind: SourceKind::Template { url: url.into() },
         overlay,
         max_zoom,
@@ -117,6 +120,11 @@ fn navionic(id: &str, name: &str, options: NavionicsOptions, overlay: bool) -> S
         id: id.into(),
         name: name.into(),
         group: "Marine maps".into(),
+        hotkey: match id {
+            "navionics_sonar" => Some(b'S' as u16),
+            "navionics" => Some(b'N' as u16),
+            _ => None,
+        },
         kind: SourceKind::Navionics { options },
         overlay,
         max_zoom: 22,
@@ -124,6 +132,49 @@ fn navionic(id: &str, name: &str, options: NavionicsOptions, overlay: bool) -> S
         origin: Some(navionics::ORIGIN.into()),
         credit: "Navionics, a Garmin brand".into(),
     }
+}
+
+/// Formats Delphi's `TShortCut` encoding used by SAS.Planet map definitions.
+///
+/// The low 13 bits contain the virtual-key code. The high bits are the
+/// Windows modifier flags: Shift `$2000`, Ctrl `$4000`, and Alt `$8000`.
+pub fn shortcut_label(shortcut: u16) -> Option<String> {
+    if shortcut == 0 {
+        return None;
+    }
+    let key = shortcut & 0x1fff;
+    let key_label = match key {
+        0x08 => "Backspace".to_owned(),
+        0x09 => "Tab".to_owned(),
+        0x0d => "Enter".to_owned(),
+        0x1b => "Esc".to_owned(),
+        0x20 => "Space".to_owned(),
+        0x21 => "PgUp".to_owned(),
+        0x22 => "PgDn".to_owned(),
+        0x23 => "End".to_owned(),
+        0x24 => "Home".to_owned(),
+        0x25 => "Left".to_owned(),
+        0x26 => "Up".to_owned(),
+        0x27 => "Right".to_owned(),
+        0x28 => "Down".to_owned(),
+        0x2d => "Insert".to_owned(),
+        0x2e => "Delete".to_owned(),
+        0x70..=0x7b => format!("F{}", key - 0x6f),
+        0x30..=0x39 | 0x41..=0x5a => char::from_u32(key as u32)?.to_string(),
+        _ => format!("Key 0x{key:02X}"),
+    };
+    let mut parts = Vec::with_capacity(4);
+    if shortcut & 0x4000 != 0 {
+        parts.push("Ctrl");
+    }
+    if shortcut & 0x8000 != 0 {
+        parts.push("Alt");
+    }
+    if shortcut & 0x2000 != 0 {
+        parts.push("Shift");
+    }
+    parts.push(&key_label);
+    Some(parts.join("+"))
 }
 
 /// The built-in sources, in SAS.Planet's submenu order.
@@ -140,6 +191,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
             id: "google_sat".into(),
             name: "Satellite (Google maps)".into(),
             group: "Google".into(),
+            hotkey: Some(b'G' as u16),
             kind: SourceKind::Google {
                 versioned_url: "https://khms{s}.google.com/kh/v={v}&src=app&x={x}&y={y}&z={z}".into(),
                 fallback_url: "https://mt{s}.google.com/vt/lyrs=s&hl=en&x={x}&y={y}&z={z}".into(),
@@ -154,6 +206,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
             id: "google_hybrid".into(),
             name: "Hybrid (Google maps)".into(),
             group: "Google".into(),
+            hotkey: None,
             kind: SourceKind::Template {
                 url: "https://mt{s}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}".into(),
             },

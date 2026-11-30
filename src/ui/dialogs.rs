@@ -22,7 +22,11 @@ pub fn source_list(ui: &mut egui::Ui, app: &mut App, overlays: bool) {
 fn source_items(ui: &mut egui::Ui, app: &mut App, overlays: bool, group: &str) {
     let indices: Vec<usize> = app.sources.iter().enumerate().filter(|(_, s)| s.overlay == overlays && s.group == group).map(|(i, _)| i).collect();
     for i in indices {
-        let name = app.sources[i].name.clone();
+        let name = app.sources[i]
+            .hotkey
+            .and_then(crate::sources::shortcut_label)
+            .map(|key| format!("{}\t{key}", app.sources[i].name))
+            .unwrap_or_else(|| app.sources[i].name.clone());
         if overlays {
             let before = app.overlay_on(i);
             let mut on = before;

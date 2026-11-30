@@ -55,6 +55,17 @@ pub enum Tool {
     PolygonSelect,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SelectionTab {
+    #[default]
+    Download,
+    Stitch,
+    Generate,
+    Delete,
+    Export,
+    Copy,
+}
+
 #[derive(Debug, Default)]
 pub struct Forms {
     pub go_to_lon: f64,
@@ -92,6 +103,9 @@ pub struct App {
     pub loader: Loader,
     pub not_in_packs: HashSet<TileKey>,
     pub base: usize,
+    /// Source selected in Selection Manager; may be a base map or overlay.
+    pub selection_source: usize,
+    pub selection_tab: SelectionTab,
     pub mode: ModeSwitch,
     pub gps: Option<GpsHandle>,
     pub map_rect: egui::Rect,
@@ -194,6 +208,8 @@ impl App {
             loader,
             not_in_packs: HashSet::new(),
             base,
+            selection_source: base,
+            selection_tab: SelectionTab::Download,
             mode,
             gps,
             map_rect: egui::Rect::NOTHING,
@@ -226,6 +242,7 @@ impl App {
             return;
         }
         self.base = idx;
+        self.selection_source = idx;
         self.cfg.general.base_source = self.sources[idx].id.clone();
         let max = self.sources[idx].max_zoom.max(1);
         self.forms.zooms.retain(|z| *z <= max);
@@ -368,7 +385,7 @@ impl App {
         }
         let zooms = self.forms.zooms.clone();
         self.loader.reset_failures();
-        self.job = Some(RegionJob::new(self.base, sel, zooms));
+        self.job = Some(RegionJob::new(self.selection_source, sel, zooms));
     }
 
     pub fn cancel_job(&mut self) {
@@ -411,7 +428,7 @@ impl App {
             return;
         }
         let zooms = self.forms.zooms.clone();
-        let source = self.sources[self.base].clone();
+        let source = self.sources[self.selection_source].clone();
         let dir = crate::config::expand_tilde(&self.forms.export_dir);
         let file = crate::storage::export::default_file_name(&self.forms.export_title, &source, &zooms);
         let out_path = dir.join(file);

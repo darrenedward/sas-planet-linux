@@ -1,4 +1,4 @@
-use crate::app::App;
+use crate::app::{App, SelectionTab};
 use crate::map::selection::Selection;
 use crate::storage::export::{default_file_name, format_bytes};
 use eframe::egui::{self, RichText};
@@ -13,18 +13,50 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
     egui::Window::new("Selection Manager")
         .id(egui::Id::new("selection-manager"))
         .open(&mut open)
-        .default_width(440.0)
+        .default_width(600.0)
+        .default_height(450.0)
         .resizable(true)
         .show(ctx, |ui| {
-            selection_section(ui, app);
+            tabs(ui, app);
             ui.separator();
-            download_section(ui, app);
-            ui.separator();
-            export_section(ui, app);
+            match app.selection_tab {
+                SelectionTab::Download => {
+                    selection_section(ui, app);
+                    ui.separator();
+                    download_section(ui, app);
+                }
+                SelectionTab::Export => {
+                    selection_section(ui, app);
+                    ui.separator();
+                    export_section(ui, app);
+                }
+                _ => {
+                    ui.label("This Selection Manager operation is not implemented in the Linux port yet.");
+                }
+            }
         });
     if !open {
         app.win.selection_manager = false;
     }
+}
+
+fn tabs(ui: &mut egui::Ui, app: &mut App) {
+    ui.horizontal(|ui| {
+        for (tab, label, enabled) in [
+            (SelectionTab::Download, "Download", true),
+            (SelectionTab::Stitch, "Stitch", false),
+            (SelectionTab::Generate, "Generate", false),
+            (SelectionTab::Delete, "Delete", false),
+            (SelectionTab::Export, "Export", true),
+            (SelectionTab::Copy, "Copy", false),
+        ] {
+            if enabled {
+                ui.selectable_value(&mut app.selection_tab, tab, label);
+            } else {
+                ui.add_enabled(false, egui::Button::new(label));
+            }
+        }
+    });
 }
 
 fn five(v: f64, _: std::ops::RangeInclusive<usize>) -> String {
@@ -32,6 +64,50 @@ fn five(v: f64, _: std::ops::RangeInclusive<usize>) -> String {
 }
 
 fn selection_section(ui: &mut egui::Ui, app: &mut App) {
+    let source_choices: Vec<(usize, String)> = app
+        .sources
+        .iter()
+        .enumerate()
+        .map(|(i, source)| {
+            let hotkey = source
+                .hotkey
+                .and_then(crate::sources::shortcut_label)
+                .map(|key| format!("\t{key}"))
+                .unwrap_or_default();
+            (i, format!("{}{}", source.name, hotkey))
+        })
+        .collect();
+    if app.selection_source >= app.sources.len() {
+        app.selection_source = app.base;
+    }
+    ui.horizontal(|ui| {
+        ui.label("Map/Overlay layer:");
+        let selected = source_choices
+            .iter()
+            .find(|(i, _)| *i == app.selection_source)
+            .map(|(_, name)| name.as_str())
+            .unwrap_or("None");
+        let mut changed = None;
+        egui::ComboBox::from_id_salt("selection-source")
+            .selected_text(selected)
+            .width(330.0)
+            .show_ui(ui, |ui| {
+                for (i, name) in &source_choices {
+                    if ui.selectable_label(app.selection_source == *i, name).clicked() {
+                        changed = Some(*i);
+                    }
+                }
+            });
+        if let Some(index) = changed {
+            app.selection_source = index;
+            let max_zoom = app.sources[index].max_zoom;
+            app.forms.zooms.retain(|zoom| *zoom <= max_zoom);
+            if app.forms.zooms.is_empty() {
+                app.forms.zooms.push(max_zoom);
+            }
+        }
+    });
+    let max_zoom = app.sources[app.selection_source].max_zoom;
     ui.label(RichText::new("Selection").strong());
     ui.horizontal(|ui| {
         if ui.button("Visible Area\tCtrl+Shift+Z").clicked() {
@@ -50,6 +126,7 @@ fn selection_section(ui: &mut egui::Ui, app: &mut App) {
     });
     let Some(sel) = app.selection.clone() else {
         ui.label("No selection. Drag on the map with the Rect tool, or use the buttons above.");
+        zooms_section(ui, app, max_zoom);
         return;
     };
     let c = sel.bounds().center();
@@ -77,10 +154,9 @@ fn selection_section(ui: &mut egui::Ui, app: &mut App) {
             }
         }
     }
-    let max_zoom = app.sources[app.base].max_zoom;
     ui.separator();
     zooms_section(ui, app, max_zoom);
-    let source = &app.sources[app.base];
+    let source = &app.sources[app.selection_source];
     ui.label(RichText::new(format!("Map: {} (max zoom {})", source.name, max_zoom)).small().weak());
 }
 
@@ -122,7 +198,7 @@ fn export_section(ui: &mut egui::Ui, app: &mut App) {
         ui.text_edit_singleline(&mut app.forms.export_dir);
     });
     let Some(sel) = app.selection.clone() else { return };
-    let source = app.sources[app.base].clone();
+    let source = app.sources[app.selection_source].clone();
     let file = default_file_name(&app.forms.export_title, &source, &app.forms.zooms);
     ui.label(RichText::new(format!("→ {}/{}", app.forms.export_dir.trim_end_matches('/'), file)).small());
     let _ = sel;

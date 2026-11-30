@@ -37,6 +37,7 @@ fn canon(key: &str) -> String {
         "GUID", "name", "name_en", "NameInCache", "ParentSubMenu", "ParentSubMenu_en",
         "ParentSubMenu_ru", "DefURLBase", "ContentType", "Ext", "projection", "sradiusa",
         "sradiusb", "RequestHead", "asLayer",
+        "HotKey", "DefHotKey",
         "IsUseDownloaderInScript", "aszoomlayer", "EPSG", "default_charset", "sleep",
         "modereq", "cache", "Lic", "License", "delimiter", "separator", "DefColorConfig",
         "Iterator", "Eta", "Version", "MemOnCache", "UseOverlay", "Gamma",
