@@ -78,19 +78,39 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
     {
         app.set_tool(crate::app::Tool::MeasureCircle);
     }
-    if ui.small_button("Go to").on_hover_text("Go to coordinates (Ctrl+G)").clicked() {
+    if ui
+        .small_button("Go to")
+        .on_hover_text("Go to coordinates (Ctrl+G)")
+        .clicked()
+    {
         app.win.go_to = true;
     }
-    if ui.small_button("−").on_hover_text("Zoom out (PgDn)").clicked() {
+    if ui
+        .small_button("−")
+        .on_hover_text("Zoom out (PgDn)")
+        .clicked()
+    {
         app.zoom_step(-1.0);
     }
-    if ui.small_button("+").on_hover_text("Zoom in (PgUp)").clicked() {
+    if ui
+        .small_button("+")
+        .on_hover_text("Zoom in (PgUp)")
+        .clicked()
+    {
         app.zoom_step(1.0);
     }
-    if ui.small_button("Fit").on_hover_text("Zoom to the charts on disk (Home)").clicked() {
+    if ui
+        .small_button("Fit")
+        .on_hover_text("Zoom to the charts on disk (Home)")
+        .clicked()
+    {
         app.fit_to_packs();
     }
-    if ui.small_button("Full").on_hover_text("Full screen (F11)").clicked() {
+    if ui
+        .small_button("Full")
+        .on_hover_text("Full screen (F11)")
+        .clicked()
+    {
         crate::ui::menu::toggle_fullscreen(ui.ctx());
     }
 }
@@ -117,19 +137,35 @@ fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
     if ui.small_button("Fav").on_hover_text("Favorites").clicked() {
         app.win.favorites = true;
     }
-    if ui.small_button("+Fav").on_hover_text("Add current view to Favorites").clicked() {
+    if ui
+        .small_button("+Fav")
+        .on_hover_text("Add current view to Favorites")
+        .clicked()
+    {
         app.win.add_favorite = true;
     }
 }
 
 fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
-    if ui.small_button("Mark").on_hover_text("Add placemark at map center").clicked() {
+    if ui
+        .small_button("Mark")
+        .on_hover_text("Add placemark at map center")
+        .clicked()
+    {
         app.win.add_placemark = true;
     }
-    if ui.small_button("Manage").on_hover_text("Placemark Manager").clicked() {
+    if ui
+        .small_button("Manage")
+        .on_hover_text("Placemark Manager")
+        .clicked()
+    {
         app.win.placemarks = true;
     }
-    if ui.small_button("Hide").on_hover_text("Hide placemark names").clicked() {
+    if ui
+        .small_button("Hide")
+        .on_hover_text("Hide placemark names")
+        .clicked()
+    {
         app.cfg.ui.show_placemark_names = false;
     }
 }
@@ -151,15 +187,26 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
     ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow");
     ui.checkbox(&mut app.cfg.ui.centered_gps, "Center");
     if ui
-        .add_enabled(live && app.gps_fix().is_some(), egui::Button::new("Mark GPS"))
+        .add_enabled(
+            live && app.gps_fix().is_some(),
+            egui::Button::new("Mark GPS"),
+        )
         .on_hover_text("Add placemark at current GPS position")
         .clicked()
     {
-        if let Some(position) = app.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
+        if let Some(position) = app
+            .gps_fix()
+            .filter(|fix| fix.valid)
+            .map(|fix| fix.position())
+        {
             app.add_placemark("GPS point", position);
         }
     }
-    if ui.small_button("Clear").on_hover_text("Clear GPS track").clicked() {
+    if ui
+        .small_button("Clear")
+        .on_hover_text("Clear GPS track")
+        .clicked()
+    {
         app.gps_clear_track();
     }
     gps_button(ui, app);
@@ -173,7 +220,10 @@ fn gps_button(ui: &mut Ui, app: &mut App) {
     };
     let fix = app.gps_fix().map(|f| {
         let sog = f.sog_kn.map(|v| format!(" {v:.1} kn")).unwrap_or_default();
-        let sats = f.satellites.map(|s| format!("  {s} sats")).unwrap_or_default();
+        let sats = f
+            .satellites
+            .map(|s| format!("  {s} sats"))
+            .unwrap_or_default();
         format!("{sog}{sats}")
     });
     if let Some(info) = fix {
@@ -192,27 +242,28 @@ fn gps_button(ui: &mut Ui, app: &mut App) {
 /// window with +, a vertical slider, − and the zoom level.
 pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
     let night = app.cfg.ui.night_mode;
-    let (rail_fill, rail_stroke, control_fill, control_stroke, control_text, track, handle) = if night {
-        (
-            egui::Color32::from_rgb(28, 36, 50),
-            egui::Color32::from_rgb(80, 96, 120),
-            egui::Color32::from_rgb(32, 50, 72),
-            egui::Color32::from_rgb(108, 162, 224),
-            egui::Color32::from_rgb(231, 241, 255),
-            egui::Color32::from_rgb(65, 82, 105),
-            egui::Color32::from_rgb(132, 184, 242),
-        )
-    } else {
-        (
-            egui::Color32::from_rgb(237, 241, 246),
-            egui::Color32::from_rgb(125, 140, 158),
-            egui::Color32::WHITE,
-            egui::Color32::from_rgb(50, 75, 105),
-            egui::Color32::from_rgb(12, 30, 52),
-            egui::Color32::from_rgb(190, 202, 216),
-            egui::Color32::from_rgb(35, 78, 120),
-        )
-    };
+    let (rail_fill, rail_stroke, control_fill, control_stroke, control_text, track, handle) =
+        if night {
+            (
+                egui::Color32::from_rgb(28, 36, 50),
+                egui::Color32::from_rgb(80, 96, 120),
+                egui::Color32::from_rgb(32, 50, 72),
+                egui::Color32::from_rgb(108, 162, 224),
+                egui::Color32::from_rgb(231, 241, 255),
+                egui::Color32::from_rgb(65, 82, 105),
+                egui::Color32::from_rgb(132, 184, 242),
+            )
+        } else {
+            (
+                egui::Color32::from_rgb(237, 241, 246),
+                egui::Color32::from_rgb(125, 140, 158),
+                egui::Color32::WHITE,
+                egui::Color32::from_rgb(50, 75, 105),
+                egui::Color32::from_rgb(12, 30, 52),
+                egui::Color32::from_rgb(190, 202, 216),
+                egui::Color32::from_rgb(35, 78, 120),
+            )
+        };
     egui::SidePanel::left("zoom-rail")
         .exact_width(56.0)
         .resizable(false)
@@ -225,13 +276,21 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
         .show(ctx, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                 ui.set_width(44.0);
-                ui.label(RichText::new("ZOOM").size(10.0).strong().color(control_text)).on_hover_text("Map zoom controls");
+                ui.label(
+                    RichText::new("ZOOM")
+                        .size(10.0)
+                        .strong()
+                        .color(control_text),
+                )
+                .on_hover_text("Map zoom controls");
                 if ui
                     .add_sized(
-                        [44.0, 30.0],
-                        egui::Button::new(RichText::new("+").size(18.0).strong().color(control_text))
-                            .fill(control_fill)
-                            .stroke(egui::Stroke::new(1.0, control_stroke)),
+                        [36.0, 26.0],
+                        egui::Button::new(
+                            RichText::new("+").size(16.0).strong().color(control_text),
+                        )
+                        .fill(control_fill)
+                        .stroke(egui::Stroke::new(1.0, control_stroke)),
                     )
                     .on_hover_text("Zoom in (PgUp)")
                     .clicked()
@@ -247,19 +306,25 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 slider_style.visuals.widgets.inactive.fg_stroke = egui::Stroke::new(2.0, handle);
                 slider_style.visuals.widgets.hovered.fg_stroke = egui::Stroke::new(2.0, handle);
                 slider_style.visuals.widgets.active.fg_stroke = egui::Stroke::new(2.0, handle);
+                slider_style.spacing.slider_width = 150.0;
                 let resp = ui
-                    .scope(|ui| {
-                        ui.set_style(slider_style);
-                        ui.add_sized(
-                            [44.0, 150.0],
-                            egui::Slider::new(&mut z, 0.0..=24.0)
-                                .vertical()
-                                .show_value(false)
-                                .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.8 })
-                                .text("Zoom level"),
-                        )
-                    })
+                    .allocate_ui_with_layout(
+                        egui::vec2(44.0, 150.0),
+                        egui::Layout::top_down(egui::Align::Center),
+                        |ui| {
+                            ui.set_style(slider_style);
+                            ui.add(
+                                egui::Slider::new(&mut z, 0.0..=24.0)
+                                    .vertical()
+                                    .show_value(false)
+                                    .handle_shape(egui::style::HandleShape::Rect {
+                                        aspect_ratio: 1.8,
+                                    }),
+                            )
+                        },
+                    )
                     .inner;
+                let resp = resp.on_hover_text("Zoom level");
                 ui.add_space(4.0);
                 if resp.changed() {
                     let half = app.viewport.half();
@@ -267,10 +332,12 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 }
                 if ui
                     .add_sized(
-                        [44.0, 30.0],
-                        egui::Button::new(RichText::new("−").size(18.0).strong().color(control_text))
-                            .fill(control_fill)
-                            .stroke(egui::Stroke::new(1.0, control_stroke)),
+                        [36.0, 26.0],
+                        egui::Button::new(
+                            RichText::new("−").size(16.0).strong().color(control_text),
+                        )
+                        .fill(control_fill)
+                        .stroke(egui::Stroke::new(1.0, control_stroke)),
                     )
                     .on_hover_text("Zoom out (PgDn)")
                     .clicked()
@@ -280,11 +347,11 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 egui::Frame::new()
                     .fill(control_fill)
                     .stroke(egui::Stroke::new(1.5, control_stroke))
-                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .inner_margin(egui::Margin::symmetric(5, 2))
                     .show(ui, |ui| {
                         ui.label(
                             RichText::new(format!("Z{}", app.viewport.level()))
-                                .size(16.0)
+                                .size(14.0)
                                 .monospace()
                                 .strong()
                                 .color(control_text),
