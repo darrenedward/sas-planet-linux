@@ -11,6 +11,8 @@ distinctions consistently through its Route & Mark Manager and GPX workflows.
 This specification defines the vocabulary and workflows before the Rust
 implementation is expanded.
 
+Implementation checkpoint for Phases 3–5: commit `bc9b3a6`.
+
 ## Domain model
 
 ### POI
