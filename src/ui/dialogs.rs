@@ -56,12 +56,8 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     go_to(ctx, app);
     crate::ui::navigation::anchor_window(ctx, app);
     about(ctx, app);
-    favorites(ctx, app);
-    placemarks(ctx, app);
     add_placemark(ctx, app);
     add_favorite(ctx, app);
-    maps(ctx, app);
-    layers(ctx, app);
     cache_info(ctx, app);
     command_line(ctx, app);
     by_coordinates(ctx, app);
@@ -139,89 +135,6 @@ fn about(ctx: &egui::Context, app: &mut App) {
     }
 }
 
-fn favorites(ctx: &egui::Context, app: &mut App) {
-    if !app.win.favorites {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Favorites").id(egui::Id::new("favorites")).open(&mut open).default_width(320.0).show(ctx, |ui| {
-        if app.cfg.favorites.is_empty() {
-            ui.label("No favorites yet.");
-        }
-        let items = app.cfg.favorites.clone();
-        let mut remove = None;
-        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-            for (i, f) in items.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.label(&f.name);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Delete").clicked() {
-                            remove = Some(i);
-                        }
-                        if ui.small_button("Go").clicked() {
-                            app.go_to(f.center.0, f.center.1, Some(f.zoom));
-                        }
-                    });
-                });
-            }
-        });
-        if let Some(i) = remove {
-            app.cfg.favorites.remove(i);
-        }
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.text_edit_singleline(&mut app.forms.name);
-            if ui.button("Add current view").clicked() {
-                app.add_favorite(&app.forms.name.clone());
-                app.forms.name.clear();
-            }
-        });
-    });
-    if !open {
-        app.win.favorites = false;
-    }
-}
-
-fn placemarks(ctx: &egui::Context, app: &mut App) {
-    if !app.win.placemarks {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Placemark Manager").id(egui::Id::new("placemarks")).open(&mut open).default_width(360.0).show(ctx, |ui| {
-        if app.cfg.placemarks.is_empty() {
-            ui.label("No placemarks yet.");
-        }
-        let items = app.cfg.placemarks.clone();
-        let mut remove = None;
-        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-            for (i, m) in items.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.label(&m.name);
-                    ui.label(RichText::new(crate::geo::LonLat::new(m.lon, m.lat).format()).monospace().small());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Delete").clicked() {
-                            remove = Some(i);
-                        }
-                        if ui.small_button("Go").clicked() {
-                            app.go_to(m.lon, m.lat, None);
-                        }
-                    });
-                });
-            }
-        });
-        if let Some(i) = remove {
-            app.cfg.placemarks.remove(i);
-        }
-        ui.separator();
-        if ui.button("Add placemark at map center...").clicked() {
-            app.win.add_placemark = true;
-        }
-    });
-    if !open {
-        app.win.placemarks = false;
-    }
-}
-
 fn add_placemark(ctx: &egui::Context, app: &mut App) {
     if !app.win.add_placemark {
         return;
@@ -270,37 +183,6 @@ fn add_favorite(ctx: &egui::Context, app: &mut App) {
     });
     if !open {
         app.win.add_favorite = false;
-    }
-}
-
-fn maps(ctx: &egui::Context, app: &mut App) {
-    if !app.win.maps {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Maps").id(egui::Id::new("maps-window")).open(&mut open).default_width(340.0).show(ctx, |ui| {
-        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| source_list(ui, app, false));
-    });
-    if !open {
-        app.win.maps = false;
-    }
-}
-
-fn layers(ctx: &egui::Context, app: &mut App) {
-    if !app.win.layers {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Layers").id(egui::Id::new("layers-window")).open(&mut open).default_width(340.0).show(ctx, |ui| {
-        source_list(ui, app, true);
-        ui.separator();
-        ui.add(egui::Slider::new(&mut app.cfg.ui.opacity, 0.0..=1.0).text("Overlay opacity"));
-        if ui.button("Hide All").clicked() {
-            app.cfg.ui.overlays.clear();
-        }
-    });
-    if !open {
-        app.win.layers = false;
     }
 }
 

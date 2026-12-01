@@ -105,16 +105,30 @@ fn view(ui: &mut Ui, app: &mut App) {
         ui.menu_button("Toolbars", |ui| {
             ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
             ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
-            ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Sources");
+            ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
             ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Favorites");
             ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
-            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Placemarks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Bookmarks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
             disabled(ui, "Search");
             disabled(ui, "Search Results");
             disabled(ui, "Merge Polygons");
             disabled(ui, "Elevation Profile");
             disabled(ui, "Time Interval for Cached Tiles Map");
-            ui.menu_button("Sensors", |ui| disabled(ui, "Sensors"));
+            ui.menu_button("Sensors", |ui| {
+                ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Show Sensors toolbar");
+                ui.separator();
+                if ui.button("GPS status…").clicked() {
+                    app.win.gps = true;
+                    ui.close_menu();
+                }
+                ui.add_enabled(false, egui::Button::new("Depth — not connected"))
+                    .on_disabled_hover_text("No depth sensor is configured");
+                ui.add_enabled(false, egui::Button::new("Heading — not connected"))
+                    .on_disabled_hover_text("No heading sensor is configured");
+                ui.add_enabled(false, egui::Button::new("AIS — not connected"))
+                    .on_disabled_hover_text("No AIS receiver is configured");
+            });
             ui.separator();
             disabled(ui, "Lock Toolbars");
         });
@@ -191,6 +205,11 @@ fn source(ui: &mut Ui, app: &mut App) {
 
 fn maps(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Maps", |ui| {
+        if ui.button("Map Source Manager…").clicked() {
+            app.win.maps = true;
+            ui.close_menu();
+        }
+        ui.separator();
         egui::ScrollArea::vertical().max_height(620.0).show(ui, |ui| {
             crate::ui::dialogs::source_list(ui, app, false);
         });
@@ -242,7 +261,7 @@ fn placemarks(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Add Path");
         disabled(ui, "Add Polygon");
         ui.separator();
-        if ui.button("Placemark Manager").clicked() {
+        if ui.button("Bookmarks Manager").clicked() {
             app.win.placemarks = true;
             ui.close_menu();
         }
@@ -314,10 +333,16 @@ fn gps(ui: &mut Ui, app: &mut App) {
 
 fn settings(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Settings", |ui| {
-        disabled(ui, "Map Settings\tCtrl+Alt+P");
+        if ui.button("Options…").clicked() {
+            app.win.options = true;
+            ui.close_menu();
+        }
+        if ui.button("Map Source Manager…").clicked() {
+            app.win.maps = true;
+            ui.close_menu();
+        }
         ui.menu_button("Layer Settings", |ui| disabled(ui, "OpenSeaMap"));
         ui.separator();
-        disabled(ui, "Options");
         disabled(ui, "Interface Options");
         ui.menu_button("Language", |ui| {
             ui.label("English (only available language)");

@@ -6,33 +6,43 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
     ui.horizontal(|ui| {
         let mut first = true;
         if app.cfg.ui.toolbar_main {
-            group_separator(ui, &mut first);
-            main_toolbar(ui, app);
+            toolbar_group(ui, &mut first, "TOOLS", |ui| main_toolbar(ui, app));
         }
         if app.cfg.ui.toolbar_sources {
-            group_separator(ui, &mut first);
-            sources_toolbar(ui, app);
+            toolbar_group(ui, &mut first, "MAP", |ui| sources_toolbar(ui, app));
         }
-        if app.cfg.ui.toolbar_favorites {
-            group_separator(ui, &mut first);
-            favorites_toolbar(ui, app);
-        }
-        if app.cfg.ui.toolbar_placemarks {
-            group_separator(ui, &mut first);
-            placemarks_toolbar(ui, app);
+        if app.cfg.ui.toolbar_favorites || app.cfg.ui.toolbar_placemarks {
+            toolbar_group(ui, &mut first, "PLACES", |ui| {
+                if app.cfg.ui.toolbar_favorites {
+                    favorites_toolbar(ui, app);
+                }
+                if app.cfg.ui.toolbar_placemarks {
+                    placemarks_toolbar(ui, app);
+                }
+            });
         }
         if app.cfg.ui.toolbar_gps {
-            group_separator(ui, &mut first);
-            gps_toolbar(ui, app);
+            toolbar_group(ui, &mut first, "GPS", |ui| gps_toolbar(ui, app));
+        }
+        if app.cfg.ui.toolbar_sensors {
+            toolbar_group(ui, &mut first, "SENSORS", |ui| sensors_toolbar(ui, app));
         }
     });
 }
 
-fn group_separator(ui: &mut Ui, first: &mut bool) {
+fn toolbar_group(ui: &mut Ui, first: &mut bool, title: &str, contents: impl FnOnce(&mut Ui)) {
     if !*first {
         ui.separator();
     }
     *first = false;
+    egui::Frame::group(ui.style())
+        .inner_margin(egui::Margin::symmetric(5, 3))
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new(title).small().weak());
+                ui.horizontal(contents);
+            });
+        });
 }
 
 fn main_toolbar(ui: &mut Ui, app: &mut App) {
@@ -116,64 +126,51 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
 }
 
 fn sources_toolbar(ui: &mut Ui, app: &mut App) {
-    ui.label("Map");
-    let selected = app.sources[app.base].name.clone();
-    egui::ComboBox::from_id_salt("map-combo")
-        .selected_text(RichText::new(selected).strong())
-        .width(260.0)
-        .show_ui(ui, |ui| {
-            crate::ui::dialogs::source_list(ui, app, false);
-        });
-    if ui.small_button("»").on_hover_text("All maps").clicked() {
+    let selected = app.sources.get(app.base).map(|source| source.name.clone()).unwrap_or_else(|| "No map".into());
+    if ui
+        .add(egui::Button::new(format!("▱  {selected}")).min_size(egui::vec2(112.0, 0.0)))
+        .on_hover_text("Open the map source manager")
+        .clicked()
+    {
         app.win.maps = true;
     }
-    ui.label("Layers");
-    if ui.small_button("»").on_hover_text("Layers").clicked() {
-        app.win.layers = true;
-    }
+    ui.menu_button("⌄", |ui| {
+        if ui.button("Map source manager…").clicked() {
+            app.win.maps = true;
+            ui.close_menu();
+        }
+        ui.separator();
+        ui.label(RichText::new("Quick select").weak());
+        crate::ui::dialogs::source_list(ui, app, false);
+    });
 }
 
 fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
-    if ui.small_button("Fav").on_hover_text("Favorites").clicked() {
-        app.win.favorites = true;
-    }
     if ui
-        .small_button("+Fav")
-        .on_hover_text("Add current view to Favorites")
+        .add(egui::Button::new("☆  Favorites").min_size(egui::vec2(108.0, 0.0)))
+        .on_hover_text("Open Favorites manager")
         .clicked()
     {
-        app.win.add_favorite = true;
+        app.win.favorites = true;
     }
+    places_menu(ui, app, true);
 }
 
 fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
-        .small_button("Mark")
-        .on_hover_text("Add placemark at map center")
-        .clicked()
-    {
-        app.win.add_placemark = true;
-    }
-    if ui
-        .small_button("Manage")
-        .on_hover_text("Placemark Manager")
+        .add(egui::Button::new("▮  Bookmarks").min_size(egui::vec2(115.0, 0.0)))
+        .on_hover_text("Open Bookmarks manager")
         .clicked()
     {
         app.win.placemarks = true;
     }
-    if ui
-        .small_button("Hide")
-        .on_hover_text("Hide placemark names")
-        .clicked()
-    {
-        app.cfg.ui.show_placemark_names = false;
-    }
+    places_menu(ui, app, false);
 }
 
 fn gps_toolbar(ui: &mut Ui, app: &mut App) {
     let live = app.gps_live();
     if ui
-        .small_button(if live { "Disconnect" } else { "Connect" })
+        .add(egui::Button::new(if live { "⊙  Disconnect" } else { "⊙  Connect" }))
         .on_hover_text("Connect or disconnect GPS")
         .clicked()
     {
@@ -183,58 +180,102 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
             app.gps_connect(None, None);
         }
     }
-    ui.checkbox(&mut app.cfg.ui.show_gps_track, "Track");
-    ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow");
-    ui.checkbox(&mut app.cfg.ui.centered_gps, "Center");
     if ui
-        .add_enabled(
-            live && app.gps_fix().is_some(),
-            egui::Button::new("Mark GPS"),
-        )
-        .on_hover_text("Add placemark at current GPS position")
+        .add(egui::Button::new(format!("⌁  Track {}", if app.cfg.ui.show_gps_track { "on" } else { "off" })).selected(app.cfg.ui.show_gps_track))
+        .on_hover_text("Show or hide the GPS track")
         .clicked()
     {
-        if let Some(position) = app
-            .gps_fix()
-            .filter(|fix| fix.valid)
-            .map(|fix| fix.position())
-        {
-            app.add_placemark("GPS point", position);
-        }
+        app.cfg.ui.show_gps_track = !app.cfg.ui.show_gps_track;
     }
     if ui
-        .small_button("Clear")
-        .on_hover_text("Clear GPS track")
+        .add(egui::Button::new(format!("◎  Follow {}", if app.cfg.ui.follow_gps { "on" } else { "off" })).selected(app.cfg.ui.follow_gps))
+        .on_hover_text("Follow the GPS position")
         .clicked()
     {
-        app.gps_clear_track();
+        app.cfg.ui.follow_gps = !app.cfg.ui.follow_gps;
     }
-    gps_button(ui, app);
+    gps_menu(ui, app, live);
 }
 
-fn gps_button(ui: &mut Ui, app: &mut App) {
-    let (color, text) = match app.gps_status() {
-        Some(s) if s.is_live() => (egui::Color32::from_rgb(30, 170, 60), "GPS"),
-        Some(_) => (egui::Color32::from_rgb(200, 120, 20), "GPS"),
-        None => (egui::Color32::from_rgb(120, 120, 120), "GPS"),
-    };
-    let fix = app.gps_fix().map(|f| {
-        let sog = f.sog_kn.map(|v| format!(" {v:.1} kn")).unwrap_or_default();
-        let sats = f
-            .satellites
-            .map(|s| format!("  {s} sats"))
-            .unwrap_or_default();
-        format!("{sog}{sats}")
+fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
+    ui.menu_button("⌄", |ui| {
+        if favorites {
+            if ui.button("Add current view").clicked() {
+                app.win.add_favorite = true;
+                ui.close_menu();
+            }
+            if ui.button("Manage Favorites…").clicked() {
+                app.win.favorites = true;
+                ui.close_menu();
+            }
+            if !app.cfg.favorites.is_empty() {
+                ui.separator();
+                for favorite in app.cfg.favorites.clone() {
+                    if ui.button(&favorite.name).clicked() {
+                        app.go_to(favorite.center.0, favorite.center.1, Some(favorite.zoom));
+                        ui.close_menu();
+                    }
+                }
+            }
+        } else {
+            if ui.button("Add current position").clicked() {
+                app.win.add_placemark = true;
+                ui.close_menu();
+            }
+            if ui.button("Manage Bookmarks…").clicked() {
+                app.win.placemarks = true;
+                ui.close_menu();
+            }
+            if !app.cfg.placemarks.is_empty() {
+                ui.separator();
+                for mark in app.cfg.placemarks.clone() {
+                    if ui.button(&mark.name).clicked() {
+                        app.go_to(mark.lon, mark.lat, None);
+                        ui.close_menu();
+                    }
+                }
+            }
+        }
     });
-    if let Some(info) = fix {
-        ui.label(RichText::new(info).monospace().small());
-    }
+}
+
+fn gps_menu(ui: &mut Ui, app: &mut App, live: bool) {
+    ui.menu_button("⌄", |ui| {
+        if ui.button("GPS status…").clicked() {
+            app.win.gps = true;
+            ui.close_menu();
+        }
+        if ui.button("GPS Options…").clicked() {
+            app.refresh_ports();
+            app.win.gps_options = true;
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Add bookmark at GPS position").clicked() && live && app.gps_fix().is_some() {
+            app.win.add_placemark = true;
+            ui.close_menu();
+        }
+        if ui.button("Clear GPS track").clicked() {
+            app.gps_clear_track();
+            ui.close_menu();
+        }
+    });
+}
+
+fn sensors_toolbar(ui: &mut Ui, app: &mut App) {
+    let gps_label = if app.gps_live() { "GPS live" } else { "GPS offline" };
     if ui
-        .add(egui::Button::new(RichText::new(text).color(color).strong()))
-        .on_hover_text("GPS status")
+        .add(egui::Button::new(format!("⊙  {gps_label}")))
+        .on_hover_text("Open GPS status")
         .clicked()
     {
         app.win.gps = true;
+    }
+    if ui.button("◌  Depth —").on_hover_text("Depth sensor is not connected").clicked() {
+        app.notice("No depth sensor is connected");
+    }
+    if ui.button("⌁  Heading —").on_hover_text("Heading sensor is not connected").clicked() {
+        app.notice("No heading sensor is connected");
     }
 }
 

@@ -36,6 +36,7 @@ pub struct Windows {
     pub about: bool,
     pub gps: bool,
     pub gps_options: bool,
+    pub options: bool,
     pub favorites: bool,
     pub placemarks: bool,
     pub add_placemark: bool,
@@ -90,6 +91,8 @@ pub struct Forms {
     pub import_path: String,
     pub coords: [f64; 4],
     pub nmea_out: String,
+    pub map_filter: String,
+    pub options_tab: usize,
 }
 
 /// An MBTiles export running on its own thread.
@@ -800,6 +803,7 @@ impl eframe::App for App {
         crate::ui::gps_panel::windows(ctx, self);
         crate::ui::measurement::window(ctx, self);
         crate::ui::selection_manager::window(ctx, self);
+        crate::ui::manager_windows::windows(ctx, self);
         crate::ui::dialogs::windows(ctx, self);
         crate::ui::navigation::alarm_banner(ctx, self);
 

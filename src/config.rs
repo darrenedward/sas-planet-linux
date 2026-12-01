@@ -139,6 +139,7 @@ pub struct UiConfig {
     pub toolbar_favorites: bool,
     pub toolbar_placemarks: bool,
     pub toolbar_gps: bool,
+    pub toolbar_sensors: bool,
 }
 
 impl Default for UiConfig {
@@ -168,6 +169,7 @@ impl Default for UiConfig {
             toolbar_favorites: true,
             toolbar_placemarks: true,
             toolbar_gps: true,
+            toolbar_sensors: false,
         }
     }
 }

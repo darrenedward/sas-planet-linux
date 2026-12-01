@@ -30,8 +30,8 @@ The Rust app follows the Pascal layout:
 
 - **Top menu**: Operations, View, Source, Maps, Layers, Favorites,
   Placemarks, GPS, Settings, and Help.
-- **Main toolbar**: move, rectangular selection, map/layer choices,
-  favorites, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
+- **Main toolbar**: move, rectangular selection, split map/favorites/bookmarks
+  selectors, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
 - **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
 - **Map**: the selected base map, transparent overlays, GPS trail, vessel
   position, placemarks, and favorites.
@@ -45,11 +45,15 @@ choices are saved in `config.toml`:
 
 - **Main**: move, selection, Go to, zoom, fit, and full screen.
 - **Zoom**: the left-side zoom rail.
-- **Sources**: base-map and layer selectors.
-- **Favorites**: open/manage favorites and add the current view.
-- **Placemarks**: add/manage placemarks and hide their names.
-- **GPS**: connect, track, follow/center, add a GPS placemark, clear the
-  track, and open GPS status.
+- **Map**: the active base map and a secondary map-source manager.
+- **Favorites**: open the manager or use the arrow for Add, Manage, and recent
+  saved views.
+- **Bookmarks**: open the placemark manager or use the arrow for Add, Manage,
+  and recent positions.
+- **GPS**: visible Connect, Track, and Follow states; the arrow opens GPS
+  status, GPS Options, and track actions.
+- **Sensors**: optional GPS/depth/heading status; unsupported sensors are
+  shown explicitly as unavailable rather than silently empty.
 
 Search, Search Results, elevation profile, and cached-tile time interval
 toolbars remain disabled because their underlying workflows are not yet
@@ -59,9 +63,11 @@ implemented.
 
 ### Base map
 
-Open **Maps** in the menu or use the **Map** combo box on the toolbar. Choose
-one base map. Built-in groups include Navionics, Google, Google Earth, Bing,
-ESRI, Yandex, and other catalogue sources.
+Open **Maps** in the menu or click the **Map** toolbar button. The secondary
+Map Source Manager searches and groups all loaded sources. Choose one base map.
+Built-in groups include Navionics, Google, Google Earth, Bing, ESRI, Yandex,
+and other catalogue sources. **Settings ▸ Options ▸ Maps** configures the
+SAS.Planet `.zmp` source folder; newly added definitions load after restart.
 
 The current map can also be changed with a source hotkey when the source
 definition provides one. The shortcut is shown beside the source name.
@@ -234,7 +240,7 @@ the current Selection Manager area; KML points become placemarks; GPX
 waypoints become placemarks and tracks/routes are drawn on the map. Importing
 geometry does not create, copy, or modify MBTiles cache files.
 
-## 9. Favorites and placemarks
+## 9. Favorites and bookmarks
 
 ### Favorites
 
@@ -242,11 +248,11 @@ Use **Favorites ▸ Add** to save the current center and zoom. Open
 **Favorites ▸ Manage** to jump to or delete saved views. Favorites are
 stored in `config.toml` and can be shown on the map.
 
-### Placemarks
+### Bookmarks
 
-Use **Placemarks ▸ Add Placemark** to save the current map center, or use the
-GPS menu to save the current valid GPS fix. **Placemark Manager** lists saved
-points and lets you jump to or delete them.
+Use **Placemarks ▸ Add Placemark** or the **Bookmarks** toolbar arrow to save
+the current map center, or use the GPS menu to save the current valid GPS fix.
+**Bookmarks Manager** lists saved points and lets you jump to or delete them.
 
 **Show Placemark Names** controls their labels. The current Rust port supports
 point placemarks; Pascal path/polygon construction and marks-database
@@ -276,6 +282,13 @@ The simulator is available with `--gps-sim` or from the GPS status window.
 When enabled, valid NMEA sentences can also be sent to a connected receiver
 from the **Send NMEA** field. Logs are written under the configured cache
 parent in `sas-planet-logs`.
+
+### Options
+
+Open **Settings ▸ Options** for the themed General, Maps, GPS, and Interface
+pages. The GPS page links to the detailed **GPS Options** window and also
+contains the anchor-watch radius. Day and night modes use the same settings
+layout and controls.
 
 ## 11. Configuration
 
