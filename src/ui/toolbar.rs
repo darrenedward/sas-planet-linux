@@ -48,8 +48,12 @@ fn toolbar_group(ui: &mut Ui, first: &mut bool, title: &str, contents: impl FnOn
 fn main_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
         .add(
-            egui::Button::new(RichText::new("Dist"))
-                .selected(app.tool == crate::app::Tool::MeasureDistance),
+            crate::ui::icons::IconButtonProxy::new(
+                crate::ui::icons::Icon::Ruler,
+                "Dist",
+                app.tool == crate::app::Tool::MeasureDistance,
+                0.0,
+            ),
         )
         .on_hover_text("Distance calculation (Ctrl+L)")
         .clicked()
