@@ -10,8 +10,7 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
         source(ui, app);
         maps(ui, app);
         layers(ui, app);
-        favorites(ui, app);
-        placemarks(ui, app);
+        marks(ui, app);
         gps(ui, app);
         settings(ui, app);
         help(ui, app);
@@ -105,9 +104,8 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
             ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
             ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
-            ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Saved Views");
             ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
-            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Marks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_marks, "Marks");
             ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
             disabled(ui, "Search");
             disabled(ui, "Search Results");
@@ -229,30 +227,7 @@ fn layers(ui: &mut Ui, app: &mut App) {
     });
 }
 
-fn favorites(ui: &mut Ui, app: &mut App) {
-    egui::menu::menu_button(ui, "Saved Views", |ui| {
-        if ui.button("Save current view").clicked() {
-            app.win.add_favorite = true;
-            ui.close_menu();
-        }
-        if ui.button("Manage Saved Views").clicked() {
-            app.win.favorites = true;
-            ui.close_menu();
-        }
-        if !app.cfg.favorites.is_empty() {
-            ui.separator();
-            let items = app.cfg.favorites.clone();
-            for f in &items {
-                if ui.button(&f.name).clicked() {
-                    app.go_to(f.center.0, f.center.1, Some(f.zoom));
-                    ui.close_menu();
-                }
-            }
-        }
-    });
-}
-
-fn placemarks(ui: &mut Ui, app: &mut App) {
+fn marks(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Marks", |ui| {
         if ui.button("Add Mark").clicked() {
             let position = app.viewport.center;
@@ -263,17 +238,17 @@ fn placemarks(ui: &mut Ui, app: &mut App) {
         disabled(ui, "Add Polygon");
         ui.separator();
         if ui.button("Marks Manager").clicked() {
-            app.win.placemarks = true;
+            app.win.marks = true;
             ui.close_menu();
         }
         if ui.button("Hide All Marks").clicked() {
-            app.cfg.ui.show_placemark_names = false;
+            app.cfg.ui.show_mark_names = false;
             ui.close_menu();
         }
         ui.separator();
         ui.menu_button("Marks Database", |ui| disabled(ui, "Default"));
         ui.separator();
-        ui.checkbox(&mut app.cfg.ui.show_placemark_names, "Show Mark Names");
+        ui.checkbox(&mut app.cfg.ui.show_mark_names, "Show Mark Names");
         disabled(ui, "Create Route");
         disabled(ui, "Merge Polygons");
         ui.separator();

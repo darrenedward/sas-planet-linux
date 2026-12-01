@@ -12,8 +12,10 @@ pub struct Config {
     pub gps: GpsConfig,
     pub ui: UiConfig,
     pub packs: Vec<PackConfig>,
+    /// Legacy named viewport presets, retained only to read existing configs.
     pub favorites: Vec<Favorite>,
-    pub placemarks: Vec<Placemark>,
+    #[serde(alias = "placemarks")]
+    pub marks: Vec<Mark>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,7 +130,8 @@ pub struct UiConfig {
     pub centered_gps: bool,
     pub show_compass: bool,
     pub debug_info: bool,
-    pub show_placemark_names: bool,
+    #[serde(alias = "show_placemark_names")]
+    pub show_mark_names: bool,
     pub overlays: Vec<String>,
     pub opacity: f32,
     pub lat_lon_grid: String,
@@ -137,8 +140,10 @@ pub struct UiConfig {
     pub toolbar_main: bool,
     pub toolbar_zoom: bool,
     pub toolbar_sources: bool,
+    /// Legacy setting retained so older config files continue to load.
     pub toolbar_favorites: bool,
-    pub toolbar_placemarks: bool,
+    #[serde(alias = "toolbar_placemarks")]
+    pub toolbar_marks: bool,
     pub toolbar_gps: bool,
     pub toolbar_sensors: bool,
 }
@@ -160,7 +165,7 @@ impl Default for UiConfig {
             centered_gps: false,
             show_compass: false,
             debug_info: false,
-            show_placemark_names: true,
+            show_mark_names: true,
             overlays: vec!["openseamap".into()],
             opacity: 0.8,
             lat_lon_grid: "none".into(),
@@ -169,7 +174,7 @@ impl Default for UiConfig {
             toolbar_zoom: true,
             toolbar_sources: true,
             toolbar_favorites: true,
-            toolbar_placemarks: true,
+            toolbar_marks: true,
             toolbar_gps: true,
             toolbar_sensors: false,
         }
@@ -190,10 +195,27 @@ pub struct Favorite {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Placemark {
+#[serde(default)]
+pub struct Mark {
     pub name: String,
     pub lon: f64,
     pub lat: f64,
+    pub description: String,
+    pub category: String,
+    pub symbol: String,
+}
+
+impl Default for Mark {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            lon: 0.0,
+            lat: 0.0,
+            description: String::new(),
+            category: "Other".into(),
+            symbol: "pin".into(),
+        }
+    }
 }
 
 /// Command-line overrides applied on top of the config file.
@@ -334,5 +356,35 @@ mod tests {
         assert!(!back.ui.tile_boundaries);
         assert!(back.gps.auto_connect);
         assert_eq!(back.navigation.anchor_radius_m, 50.0);
+    }
+
+    #[test]
+    fn legacy_placemarks_load_as_marks_with_new_fields_defaulted() {
+        let cfg: Config = toml::from_str(
+            r#"
+                [[placemarks]]
+                name = "Reef"
+                lon = 176.0
+                lat = -40.0
+
+                [ui]
+                show_placemark_names = false
+                toolbar_placemarks = false
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(cfg.marks.len(), 1);
+        assert_eq!(cfg.marks[0].name, "Reef");
+        assert_eq!(cfg.marks[0].description, "");
+        assert_eq!(cfg.marks[0].category, "Other");
+        assert_eq!(cfg.marks[0].symbol, "pin");
+        assert!(!cfg.ui.show_mark_names);
+        assert!(!cfg.ui.toolbar_marks);
+
+        let saved = toml::to_string(&cfg).unwrap();
+        assert!(saved.contains("[[marks]]"));
+        assert!(!saved.contains("[[placemarks]]"));
+        assert!(saved.contains("show_mark_names = false"));
     }
 }

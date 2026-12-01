@@ -1,5 +1,6 @@
 pub mod input;
 pub mod loader;
+pub mod marks;
 pub mod navigation;
 pub mod region_job;
 
@@ -37,10 +38,8 @@ pub struct Windows {
     pub gps: bool,
     pub gps_options: bool,
     pub options: bool,
-    pub favorites: bool,
-    pub placemarks: bool,
-    pub add_placemark: bool,
-    pub add_favorite: bool,
+    pub marks: bool,
+    pub add_mark: bool,
     pub maps: bool,
     pub layers: bool,
     pub cache_info: bool,
@@ -97,6 +96,10 @@ pub struct Forms {
     pub mark_lon: f64,
     pub mark_lat: f64,
     pub mark_form_initialized: bool,
+    pub mark_description: String,
+    pub mark_category: String,
+    pub mark_symbol: String,
+    pub mark_edit_index: Option<usize>,
 }
 
 /// An MBTiles export running on its own thread.
@@ -375,23 +378,6 @@ impl App {
         false
     }
 
-    pub fn add_placemark(&mut self, name: &str, p: LonLat) {
-        self.cfg.placemarks.push(crate::config::Placemark { name: name.to_owned(), lon: p.lon, lat: p.lat });
-        self.notice(format!("Mark \"{name}\" added at {}", p.format()));
-    }
-
-    pub fn open_mark_at(&mut self, position: LonLat) {
-        self.forms.mark_position = Some(position);
-        self.forms.mark_form_initialized = false;
-        self.forms.name.clear();
-        self.win.add_placemark = true;
-    }
-
-    pub fn add_favorite(&mut self, name: &str) {
-        self.cfg.favorites.push(crate::config::Favorite { name: name.to_owned(), center: (self.viewport.center.lon, self.viewport.center.lat), zoom: self.viewport.zoom });
-        self.notice(format!("Saved view \"{name}\" added"));
-    }
-
     /// Writes the config back, remembering the current view.
     pub fn persist(&mut self) {
         self.cfg.general.center = (self.viewport.center.lon, self.viewport.center.lat);
@@ -473,10 +459,11 @@ impl App {
                 let placemarks = document.placemarks.len();
                 let paths = document.paths.len();
                 let areas = document.areas.len();
-                self.cfg.placemarks.extend(document.placemarks.into_iter().map(|mark| crate::config::Placemark {
+                self.cfg.marks.extend(document.placemarks.into_iter().map(|mark| crate::config::Mark {
                     name: mark.name,
                     lon: mark.position.lon,
                     lat: mark.position.lat,
+                    ..crate::config::Mark::default()
                 }));
                 self.imported_paths.extend(document.paths);
                 self.imported_areas.extend(document.areas);
@@ -770,8 +757,7 @@ impl eframe::App for App {
                     Vec::new()
                 };
                 let fix = self.gps_fix();
-                let marks = std::mem::take(&mut self.cfg.placemarks);
-                let favorites = std::mem::take(&mut self.cfg.favorites);
+                let marks = std::mem::take(&mut self.cfg.marks);
                 crate::map::overlay::paint_overlays(
                     ui,
                     &self.viewport,
@@ -780,7 +766,6 @@ impl eframe::App for App {
                         trail: &trail,
                         fix,
                         marks: &marks,
-                        favorites: &favorites,
                         paths: &self.imported_paths,
                         areas: &self.imported_areas,
                         destination: self.navigation.destination,
@@ -789,11 +774,10 @@ impl eframe::App for App {
                             radius_m: anchor.radius_m,
                             alarmed: anchor.alarmed,
                         }),
-                        labels: self.cfg.ui.show_placemark_names,
+                        labels: self.cfg.ui.show_mark_names,
                     },
                 );
-                self.cfg.placemarks = marks;
-                self.cfg.favorites = favorites;
+                self.cfg.marks = marks;
         if let Some(sel) = &self.selection {
             sel.paint(ui, &self.viewport, rect.min);
         }

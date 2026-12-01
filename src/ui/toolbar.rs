@@ -11,15 +11,8 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
         if app.cfg.ui.toolbar_sources {
             toolbar_group(ui, &mut first, "MAP", |ui| sources_toolbar(ui, app));
         }
-        if app.cfg.ui.toolbar_favorites || app.cfg.ui.toolbar_placemarks {
-            toolbar_group(ui, &mut first, "PLACES", |ui| {
-                if app.cfg.ui.toolbar_favorites {
-                    favorites_toolbar(ui, app);
-                }
-                if app.cfg.ui.toolbar_placemarks {
-                    placemarks_toolbar(ui, app);
-                }
-            });
+        if app.cfg.ui.toolbar_marks {
+            toolbar_group(ui, &mut first, "PLACES", |ui| marks_toolbar(ui, app));
         }
         if app.cfg.ui.toolbar_gps {
             toolbar_group(ui, &mut first, "GPS", |ui| gps_toolbar(ui, app));
@@ -113,26 +106,15 @@ fn sources_toolbar(ui: &mut Ui, app: &mut App) {
     });
 }
 
-fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
-    if ui
-        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Star, "Saved Views", false, 112.0))
-        .on_hover_text("Open Saved Views manager")
-        .clicked()
-    {
-        app.win.favorites = true;
-    }
-    places_menu(ui, app, true);
-}
-
-fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
+fn marks_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
         .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Bookmark, "Marks", false, 88.0))
         .on_hover_text("Open Marks manager")
         .clicked()
     {
-        app.win.placemarks = true;
+        app.win.marks = true;
     }
-    places_menu(ui, app, false);
+    places_menu(ui, app);
 }
 
 fn gps_toolbar(ui: &mut Ui, app: &mut App) {
@@ -192,44 +174,30 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
     gps_menu(ui, app, live);
 }
 
-fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
+fn places_menu(ui: &mut Ui, app: &mut App) {
     ui.menu_button("v", |ui| {
-        if favorites {
-            if ui.button("Save current view").clicked() {
-                app.win.add_favorite = true;
-                ui.close_menu();
-            }
-            if ui.button("Manage Saved Views…").clicked() {
-                app.win.favorites = true;
-                ui.close_menu();
-            }
-            if !app.cfg.favorites.is_empty() {
-                ui.separator();
-                for favorite in app.cfg.favorites.clone() {
-                    if ui.button(&favorite.name).clicked() {
-                        app.go_to(favorite.center.0, favorite.center.1, Some(favorite.zoom));
-                        ui.close_menu();
-                    }
-                }
-            }
-        } else {
-            if ui.button("Add mark at map center").clicked() {
-                let position = app.viewport.center;
-                app.open_mark_at(position);
-                ui.close_menu();
-            }
-            if ui.button("Manage Marks…").clicked() {
-                app.win.placemarks = true;
-                ui.close_menu();
-            }
-            if !app.cfg.placemarks.is_empty() {
-                ui.separator();
-                for mark in app.cfg.placemarks.clone() {
-                    if ui.button(&mark.name).clicked() {
+        if ui.button("Add mark at map center").clicked() {
+            let position = app.viewport.center;
+            app.open_mark_at(position);
+            ui.close_menu();
+        }
+        if ui.button("Manage Marks…").clicked() {
+            app.win.marks = true;
+            ui.close_menu();
+        }
+        if !app.cfg.marks.is_empty() {
+            ui.separator();
+            for mark in app.cfg.marks.clone() {
+                ui.menu_button(&mark.name, |ui| {
+                    if ui.button("Go").clicked() {
                         app.go_to(mark.lon, mark.lat, None);
                         ui.close_menu();
                     }
-                }
+                    if ui.button("Navigate").clicked() {
+                        app.navigate_to(crate::geo::LonLat::new(mark.lon, mark.lat));
+                        ui.close_menu();
+                    }
+                });
             }
         }
     });

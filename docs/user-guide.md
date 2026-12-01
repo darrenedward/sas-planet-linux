@@ -29,7 +29,7 @@ The configuration is saved at
 The Rust app follows the Pascal layout:
 
 - **Top menu**: Operations, View, Source, Maps, Layers, Marks, GPS, Settings,
-  and Help. Saved Views are a legacy feature scheduled for removal.
+  and Help.
 - **Main toolbar**: move, rectangular selection, split map/mark
   selectors, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
 - **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
@@ -249,16 +249,17 @@ geometry does not create, copy, or modify MBTiles cache files.
 ### Marks
 
 Use **Marks ▸ Add Mark**, the **Marks** toolbar arrow, or the map right-click
-menu's **Add mark here…** action. Each mark stores explicit coordinates and a
-name; the Add Mark window lets you edit longitude and latitude before saving.
+menu's **Add mark here…** action. A Mark stores explicit coordinates, a name,
+description, category, and symbol; edit the fields before saving.
 Marks are personal annotations such as fishing spots, rocks, or reefs. They are
 not the same as searchable POIs such as fuel docks.
 The **Marks Manager** lists saved points and lets you jump to, navigate to, or
 delete them. **Navigate to Mark** sets a temporary direct-to destination; it
 does not change the Mark.
 
-**Show Mark Names** controls their labels. The current Rust port supports
-point marks; route editing and marks-database workflows are not yet available.
+**Show Mark Names** hides or shows Mark labels without hiding the symbols.
+Existing Marks remain visible after upgrading from the legacy `placemarks`
+configuration key.
 Tracks remain recorded GPS trails. A future Route Builder will handle manually
 entered waypoint sequences without confusing them with recorded tracks.
 
@@ -325,10 +326,9 @@ safety_depth = 2.0
 ugc = true
 ```
 
-The application currently persists UI toggles, overlays, legacy saved views,
-marks, GPS settings, and explicitly registered offline packs. Saved Views are
-scheduled for removal from the user-facing navigation model; existing
-configuration data must remain readable during that migration. Use
+The application persists UI toggles, overlays, Marks, GPS settings, and
+explicitly registered offline packs. Legacy Saved View data remains readable
+in configuration but is no longer shown or drawn on the map. Use
 **Settings ▸ Save settings** after changing settings that should be saved
 immediately.
 

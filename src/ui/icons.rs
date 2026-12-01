@@ -3,7 +3,6 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, S
 #[derive(Debug, Clone, Copy)]
 pub enum Icon {
     Map,
-    Star,
     Bookmark,
     Gps,
     Track,
@@ -96,7 +95,6 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
     if dark_mode {
         match icon {
             Icon::Map => Color32::from_rgb(105, 190, 255),
-            Icon::Star => Color32::from_rgb(255, 198, 84),
             Icon::Bookmark => Color32::from_rgb(255, 132, 150),
             Icon::Gps => Color32::from_rgb(105, 225, 145),
             Icon::Track => Color32::from_rgb(80, 210, 220),
@@ -108,7 +106,6 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
     } else {
         match icon {
             Icon::Map => Color32::from_rgb(27, 105, 170),
-            Icon::Star => Color32::from_rgb(166, 105, 0),
             Icon::Bookmark => Color32::from_rgb(177, 67, 89),
             Icon::Gps => Color32::from_rgb(24, 132, 75),
             Icon::Track => Color32::from_rgb(0, 125, 145),
@@ -140,10 +137,6 @@ fn paint(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color32) {
             line(&[(3.0, 5.0), (8.5, 3.0), (15.5, 6.0), (21.0, 4.0), (21.0, 19.0), (15.5, 21.0), (8.5, 18.0), (3.0, 20.0), (3.0, 5.0)]);
             line(&[(8.5, 3.0), (8.5, 18.0)]);
             line(&[(15.5, 6.0), (15.5, 21.0)]);
-        }
-        Icon::Star => {
-            let points = [(12.0, 2.5), (14.7, 8.2), (21.0, 8.9), (16.4, 13.2), (17.5, 19.5), (12.0, 16.5), (6.5, 19.5), (7.6, 13.2), (3.0, 8.9), (9.3, 8.2), (12.0, 2.5)];
-            line(&points);
         }
         Icon::Bookmark => {
             line(&[(6.0, 4.0), (6.0, 20.5), (12.0, 17.0), (18.0, 20.5), (18.0, 4.0), (6.0, 4.0)]);

@@ -1,5 +1,5 @@
 use super::viewport::Viewport;
-use crate::config::{Favorite, Placemark};
+use crate::config::Mark;
 use crate::geo::LonLat;
 use crate::gps::Fix;
 use crate::import::{ImportedArea, ImportedPath};
@@ -14,8 +14,7 @@ pub struct Overlays<'a> {
     pub origin: Pos2,
     pub trail: &'a [LonLat],
     pub fix: Option<Fix>,
-    pub marks: &'a [Placemark],
-    pub favorites: &'a [Favorite],
+    pub marks: &'a [Mark],
     pub paths: &'a [ImportedPath],
     pub areas: &'a [ImportedArea],
     pub destination: Option<LonLat>,
@@ -30,7 +29,7 @@ pub struct AnchorOverlay {
     pub alarmed: bool,
 }
 
-/// GPS trail, vessel marker and (optionally) placemarks and favorites.
+/// GPS trail, vessel marker, personal Marks, and imported geometry.
 pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
     let painter = ui.painter();
     let off = o.origin.to_vec2();
@@ -89,15 +88,21 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
             painter.add(Shape::line(closed, Stroke::new(2.0, Color32::from_rgb(255, 145, 40))));
         }
     }
-    if o.labels {
-        for m in o.marks {
-            let pos = vp.lonlat_to_screen(LonLat::new(m.lon, m.lat)) + off;
-            paint_pin(painter, pos, MARK, Some(&m.name));
-        }
-        for f in o.favorites {
-            let pos = vp.lonlat_to_screen(LonLat::new(f.center.0, f.center.1)) + off;
-            paint_pin(painter, pos, Color32::from_rgb(80, 200, 120), Some(&f.name));
-        }
+    for mark in o.marks {
+        let pos = vp.lonlat_to_screen(LonLat::new(mark.lon, mark.lat)) + off;
+        let color = match mark.category.as_str() {
+            "Fishing" => Color32::from_rgb(70, 205, 190),
+            "Hazard" => Color32::from_rgb(245, 80, 70),
+            "Anchorage" => Color32::from_rgb(100, 165, 255),
+            _ => MARK,
+        };
+        paint_mark(
+            painter,
+            pos,
+            color,
+            &mark.symbol,
+            o.labels.then_some(mark.name.as_str()),
+        );
     }
 }
 
@@ -110,9 +115,44 @@ fn paint_vessel(painter: &egui::Painter, pos: Pos2, cog_deg: f32) {
     painter.add(Shape::convex_polygon(vec![nose, left, right], BOAT, Stroke::new(1.0, Color32::BLACK)));
 }
 
-fn paint_pin(painter: &egui::Painter, pos: Pos2, color: Color32, label: Option<&str>) {
-    painter.circle_filled(pos, 6.0, color);
-    painter.circle_stroke(pos, 6.0, Stroke::new(1.0, Color32::BLACK));
+fn paint_mark(
+    painter: &egui::Painter,
+    pos: Pos2,
+    color: Color32,
+    symbol: &str,
+    label: Option<&str>,
+) {
+    match symbol {
+        "star" => {
+            let points: Vec<Pos2> = (0..10)
+                .map(|index| {
+                    let radius = if index % 2 == 0 { 7.0 } else { 3.2 };
+                    let angle = -std::f32::consts::FRAC_PI_2
+                        + index as f32 * std::f32::consts::PI / 5.0;
+                    pos + egui::vec2(angle.cos() * radius, angle.sin() * radius)
+                })
+                .collect();
+            painter.add(Shape::convex_polygon(
+                points,
+                color,
+                Stroke::new(1.0, Color32::BLACK),
+            ));
+        }
+        "cross" => {
+            painter.line_segment(
+                [pos + egui::vec2(-6.0, 0.0), pos + egui::vec2(6.0, 0.0)],
+                Stroke::new(3.0, color),
+            );
+            painter.line_segment(
+                [pos + egui::vec2(0.0, -6.0), pos + egui::vec2(0.0, 6.0)],
+                Stroke::new(3.0, color),
+            );
+        }
+        _ => {
+            painter.circle_filled(pos, 6.0, color);
+            painter.circle_stroke(pos, 6.0, Stroke::new(1.0, Color32::BLACK));
+        }
+    }
     if let Some(text) = label {
         painter.text(pos + egui::vec2(9.0, 0.0), egui::Align2::LEFT_CENTER, text, egui::FontId::proportional(13.0), Color32::WHITE);
     }

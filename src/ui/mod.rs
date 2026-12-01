@@ -3,6 +3,7 @@ pub mod compass;
 pub mod gps_panel;
 pub mod icons;
 pub mod layers_panel;
+pub mod marks_manager;
 pub mod manager_windows;
 pub mod menu;
 pub mod measurement;

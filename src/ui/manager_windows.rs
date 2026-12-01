@@ -4,147 +4,9 @@ use eframe::egui::{self, RichText};
 /// Windows shared by toolbar buttons, menus, and the Options dialog.
 pub fn windows(ctx: &egui::Context, app: &mut App) {
     options(ctx, app);
-    saved_views(ctx, app);
-    marks(ctx, app);
+    crate::ui::marks_manager::show(ctx, app);
     maps(ctx, app);
     layers(ctx, app);
-}
-
-fn saved_views(ctx: &egui::Context, app: &mut App) {
-    if !app.win.favorites {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Saved Views")
-        .id(egui::Id::new("saved-views"))
-        .open(&mut open)
-        .default_width(430.0)
-        .resizable(true)
-        .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading("Saved views");
-                ui.label(RichText::new("Named map center and zoom presets.").weak());
-            });
-            ui.separator();
-            if app.cfg.favorites.is_empty() {
-                ui.label("No saved views yet. Add the current view to save this map position.");
-            }
-            let items = app.cfg.favorites.clone();
-            let mut remove = None;
-            egui::ScrollArea::vertical()
-                .max_height(280.0)
-                .show(ui, |ui| {
-                    for (i, favorite) in items.iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            if ui.selectable_label(false, &favorite.name).clicked() {
-                                app.go_to(
-                                    favorite.center.0,
-                                    favorite.center.1,
-                                    Some(favorite.zoom),
-                                );
-                            }
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} · z{:.1}",
-                                    crate::geo::LonLat::new(favorite.center.0, favorite.center.1)
-                                        .format(),
-                                    favorite.zoom
-                                ))
-                                .small()
-                                .weak(),
-                            );
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui.small_button("Delete").clicked() {
-                                        remove = Some(i);
-                                    }
-                                    if ui.small_button("Go").clicked() {
-                                        app.go_to(
-                                            favorite.center.0,
-                                            favorite.center.1,
-                                            Some(favorite.zoom),
-                                        );
-                                    }
-                                },
-                            );
-                        });
-                    }
-                });
-            if let Some(i) = remove {
-                app.cfg.favorites.remove(i);
-            }
-            ui.separator();
-            if ui.button("Add current view…").clicked() {
-                app.win.add_favorite = true;
-            }
-        });
-    if !open {
-        app.win.favorites = false;
-    }
-}
-
-fn marks(ctx: &egui::Context, app: &mut App) {
-    if !app.win.placemarks {
-        return;
-    }
-    let mut open = true;
-    egui::Window::new("Marks")
-        .id(egui::Id::new("marks"))
-        .open(&mut open)
-        .default_width(480.0)
-        .resizable(true)
-        .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading("Marks");
-                ui.label(RichText::new("Named geographic points and coordinates.").weak());
-            });
-            ui.separator();
-            if app.cfg.placemarks.is_empty() {
-                ui.label("No marks yet. Right-click the map or add a mark at the current position.");
-            }
-            let items = app.cfg.placemarks.clone();
-            let mut remove = None;
-            egui::ScrollArea::vertical()
-                .max_height(280.0)
-                .show(ui, |ui| {
-                    for (i, mark) in items.iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            if ui.selectable_label(false, &mark.name).clicked() {
-                                app.go_to(mark.lon, mark.lat, None);
-                            }
-                            ui.label(
-                                RichText::new(crate::geo::LonLat::new(mark.lon, mark.lat).format())
-                                    .monospace()
-                                    .small()
-                                    .weak(),
-                            );
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui.small_button("Delete").clicked() {
-                                        remove = Some(i);
-                                    }
-                                    if ui.small_button("Go").clicked() {
-                                        app.go_to(mark.lon, mark.lat, None);
-                                    }
-                                },
-                            );
-                        });
-                    }
-                });
-            if let Some(i) = remove {
-                app.cfg.placemarks.remove(i);
-            }
-            ui.separator();
-            if ui.button("Add mark at map center…").clicked() {
-                let position = app.viewport.center;
-                app.open_mark_at(position);
-            }
-        });
-    if !open {
-        app.win.placemarks = false;
-    }
 }
 
 fn maps(ctx: &egui::Context, app: &mut App) {
@@ -424,8 +286,7 @@ fn interface_options(ui: &mut egui::Ui, app: &mut App) {
     ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
     ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
     ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
-    ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Saved Views");
-    ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Marks");
+    ui.checkbox(&mut app.cfg.ui.toolbar_marks, "Marks");
     ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
     ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
     if ui

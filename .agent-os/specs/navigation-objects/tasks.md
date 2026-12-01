@@ -1,18 +1,50 @@
 # Tasks
 
-- [ ] Define canonical Rust types for Mark, Track, Route, and Waypoint without
+## Phase 1 — Personal Marks and direct-to navigation
+
+- [x] Add editable Mark descriptions, categories, and symbols with backward-
+  compatible config loading.
+- [x] Add **Navigate to Mark** to the Marks manager; preserve the Mark and use
+  the existing direct-to destination workflow.
+- [x] Support editing and renaming existing Marks from the manager.
+- [x] Remove Saved Views from the user-facing UI and map overlays while keeping
+  legacy config readable and avoiding accidental data conversion.
+- [x] Update the user guide and add config migration regression coverage.
+
+## Phase 2 — Canonical navigation objects and GPX semantics
+
+- [ ] Define persisted Track, Route, and ordered Waypoint types without
   breaking existing configuration loading.
-- [ ] Remove the Saved Views UI and decide how legacy `favorites` data is
-  migrated or ignored.
-- [ ] Define a POI search contract and source ownership for searchable place
-  data.
-- [ ] Add nearest-POI search with explicit “Save as Mark” behavior.
-- [ ] Add Mark descriptions, categories, and symbols.
-- [ ] Add **Navigate to Mark** from the Marks manager and mark context menu.
-- [ ] Add persistent Track objects and a Track Manager.
-- [ ] Add route-building mode with ordered Waypoints, undo, finish, and cancel.
-- [ ] Add Routes manager and active-route progress display.
+- [ ] Preserve GPX object names, point order, timestamps, and the distinction
+  between `<wpt>`, `<rte>/<rtept>`, and `<trk>/<trkpt>`.
+- [ ] Import GPX Routes and Tracks as their corresponding objects rather than
+  display-only generic paths.
+- [ ] Add GPX export for Marks, Routes, and Tracks.
+- [ ] Add import/export round-trip and legacy-config regression tests.
+
+## Phase 3 — Route planning and navigation
+
+- [ ] Add route-building mode with ordered map-click Waypoints, undo, finish,
+  cancel, and remove-waypoint actions.
 - [ ] Allow existing Marks to be copied into Routes as Waypoints.
-- [ ] Preserve Track and Route distinctions during GPX import and export.
-- [ ] Add explicit Track-to-Route conversion.
-- [ ] Add manager and workflow regression tests for all five object types.
+- [ ] Add a Routes manager for create, edit, reorder, reverse, rename, and
+  delete operations.
+- [ ] Add route activation, current-leg progress, bearing, distance, ETA, and
+  completion state.
+
+## Phase 4 — Recorded Tracks
+
+- [ ] Add explicit start/stop recording and persist separate Track sessions.
+- [ ] Record timestamps with positions; retain GPS trail display independently.
+- [ ] Add a Tracks manager with show/hide, rename, delete, statistics, and GPX
+  export.
+- [ ] Add explicit Track-to-Route conversion and regression coverage.
+
+## Phase 5 — Searchable POIs
+
+- [ ] Select and document a POI data source, including coverage, attribution,
+  request limits, and the location data sent to it.
+- [ ] Define a source-owned POI search contract.
+- [ ] Add nearby/name/category search with distance and bearing.
+- [ ] Make **Save as Mark** explicit and test that viewing a POI does not
+  silently create or modify a Mark.

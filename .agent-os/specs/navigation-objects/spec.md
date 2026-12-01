@@ -38,11 +38,12 @@ history or an ordered navigation plan.
 
 Current implementation:
 
-- Stored internally as `Config.placemarks` for compatibility.
+- Stored in the canonical `Config.marks` collection; the old `placemarks`
+  config key remains readable.
 - User-facing labels are **Marks**.
-- Supports map right-click creation, coordinate editing, jump-to, delete, and
-  optional labels.
-- Descriptions, categories, and symbols are planned but not yet persisted.
+- Supports map right-click creation, coordinate editing, jump-to, direct-to
+  navigation, edit/rename, delete, optional descriptions, categories, symbols,
+  and independently toggleable labels.
 - Imported GPX waypoints and KML points currently become Marks.
 
 ### Direct-to destination
@@ -159,9 +160,9 @@ Export must preserve names, order, timestamps, and coordinates where available.
 
 ### Legacy Saved Views
 
-The Saved Views manager is removed from the target product. Existing legacy
-favorite data may be ignored or migrated only if a compatibility decision
-requires it.
+The Saved Views menu, toolbar, manager, creation flow, and map overlay have been
+removed. Legacy favorite data remains readable and is not converted into Marks
+or Routes.
 
 ### Marks manager
 
@@ -199,8 +200,8 @@ requires it.
 1. The UI never describes a searchable POI as a personal Mark unless the user
    explicitly saves it.
 2. The UI never describes a recorded Track as a Route.
-3. A Mark created by right-click stores the clicked coordinates and supports a
-   personal description.
+3. A Mark created by right-click stores the clicked coordinates, name,
+   description, category, and symbol.
 4. **Navigate to Mark** creates a single direct-to destination without
    mutating the Mark.
 5. Route-building mode creates ordered Waypoints and does not mutate the
