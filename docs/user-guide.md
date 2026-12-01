@@ -240,9 +240,14 @@ also listed in the optional Layers panel and Cache Manager.
 ### Import KML and GPX
 
 Use **Operations ▸ Open...** and select a KML or GPX file. KML polygons become
-the current Selection Manager area; KML points become marks; GPX
-waypoints become marks and tracks/routes are drawn on the map. Importing
-geometry does not create, copy, or modify MBTiles cache files.
+the current Selection Manager area and KML points become Marks. GPX waypoints
+become Marks, while `<rte>` and `<trk>` remain separate persisted Route and
+Track objects. Object names, ordered points, Track segments, and available
+timestamps are retained. Importing geometry does not create, copy, or modify
+MBTiles cache files.
+
+Use **Operations ▸ Export Navigation Objects... (GPX)** to export all current
+Marks, Routes, and Tracks. Imported KML lines and areas are not included.
 
 ## 9. POIs, marks, routes, and tracks
 
@@ -260,8 +265,8 @@ does not change the Mark.
 **Show Mark Names** hides or shows Mark labels without hiding the symbols.
 Existing Marks remain visible after upgrading from the legacy `placemarks`
 configuration key.
-Tracks remain recorded GPS trails. A future Route Builder will handle manually
-entered waypoint sequences without confusing them with recorded tracks.
+The live GPS trail remains a separate temporary display. Imported GPX waypoints
+and recorded points are not silently merged into it.
 
 ### POIs
 
@@ -274,6 +279,8 @@ you want to keep the location or add your own description.
 A **Route** is a planned sequence of waypoints. A **Track** is recorded GPS
 history. A Mark can be copied into a Route as a waypoint, while **Navigate to
 Mark** is a single direct-to destination rather than a Route.
+GPX Routes and Tracks are stored and drawn as their own object types; a future
+Route Builder and persistent GPS Track recorder are not yet available.
 
 ## 10. GPS and NMEA
 

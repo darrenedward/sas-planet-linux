@@ -4,6 +4,7 @@ mod geo;
 mod gps;
 mod import;
 mod map;
+mod navigation_objects;
 mod sources;
 mod storage;
 mod ui;

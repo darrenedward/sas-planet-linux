@@ -28,6 +28,9 @@ Current implementation:
 
 - No POI index or nearest-place search exists yet.
 - Chart labels and source data are not currently exposed as searchable POIs.
+- The user selected OpenStreetMap data queried through Overpass for the future
+  search feature. Coverage, attribution, request limits, and the exact location
+  data sent still need to be documented before that feature is implemented.
 
 ### Mark
 
@@ -44,7 +47,8 @@ Current implementation:
 - Supports map right-click creation, coordinate editing, jump-to, direct-to
   navigation, edit/rename, delete, optional descriptions, categories, symbols,
   and independently toggleable labels.
-- Imported GPX waypoints and KML points currently become Marks.
+- Imported GPX waypoints and KML points become Marks; GPX waypoint names,
+  descriptions, symbols, categories, and timestamps are retained.
 
 ### Direct-to destination
 
@@ -63,10 +67,10 @@ many points. Converting a Track into a Route must be an explicit operation.
 
 Current implementation:
 
-- GPS recording exists as one bounded in-memory trail.
-- The trail can be shown, followed, and cleared.
-- It is not yet named, persisted as separate Track objects, managed, or
-  exported by the application.
+- The live GPS trail remains a bounded in-memory display.
+- Imported GPX Tracks persist independently, including ordered points,
+  timestamps, optional elevation/speed/course, and segment boundaries.
+- Persistent live recording, management, and statistics are not yet available.
 
 ### Route
 
@@ -76,9 +80,9 @@ navigated one waypoint at a time.
 
 Current implementation:
 
-- Route geometry can be read from imported GPX and drawn as an imported path.
-- There is no editable Route object, route builder, active-route console, or
-  route persistence.
+- Imported GPX Routes persist as Route objects with ordered Waypoints and are
+  drawn independently from Tracks.
+- There is no route builder, editing manager, or active-route console yet.
 
 ### Waypoint
 
@@ -152,6 +156,10 @@ GPX interchange must preserve source semantics:
 - Marks and standalone waypoints use `<wpt>`.
 - Route Waypoints use `<rtept>` inside `<rte>`.
 - Track Points use `<trkpt>` inside `<trk>`.
+- GPX export is available from **Operations ▸ Export Navigation Objects**.
+- Export preserves object names, descriptions, point order, coordinates,
+  timestamps, and Track segment boundaries. Elevation and the app's speed/course
+  extension values are preserved where available.
 
 Import must not silently turn Tracks into Routes or Routes into Tracks.
 Export must preserve names, order, timestamps, and coordinates where available.

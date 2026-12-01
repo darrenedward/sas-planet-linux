@@ -24,6 +24,10 @@ fn operations(ui: &mut Ui, app: &mut App) {
             app.win.import = true;
             ui.close_menu();
         }
+        if ui.button("Export Navigation Objects...\t(GPX)").clicked() {
+            app.win.export_gpx = true;
+            ui.close_menu();
+        }
         if ui.button("Open Offline Map...").clicked() {
             app.win.open_offline = true;
             ui.close_menu();

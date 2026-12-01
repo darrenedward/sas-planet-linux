@@ -1,14 +1,22 @@
 use crate::geo::LonLat;
+use crate::navigation_objects::{Route, Track};
 use anyhow::{bail, Context, Result};
 use quick_xml::escape::{resolve_xml_entity, unescape};
-use quick_xml::events::{BytesStart, Event};
+use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::path::Path;
+
+pub mod gpx;
+pub use gpx::parse_gpx;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportedPlacemark {
     pub name: String,
     pub position: LonLat,
+    pub description: String,
+    pub category: String,
+    pub symbol: String,
+    pub time: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +36,8 @@ pub struct Document {
     pub placemarks: Vec<ImportedPlacemark>,
     pub paths: Vec<ImportedPath>,
     pub areas: Vec<ImportedArea>,
+    pub routes: Vec<Route>,
+    pub tracks: Vec<Track>,
 }
 
 pub fn from_file(path: &Path) -> Result<Document> {
@@ -122,91 +132,6 @@ pub fn parse_kml(text: &str) -> Result<Document> {
     Ok(document)
 }
 
-pub fn parse_gpx(text: &str) -> Result<Document> {
-    let mut reader = Reader::from_str(text);
-    reader.config_mut().trim_text(false);
-    let mut document = Document::default();
-    let mut waypoint: Option<(LonLat, String)> = None;
-    let mut waypoint_name = false;
-    let mut track_points = Vec::new();
-    let mut route_points = Vec::new();
-
-    loop {
-        match reader.read_event().context("reading GPX")? {
-            Event::Start(start) => match local_name(start.name().as_ref()) {
-                b"wpt" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        waypoint = Some((point, String::new()));
-                    }
-                }
-                b"trkpt" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        track_points.push(point);
-                    }
-                }
-                b"rtept" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        route_points.push(point);
-                    }
-                }
-                b"name" if waypoint.is_some() => waypoint_name = true,
-                _ => {}
-            },
-            Event::Empty(start) => match local_name(start.name().as_ref()) {
-                b"wpt" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        document.placemarks.push(ImportedPlacemark {
-                            name: "Waypoint".into(),
-                            position: point,
-                        });
-                    }
-                }
-                b"trkpt" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        track_points.push(point);
-                    }
-                }
-                b"rtept" => {
-                    if let Some(point) = point_attributes(&start, reader.decoder())? {
-                        route_points.push(point);
-                    }
-                }
-                _ => {}
-            },
-            Event::Text(text) if waypoint_name => {
-                if let Some((_, name)) = &mut waypoint {
-                    name.push_str(unescape(text.decode()?.as_ref())?.as_ref());
-                }
-            }
-            Event::GeneralRef(reference) if waypoint_name => {
-                if let Some((_, name)) = &mut waypoint {
-                    let entity = reference.decode()?;
-                    name.push_str(resolve_xml_entity(entity.as_ref()).unwrap_or(""));
-                }
-            }
-            Event::End(end) => match local_name(end.name().as_ref()) {
-                b"name" => waypoint_name = false,
-                b"wpt" => {
-                    if let Some((position, name)) = waypoint.take() {
-                        document.placemarks.push(ImportedPlacemark {
-                            name: non_empty_name(&name, "Waypoint"),
-                            position,
-                        });
-                    }
-                }
-                b"trkseg" => push_path(&mut document, &mut track_points, "Track"),
-                b"rte" => push_path(&mut document, &mut route_points, "Route"),
-                _ => {}
-            },
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    push_path(&mut document, &mut track_points, "Track");
-    push_path(&mut document, &mut route_points, "Route");
-    Ok(document)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TextTarget {
     Name,
@@ -242,7 +167,14 @@ fn finish_placemark(document: &mut Document, placemark: Option<KmlPlacemark>) {
             if let Some(position) = placemark.points.first().copied() {
                 document
                     .placemarks
-                    .push(ImportedPlacemark { name, position });
+                    .push(ImportedPlacemark {
+                        name,
+                        position,
+                        description: String::new(),
+                        category: "Other".into(),
+                        symbol: "pin".into(),
+                        time: None,
+                    });
             }
         }
         Some(Geometry::Path) if placemark.points.len() >= 2 => {
@@ -282,48 +214,6 @@ fn parse_coordinates(text: &str) -> Result<Vec<LonLat>> {
             Ok(LonLat::new(lon, lat))
         })
         .collect()
-}
-
-fn point_attributes(
-    start: &BytesStart<'_>,
-    decoder: quick_xml::encoding::Decoder,
-) -> Result<Option<LonLat>> {
-    let mut lon = None;
-    let mut lat = None;
-    for attribute in start.attributes().with_checks(false) {
-        let attribute = attribute?;
-        match local_name(attribute.key.as_ref()) {
-            b"lat" => {
-                lat = Some(
-                    attribute
-                        .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, decoder)?
-                        .parse::<f64>()
-                        .context("invalid GPX latitude")?,
-                )
-            }
-            b"lon" => {
-                lon = Some(
-                    attribute
-                        .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, decoder)?
-                        .parse::<f64>()
-                        .context("invalid GPX longitude")?,
-                )
-            }
-            _ => {}
-        }
-    }
-    Ok(lon.zip(lat).map(|(lon, lat)| LonLat::new(lon, lat)))
-}
-
-fn push_path(document: &mut Document, points: &mut Vec<LonLat>, name: &str) {
-    if points.len() >= 2 {
-        document.paths.push(ImportedPath {
-            name: name.into(),
-            points: std::mem::take(points),
-        });
-    } else {
-        points.clear();
-    }
 }
 
 fn close_ring(points: &mut Vec<LonLat>) {
@@ -366,10 +256,11 @@ mod tests {
         assert_eq!(document.areas[0].name, "Area & Point");
         assert_eq!(document.areas[0].points.len(), 3);
         assert_eq!(document.placemarks[0].position, LonLat::new(5.0, 6.0));
+        assert_eq!(document.placemarks[0].category, "Other");
     }
 
     #[test]
-    fn imports_gpx_waypoints_tracks_and_routes() {
+    fn imports_gpx_waypoints_tracks_and_routes_as_distinct_objects() {
         let document = parse_gpx(
             r#"<gpx>
                 <wpt lat="-40.9" lon="176.2"><name>Harbour</name></wpt>
@@ -379,8 +270,49 @@ mod tests {
         )
         .unwrap();
         assert_eq!(document.placemarks[0].name, "Harbour");
-        assert_eq!(document.paths.len(), 2);
-        assert_eq!(document.paths[0].name, "Track");
-        assert_eq!(document.paths[1].name, "Route");
+        assert_eq!(document.routes.len(), 1);
+        assert_eq!(document.routes[0].waypoints.len(), 2);
+        assert_eq!(document.tracks.len(), 1);
+        assert_eq!(document.tracks[0].segments[0].len(), 2);
+        assert!(document.paths.is_empty());
+    }
+
+    #[test]
+    fn gpx_import_preserves_names_point_order_segments_and_timestamps() {
+        let document = parse_gpx(
+            r#"<gpx>
+                <wpt lat="-40.9" lon="176.2"><name>Beacon</name><desc>South entrance</desc><time>2026-12-02T10:00:00Z</time><sym>star</sym><type>Hazard</type></wpt>
+                <rte><name>Outbound &amp; return</name><desc>Planned</desc>
+                  <rtept lat="-40.8" lon="176.1"><name>One</name><time>2026-12-02T10:05:00Z</time></rtept>
+                  <rtept lat="-40.7" lon="176.0"><name>Two</name></rtept>
+                </rte>
+                <trk><name>GPS passage</name><trkseg>
+                  <trkpt lat="-40.6" lon="175.9"><ele>2.5</ele><time>2026-12-02T10:10:00Z</time><extensions><nav:speed>4.5</nav:speed><nav:course>92</nav:course></extensions></trkpt>
+                </trkseg><trkseg><trkpt lat="-40.5" lon="175.8"/></trkseg></trk>
+            </gpx>"#,
+        )
+        .unwrap();
+
+        assert_eq!(document.placemarks[0].description, "South entrance");
+        assert_eq!(document.placemarks[0].time.as_deref(), Some("2026-12-02T10:00:00Z"));
+        assert_eq!(document.placemarks[0].symbol, "star");
+        assert_eq!(document.placemarks[0].category, "Hazard");
+        assert_eq!(document.routes[0].name, "Outbound & return");
+        assert_eq!(document.routes[0].description, "Planned");
+        assert_eq!(document.routes[0].waypoints[0].name, "One");
+        assert_eq!(document.routes[0].waypoints[0].lon, 176.1);
+        assert_eq!(
+            document.routes[0].waypoints[0].time.as_deref(),
+            Some("2026-12-02T10:05:00Z")
+        );
+        assert_eq!(document.tracks[0].name, "GPS passage");
+        assert_eq!(document.tracks[0].segments.len(), 2);
+        assert_eq!(document.tracks[0].segments[0][0].elevation_m, Some(2.5));
+        assert_eq!(document.tracks[0].segments[0][0].speed_kn, Some(4.5));
+        assert_eq!(document.tracks[0].segments[0][0].course_deg, Some(92.0));
+        assert_eq!(
+            document.tracks[0].segments[0][0].time.as_deref(),
+            Some("2026-12-02T10:10:00Z")
+        );
     }
 }

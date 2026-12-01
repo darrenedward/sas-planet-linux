@@ -16,6 +16,8 @@ pub struct Config {
     pub favorites: Vec<Favorite>,
     #[serde(alias = "placemarks")]
     pub marks: Vec<Mark>,
+    pub routes: Vec<crate::navigation_objects::Route>,
+    pub tracks: Vec<crate::navigation_objects::Track>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -203,6 +205,7 @@ pub struct Mark {
     pub description: String,
     pub category: String,
     pub symbol: String,
+    pub time: Option<String>,
 }
 
 impl Default for Mark {
@@ -214,6 +217,7 @@ impl Default for Mark {
             description: String::new(),
             category: "Other".into(),
             symbol: "pin".into(),
+            time: None,
         }
     }
 }
@@ -356,6 +360,8 @@ mod tests {
         assert!(!back.ui.tile_boundaries);
         assert!(back.gps.auto_connect);
         assert_eq!(back.navigation.anchor_radius_m, 50.0);
+        assert!(back.routes.is_empty());
+        assert!(back.tracks.is_empty());
     }
 
     #[test]
@@ -379,6 +385,7 @@ mod tests {
         assert_eq!(cfg.marks[0].description, "");
         assert_eq!(cfg.marks[0].category, "Other");
         assert_eq!(cfg.marks[0].symbol, "pin");
+        assert_eq!(cfg.marks[0].time, None);
         assert!(!cfg.ui.show_mark_names);
         assert!(!cfg.ui.toolbar_marks);
 

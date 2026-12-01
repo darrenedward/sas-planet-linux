@@ -3,6 +3,7 @@ use crate::config::Mark;
 use crate::geo::LonLat;
 use crate::gps::Fix;
 use crate::import::{ImportedArea, ImportedPath};
+use crate::navigation_objects::{Route, Track};
 use eframe::egui::{self, Color32, Pos2, Shape, Stroke};
 
 const TRAIL: Color32 = Color32::from_rgb(0, 170, 255);
@@ -15,6 +16,8 @@ pub struct Overlays<'a> {
     pub trail: &'a [LonLat],
     pub fix: Option<Fix>,
     pub marks: &'a [Mark],
+    pub routes: &'a [Route],
+    pub tracks: &'a [Track],
     pub paths: &'a [ImportedPath],
     pub areas: &'a [ImportedArea],
     pub destination: Option<LonLat>,
@@ -74,6 +77,45 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
         if path.points.len() > 1 {
             let points = path.points.iter().map(|p| vp.lonlat_to_screen(*p) + off).collect();
             painter.add(Shape::line(points, Stroke::new(2.0, Color32::from_rgb(220, 80, 220))));
+        }
+    }
+    for track in o.tracks {
+        for segment in &track.segments {
+            let points: Vec<Pos2> = segment
+                .iter()
+                .map(|point| vp.lonlat_to_screen(LonLat::new(point.lon, point.lat)) + off)
+                .collect();
+            if points.len() > 1 {
+                painter.add(Shape::line(
+                    points,
+                    Stroke::new(2.5, Color32::from_rgb(40, 190, 220)),
+                ));
+            } else if let Some(point) = points.first() {
+                painter.circle_filled(*point, 3.0, Color32::from_rgb(40, 190, 220));
+            }
+        }
+    }
+    for route in o.routes {
+        let points: Vec<Pos2> = route
+            .waypoints
+            .iter()
+            .map(|point| vp.lonlat_to_screen(LonLat::new(point.lon, point.lat)) + off)
+            .collect();
+        if points.len() > 1 {
+            painter.add(Shape::line(
+                points.clone(),
+                Stroke::new(2.5, Color32::from_rgb(250, 150, 40)),
+            ));
+        }
+        for (index, point) in points.iter().enumerate() {
+            painter.circle_filled(*point, 4.5, Color32::from_rgb(250, 150, 40));
+            painter.text(
+                *point + egui::vec2(6.0, -8.0),
+                egui::Align2::LEFT_BOTTOM,
+                (index + 1).to_string(),
+                egui::FontId::proportional(11.0),
+                Color32::WHITE,
+            );
         }
     }
     for area in o.areas {

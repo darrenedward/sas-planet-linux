@@ -1,4 +1,5 @@
 pub mod input;
+pub mod interchange;
 pub mod loader;
 pub mod marks;
 pub mod navigation;
@@ -48,6 +49,7 @@ pub struct Windows {
     pub by_coordinates: bool,
     pub open_offline: bool,
     pub import: bool,
+    pub export_gpx: bool,
 }
 
 /// The mouse tool, as on SAS.Planet's Main toolbar.
@@ -88,6 +90,7 @@ pub struct Forms {
     pub offline_path: String,
     pub offline_source: String,
     pub import_path: String,
+    pub gpx_export_path: String,
     pub coords: [f64; 4],
     pub nmea_out: String,
     pub map_filter: String,
@@ -217,6 +220,7 @@ impl App {
             offline_path: crate::config::expand_tilde(&cfg.general.export_dir).to_string_lossy().to_string(),
             offline_source: sources[base].id.clone(),
             import_path: crate::config::expand_tilde("~/Charts").to_string_lossy().to_string(),
+            gpx_export_path: crate::config::expand_tilde("~/Charts/navigation.gpx").to_string_lossy().to_string(),
             ..Forms::default()
         };
         log::info!("start: {} sources, {} offline maps ({} problems), cache {}", sources.len(), packs.len(), pack_problems.len(), cache_dir.display());
@@ -449,39 +453,6 @@ impl App {
                 self.notice(format!("Opened {} as {}", path.display(), source_id));
             }
             Err(e) => self.notice(format!("Could not open {}: {e:#}", path.display())),
-        }
-    }
-
-    pub fn import_file(&mut self, path: &str) -> bool {
-        let path = crate::config::expand_tilde(path);
-        match crate::import::from_file(&path) {
-            Ok(document) => {
-                let placemarks = document.placemarks.len();
-                let paths = document.paths.len();
-                let areas = document.areas.len();
-                self.cfg.marks.extend(document.placemarks.into_iter().map(|mark| crate::config::Mark {
-                    name: mark.name,
-                    lon: mark.position.lon,
-                    lat: mark.position.lat,
-                    ..crate::config::Mark::default()
-                }));
-                self.imported_paths.extend(document.paths);
-                self.imported_areas.extend(document.areas);
-                if let Some(area) = self.imported_areas.last() {
-                    self.set_selection(Selection::Polygon(area.points.clone()));
-                    self.win.selection_manager = true;
-                }
-                if placemarks == 0 && paths == 0 && areas == 0 {
-                    self.notice(format!("No supported geometry found in {}", path.display()));
-                } else {
-                    self.notice(format!("Imported {placemarks} placemarks, {paths} paths, {areas} areas"));
-                }
-                true
-            }
-            Err(error) => {
-                self.notice(format!("Could not import {}: {error:#}", path.display()));
-                false
-            }
         }
     }
 
@@ -766,6 +737,8 @@ impl eframe::App for App {
                         trail: &trail,
                         fix,
                         marks: &marks,
+                        routes: &self.cfg.routes,
+                        tracks: &self.cfg.tracks,
                         paths: &self.imported_paths,
                         areas: &self.imported_areas,
                         destination: self.navigation.destination,

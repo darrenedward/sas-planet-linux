@@ -97,6 +97,7 @@ fn build_mark(
         description: description.trim().into(),
         category: category.into(),
         symbol: symbol.into(),
+        time: None,
     })
 }
 

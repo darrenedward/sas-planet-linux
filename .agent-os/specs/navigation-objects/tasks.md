@@ -13,14 +13,14 @@
 
 ## Phase 2 — Canonical navigation objects and GPX semantics
 
-- [ ] Define persisted Track, Route, and ordered Waypoint types without
+- [x] Define persisted Track, Route, and ordered Waypoint types without
   breaking existing configuration loading.
-- [ ] Preserve GPX object names, point order, timestamps, and the distinction
+- [x] Preserve GPX object names, point order, timestamps, and the distinction
   between `<wpt>`, `<rte>/<rtept>`, and `<trk>/<trkpt>`.
-- [ ] Import GPX Routes and Tracks as their corresponding objects rather than
+- [x] Import GPX Routes and Tracks as their corresponding objects rather than
   display-only generic paths.
-- [ ] Add GPX export for Marks, Routes, and Tracks.
-- [ ] Add import/export round-trip and legacy-config regression tests.
+- [x] Add GPX export for Marks, Routes, and Tracks.
+- [x] Add import/export round-trip and legacy-config regression tests.
 
 ## Phase 3 — Route planning and navigation
 
@@ -44,6 +44,8 @@
 
 - [ ] Select and document a POI data source, including coverage, attribution,
   request limits, and the location data sent to it.
+  - Decision: user selected OpenStreetMap via Overpass; policy documentation is
+    pending implementation research.
 - [ ] Define a source-owned POI search contract.
 - [ ] Add nearby/name/category search with distance and bearing.
 - [ ] Make **Save as Mark** explicit and test that viewing a POI does not

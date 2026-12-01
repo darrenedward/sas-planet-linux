@@ -61,6 +61,7 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     command_line(ctx, app);
     by_coordinates(ctx, app);
     import_file(ctx, app);
+    export_gpx(ctx, app);
     open_offline(ctx, app);
 }
 
@@ -335,6 +336,48 @@ fn import_file(ctx: &egui::Context, app: &mut App) {
         });
     if !open {
         app.win.import = false;
+    }
+}
+
+fn export_gpx(ctx: &egui::Context, app: &mut App) {
+    if !app.win.export_gpx {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("Export Navigation Objects as GPX")
+        .id(egui::Id::new("export-navigation-gpx"))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.label(format!(
+                "{} Marks · {} Routes · {} Tracks",
+                app.cfg.marks.len(),
+                app.cfg.routes.len(),
+                app.cfg.tracks.len()
+            ));
+            ui.label("Exports navigation objects, not imported KML geometry.");
+            ui.horizontal(|ui| {
+                ui.label("File");
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.forms.gpx_export_path)
+                        .desired_width(380.0),
+                );
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Export GPX").clicked() {
+                    match app.export_navigation_gpx(&app.forms.gpx_export_path.clone()) {
+                        Ok(_) => app.win.export_gpx = false,
+                        Err(error) => app.notice(format!("Could not export GPX: {error:#}")),
+                    }
+                }
+                if ui.button("Cancel").clicked() {
+                    app.win.export_gpx = false;
+                }
+            });
+        });
+    if !open {
+        app.win.export_gpx = false;
     }
 }
 
