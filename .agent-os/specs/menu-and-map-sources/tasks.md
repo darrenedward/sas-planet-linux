@@ -29,3 +29,4 @@
 - [x] 27. Add scrolling to the expanded Map Sources list while keeping its footer controls visible.
 - [x] 28. Move map navigation into Selection Manager as “Navigate Map” and remove duplicate Move/Rect/zoom toolbar controls.
 - [x] 29. Add restrained semantic icon colors that remain legible in day and night themes.
+- [x] 30. Keep the overview map above the status bar with a responsive bottom inset.

@@ -7,8 +7,16 @@ use eframe::egui;
 /// with a rectangle showing the main view.
 pub fn show(ctx: &egui::Context, app: &mut App) {
     let size = egui::vec2(220.0, 150.0);
+    // Areas are anchored to the full viewport, while the status bar is a
+    // bottom panel inside it. Reserve the panel's actual height plus a small
+    // visual gap so the overview map never covers the status text.
+    let panel_height = (ctx.screen_rect().bottom() - ctx.available_rect().bottom()).max(0.0);
+    let bottom_inset = panel_height + 8.0;
     egui::Area::new(egui::Id::new("overview-map"))
-        .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-10.0, -10.0))
+        .anchor(
+            egui::Align2::RIGHT_BOTTOM,
+            egui::vec2(-10.0, -bottom_inset),
+        )
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
