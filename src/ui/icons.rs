@@ -72,7 +72,12 @@ impl Widget for IconButtonProxy {
                 Pos2::new(rect.left() + 15.0, rect.center().y),
                 Vec2::new(16.0, 16.0),
             );
-            paint(ui.painter(), self.icon, icon_rect, text_color);
+            paint(
+                ui.painter(),
+                self.icon,
+                icon_rect,
+                accent_color(ui.visuals().dark_mode, self.icon),
+            );
             ui.painter().text(
                 Pos2::new(icon_rect.right() + 5.0, rect.center().y),
                 Align2::LEFT_CENTER,
@@ -82,6 +87,30 @@ impl Widget for IconButtonProxy {
             );
         }
         response
+    }
+}
+
+fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
+    if dark_mode {
+        match icon {
+            Icon::Map => Color32::from_rgb(105, 190, 255),
+            Icon::Star => Color32::from_rgb(255, 198, 84),
+            Icon::Bookmark => Color32::from_rgb(255, 132, 150),
+            Icon::Gps => Color32::from_rgb(105, 225, 145),
+            Icon::Track => Color32::from_rgb(80, 210, 220),
+            Icon::Follow => Color32::from_rgb(190, 165, 255),
+            Icon::Sensor => Color32::from_rgb(215, 145, 255),
+        }
+    } else {
+        match icon {
+            Icon::Map => Color32::from_rgb(27, 105, 170),
+            Icon::Star => Color32::from_rgb(166, 105, 0),
+            Icon::Bookmark => Color32::from_rgb(177, 67, 89),
+            Icon::Gps => Color32::from_rgb(24, 132, 75),
+            Icon::Track => Color32::from_rgb(0, 125, 145),
+            Icon::Follow => Color32::from_rgb(93, 74, 170),
+            Icon::Sensor => Color32::from_rgb(115, 57, 155),
+        }
     }
 }
 

@@ -137,7 +137,7 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
         .add(crate::ui::icons::IconButtonProxy::new(
             crate::ui::icons::Icon::Gps,
             if live { "Disconnect" } else { "Connect" },
-            false,
+            live,
             0.0,
         ))
         .on_hover_text("Connect or disconnect GPS")
