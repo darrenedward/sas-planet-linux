@@ -26,12 +26,16 @@ pub fn parse_line(line: &str, fix: &mut Fix) -> Update {
     }
     let mut update = Update::None;
     if let (Some(lat), Some(lon)) = (parser.latitude, parser.longitude) {
-        if lon != fix.lon || lat != fix.lat {
-            fix.lon = lon;
-            fix.lat = lat;
-            update = Update::Position;
-        }
-        fix.valid = parser.fix_type.map(|t| t != FixType::Invalid).unwrap_or(true);
+        // Keep reporting position-bearing fixes even while stationary. The GPS
+        // trail filters duplicate coordinates, while Track recording needs the
+        // fresh timestamp and motion fields from each position sentence.
+        fix.lon = lon;
+        fix.lat = lat;
+        update = Update::Position;
+        fix.valid = parser
+            .fix_type
+            .map(|t| t != FixType::Invalid)
+            .unwrap_or(true);
     }
     if let Some(ft) = parser.fix_type {
         let label = format!("{ft:?}");
@@ -95,7 +99,13 @@ mod tests {
     #[test]
     fn bad_checksum_is_rejected() {
         let mut fix = Fix::default();
-        assert_eq!(parse_line("$GPGGA,092751.000,4054.2626,S,17613.1968,E,1,9,0.9,14.3,M,22.5,M,,*00", &mut fix), Update::None);
+        assert_eq!(
+            parse_line(
+                "$GPGGA,092751.000,4054.2626,S,17613.1968,E,1,9,0.9,14.3,M,22.5,M,,*00",
+                &mut fix
+            ),
+            Update::None
+        );
     }
 
     #[test]
@@ -112,5 +122,12 @@ mod tests {
         assert!((fix.cog_deg.unwrap() - 47.02).abs() < 1e-2);
         assert_eq!(fix.time.as_deref(), Some("09:27:51"));
     }
-}
 
+    #[test]
+    fn unchanged_position_still_reports_a_fresh_position_fix() {
+        let sentence = with_checksum(GGA);
+        let mut fix = Fix::default();
+        assert_eq!(parse_line(&sentence, &mut fix), Update::Position);
+        assert_eq!(parse_line(&sentence, &mut fix), Update::Position);
+    }
+}

@@ -2,6 +2,8 @@ use crate::app::App;
 use crate::sources::DownloadMode;
 use eframe::egui::{self, Ui};
 
+mod navigation;
+
 /// The menu bar, laid out exactly like SAS.Planet's `TBXMainMenu`.
 pub fn bar(ui: &mut Ui, app: &mut App) {
     egui::menu::bar(ui, |ui| {
@@ -11,7 +13,9 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
         maps(ui, app);
         layers(ui, app);
         marks(ui, app);
-        gps(ui, app);
+        navigation::navigation(ui, app);
+        navigation::pois(ui, app);
+        navigation::gps(ui, app);
         settings(ui, app);
         help(ui, app);
     });
@@ -60,7 +64,13 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            if ui.selectable_label(app.tool == crate::app::Tool::PolygonSelect, "Polygonal Selection\tAlt+P").clicked() {
+            if ui
+                .selectable_label(
+                    app.tool == crate::app::Tool::PolygonSelect,
+                    "Polygonal Selection\tAlt+P",
+                )
+                .clicked()
+            {
                 app.set_tool(crate::app::Tool::PolygonSelect);
                 app.win.selection_manager = true;
                 ui.close_menu();
@@ -75,13 +85,25 @@ fn operations(ui: &mut Ui, app: &mut App) {
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Last Selection\tCtrl+B")).clicked() {
+            if ui
+                .add_enabled(
+                    app.last_selection.is_some(),
+                    egui::Button::new("Last Selection\tCtrl+B"),
+                )
+                .clicked()
+            {
                 let sel = app.last_selection.clone().unwrap_or_default();
                 app.set_selection(sel);
                 app.win.selection_manager = true;
                 ui.close_menu();
             }
-            if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Edit Last Selection")).clicked() {
+            if ui
+                .add_enabled(
+                    app.last_selection.is_some(),
+                    egui::Button::new("Edit Last Selection"),
+                )
+                .clicked()
+            {
                 let sel = app.last_selection.clone().unwrap_or_default();
                 app.set_selection(sel);
                 app.set_tool(crate::app::Tool::RectSelect);
@@ -110,6 +132,7 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
             ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
             ui.checkbox(&mut app.cfg.ui.toolbar_marks, "Marks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_navigation, "Navigation");
             ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
             disabled(ui, "Search");
             disabled(ui, "Search Results");
@@ -143,24 +166,37 @@ fn view(ui: &mut Ui, app: &mut App) {
         });
         ui.menu_button("Cached Tiles Map", |ui| disabled(ui, "Show cached tiles"));
         ui.menu_button("Tile Boundaries", |ui| {
-            if ui.checkbox(&mut app.cfg.ui.tile_boundaries, "Show tile boundaries").changed() {
+            if ui
+                .checkbox(&mut app.cfg.ui.tile_boundaries, "Show tile boundaries")
+                .changed()
+            {
                 ui.close_menu();
             }
         });
-        ui.menu_button("GenShtab Maps Boundaries", |ui| disabled(ui, "Show map boundaries"));
+        ui.menu_button("GenShtab Maps Boundaries", |ui| {
+            disabled(ui, "Show map boundaries")
+        });
         ui.menu_button("Lat/Lon Grid", |ui| {
             for (mode, label) in [
                 (crate::map::grid::Mode::None, "No"),
                 (crate::map::grid::Mode::Auto, "Auto"),
                 (crate::map::grid::Mode::OneDegree, "1°"),
             ] {
-                if ui.radio(crate::map::grid::Mode::from_id(&app.cfg.ui.lat_lon_grid) == mode, label).clicked() {
+                if ui
+                    .radio(
+                        crate::map::grid::Mode::from_id(&app.cfg.ui.lat_lon_grid) == mode,
+                        label,
+                    )
+                    .clicked()
+                {
                     app.cfg.ui.lat_lon_grid = mode.id().into();
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("Projection", |ui| disabled(ui, "Map Original Projection (from zmp)"));
+        ui.menu_button("Projection", |ui| {
+            disabled(ui, "Map Original Projection (from zmp)")
+        });
         ui.menu_button("Maps", |ui| disabled(ui, "Map Settings"));
         ui.menu_button("Versions", |ui| disabled(ui, "Map versions"));
         ui.separator();
@@ -174,14 +210,26 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
         ui.checkbox(&mut app.cfg.ui.zoom_to_cursor, "Zoom to Cursor");
-        ui.checkbox(&mut app.cfg.ui.lower_zoom_fallback, "Use Maps from Lower Zooms");
+        ui.checkbox(
+            &mut app.cfg.ui.lower_zoom_fallback,
+            "Use Maps from Lower Zooms",
+        );
         disabled(ui, "Use Layers from Lower Zooms");
         disabled(ui, "Use Vector Layers from Lower Zooms");
         disabled(ui, "Zoom Animation");
         disabled(ui, "Inertial Movement");
         disabled(ui, "Azimuth Circle");
-        ui.checkbox(&mut app.cfg.ui.night_mode, "Night Mode (Color Inversion)\tAlt+N");
-        if ui.add_enabled(app.last_selection.is_some(), egui::Button::new("Previous Selection")).clicked() {
+        ui.checkbox(
+            &mut app.cfg.ui.night_mode,
+            "Night Mode (Color Inversion)\tAlt+N",
+        );
+        if ui
+            .add_enabled(
+                app.last_selection.is_some(),
+                egui::Button::new("Previous Selection"),
+            )
+            .clicked()
+        {
             let selection = app.last_selection.clone().unwrap_or_default();
             app.set_selection(selection);
             app.win.selection_manager = true;
@@ -196,8 +244,15 @@ fn view(ui: &mut Ui, app: &mut App) {
 fn source(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Source", |ui| {
         let current = DownloadMode::from_id(&app.cfg.ui.download_mode);
-        for (id, label) in [("cache", "Cache\tAlt+C"), ("internet", "Internet\tAlt+I"), ("cache_internet", "Internet & Cache\tAlt+B")] {
-            if ui.add(egui::Button::new(label).selected(current.id() == id)).clicked() {
+        for (id, label) in [
+            ("cache", "Cache\tAlt+C"),
+            ("internet", "Internet\tAlt+I"),
+            ("cache_internet", "Internet & Cache\tAlt+B"),
+        ] {
+            if ui
+                .add(egui::Button::new(label).selected(current.id() == id))
+                .clicked()
+            {
                 app.set_download_mode(DownloadMode::from_id(id));
                 ui.close_menu();
             }
@@ -212,9 +267,11 @@ fn maps(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
         ui.separator();
-        egui::ScrollArea::vertical().max_height(620.0).show(ui, |ui| {
-            crate::ui::dialogs::source_list(ui, app, false);
-        });
+        egui::ScrollArea::vertical()
+            .max_height(620.0)
+            .show(ui, |ui| {
+                crate::ui::dialogs::source_list(ui, app, false);
+            });
     });
 }
 
@@ -225,9 +282,11 @@ fn layers(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
         ui.separator();
-        egui::ScrollArea::vertical().max_height(580.0).show(ui, |ui| {
-            crate::ui::dialogs::source_list(ui, app, true);
-        });
+        egui::ScrollArea::vertical()
+            .max_height(580.0)
+            .show(ui, |ui| {
+                crate::ui::dialogs::source_list(ui, app, true);
+            });
     });
 }
 
@@ -253,61 +312,9 @@ fn marks(ui: &mut Ui, app: &mut App) {
         ui.menu_button("Marks Database", |ui| disabled(ui, "Default"));
         ui.separator();
         ui.checkbox(&mut app.cfg.ui.show_mark_names, "Show Mark Names");
-        disabled(ui, "Create Route");
         disabled(ui, "Merge Polygons");
         ui.separator();
         disabled(ui, "Icons Settings");
-    });
-}
-
-fn gps(ui: &mut Ui, app: &mut App) {
-    egui::menu::menu_button(ui, "GPS", |ui| {
-        let live = app.gps_live();
-        if ui.button(if live { "Disconnect\tCtrl+Alt+G" } else { "Connect to GPS Receiver\tCtrl+Alt+G" }).clicked() {
-            if live {
-                app.gps_disconnect();
-            } else {
-                app.gps_connect(None, None);
-            }
-            ui.close_menu();
-        }
-        if ui.button("Listen on UDP...").clicked() {
-            app.win.gps_options = true;
-            ui.close_menu();
-        }
-        ui.separator();
-        ui.checkbox(&mut app.cfg.ui.show_gps_track, "Show GPS Track\tCtrl+Alt+T");
-        ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
-        ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
-        ui.separator();
-        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Add Mark\tCtrl+Alt+S")).clicked() {
-            if let Some(p) = app.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
-                app.open_mark_at(p);
-            }
-            ui.close_menu();
-        }
-        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Drop Anchor at GPS Position")).clicked() {
-            app.drop_anchor_at_gps();
-            ui.close_menu();
-        }
-        if app.navigation.anchor.is_some() && ui.button("Anchor Watch...").clicked() {
-            app.win.anchor_watch = true;
-            ui.close_menu();
-        }
-        disabled(ui, "Add Track to Database");
-        if ui.button("Delete Track").clicked() {
-            app.gps_clear_track();
-            ui.close_menu();
-        }
-        ui.separator();
-        if ui.button("GPS Status").clicked() {
-            app.win.gps = true;
-            ui.close_menu();
-        }
-        if ui.button("Options").clicked() {
-            app.win.gps_options = true;
-            ui.close_menu();
-        }
     });
 }
 
@@ -342,8 +349,14 @@ fn help(ui: &mut Ui, app: &mut App) {
             ("Online Help", "https://www.sasgis.org/wikisasiya/"),
             ("Web Site", "https://www.sasgis.org/"),
             ("Community", "https://www.sasgis.org/forum/"),
-            ("Issue Tracker", "https://github.com/sasgis/sas.planet.src/issues"),
-            ("SAS.Planet source (Pascal)", "https://github.com/sasgis/sas.planet.src"),
+            (
+                "Issue Tracker",
+                "https://github.com/sasgis/sas.planet.src/issues",
+            ),
+            (
+                "SAS.Planet source (Pascal)",
+                "https://github.com/sasgis/sas.planet.src",
+            ),
         ] {
             if ui.button(label).clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
@@ -367,7 +380,11 @@ fn help(ui: &mut Ui, app: &mut App) {
 }
 
 fn disabled(ui: &mut Ui, label: &str) {
-    if ui.add_enabled(false, egui::Button::new(label)).on_disabled_hover_text("Not implemented in this port yet").clicked() {
+    if ui
+        .add_enabled(false, egui::Button::new(label))
+        .on_disabled_hover_text("Not implemented in this port yet")
+        .clicked()
+    {
         ui.close_menu();
     }
 }

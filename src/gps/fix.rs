@@ -68,6 +68,7 @@ pub struct GpsState {
     pub valid_sentences: u64,
     pub last_sentence: Option<Instant>,
     pub last_valid: Option<Instant>,
+    pub last_position: Option<Instant>,
     pub last_error: Option<String>,
     pub last_raw: Option<String>,
 }
@@ -86,6 +87,7 @@ impl Default for GpsState {
             valid_sentences: 0,
             last_sentence: None,
             last_valid: None,
+            last_position: None,
             last_error: None,
             last_raw: None,
         }

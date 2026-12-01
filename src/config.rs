@@ -146,6 +146,7 @@ pub struct UiConfig {
     pub toolbar_favorites: bool,
     #[serde(alias = "toolbar_placemarks")]
     pub toolbar_marks: bool,
+    pub toolbar_navigation: bool,
     pub toolbar_gps: bool,
     pub toolbar_sensors: bool,
 }
@@ -177,6 +178,7 @@ impl Default for UiConfig {
             toolbar_sources: true,
             toolbar_favorites: true,
             toolbar_marks: true,
+            toolbar_navigation: true,
             toolbar_gps: true,
             toolbar_sensors: false,
         }
@@ -393,5 +395,22 @@ mod tests {
         assert!(saved.contains("[[marks]]"));
         assert!(!saved.contains("[[placemarks]]"));
         assert!(saved.contains("show_mark_names = false"));
+    }
+
+    #[test]
+    fn older_track_config_defaults_visibility_and_new_collections() {
+        let cfg: Config = toml::from_str(
+            r#"
+                [[tracks]]
+                name = "Old passage"
+                description = "Imported before visibility was added"
+                "#,
+        )
+        .unwrap();
+
+        assert_eq!(cfg.tracks.len(), 1);
+        assert!(cfg.tracks[0].visible);
+        assert!(cfg.tracks[0].segments.is_empty());
+        assert!(cfg.routes.is_empty());
     }
 }

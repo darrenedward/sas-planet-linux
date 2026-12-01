@@ -26,11 +26,12 @@ add personal notes.
 
 Current implementation:
 
-- No POI index or nearest-place search exists yet.
-- Chart labels and source data are not currently exposed as searchable POIs.
-- The user selected OpenStreetMap data queried through Overpass for the future
-  search feature. Coverage, attribution, request limits, and the exact location
-  data sent still need to be documented before that feature is implemented.
+- There is no local POI index; nearby searches query OpenStreetMap data through
+  the FOSSGIS Overpass endpoint. `docs/overpass-poi-source-policy.md` documents
+  coverage, attribution, request limits, licensing, and the exact location data
+  sent.
+- Search is explicit. Results are provider-owned and ephemeral; the user must
+  explicitly save one as a Mark.
 
 ### Mark
 
@@ -70,7 +71,12 @@ Current implementation:
 - The live GPS trail remains a bounded in-memory display.
 - Imported GPX Tracks persist independently, including ordered points,
   timestamps, optional elevation/speed/course, and segment boundaries.
-- Persistent live recording, management, and statistics are not yet available.
+- Named live recording is separate from the temporary trail; sessions persist
+  positions, available timestamps/speed/course, and gap segments. Live
+  recording retains its latest 10,000 points, matching the Pascal recorder's
+  saved-history limit.
+- The Tracks manager supports visibility, rename, delete, statistics, GPX
+  export, and explicit Track-to-Route conversion.
 
 ### Route
 
@@ -82,7 +88,8 @@ Current implementation:
 
 - Imported GPX Routes persist as Route objects with ordered Waypoints and are
   drawn independently from Tracks.
-- There is no route builder, editing manager, or active-route console yet.
+- Route building, editing/reordering/reversal, Mark-to-Waypoint copying,
+  activation, current-leg metrics, and completion status are available.
 
 ### Waypoint
 
@@ -185,12 +192,14 @@ or Routes.
 - Show distance and bearing from the current position or map center.
 - Open the POI on the map.
 - Explicitly save a POI as a Mark with optional personal description.
+- Search requests identify the center, radius, category tags, and optional
+  name filter; no location is sent until the user starts a search.
+- Visible OpenStreetMap attribution and source/licence link accompany results.
 
 ### Tracks manager
 
-- Start and stop recording.
-- Name and save a Track.
-- Show/hide, open, rename, delete, and export.
+- Start and stop named recording sessions.
+- Show/hide, rename, delete, and export.
 - Display distance, duration, average speed, and point count.
 - Split or simplify a Track.
 - Convert a Track to a Route explicitly.
@@ -218,6 +227,9 @@ or Routes.
 7. GPX import/export preserves `<wpt>`, `<rte>/<rtept>`, and `<trk>/<trkpt>`
    semantics.
 8. Existing Marks remain readable after the new model is added.
+9. Viewing or selecting a POI never creates or modifies a Mark.
+10. POI requests are explicit, bounded, source-owned, attributed, and report
+    the location data sent to the selected provider.
 
 ## Non-goals
 

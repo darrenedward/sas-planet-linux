@@ -287,6 +287,7 @@ fn interface_options(ui: &mut egui::Ui, app: &mut App) {
     ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
     ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
     ui.checkbox(&mut app.cfg.ui.toolbar_marks, "Marks");
+    ui.checkbox(&mut app.cfg.ui.toolbar_navigation, "Navigation");
     ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
     ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
     if ui

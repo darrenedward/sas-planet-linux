@@ -35,11 +35,23 @@ pub struct TrackPoint {
     pub course_deg: Option<f64>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Track {
     pub name: String,
     pub description: String,
     /// GPX track segments remain separate to preserve gaps in recorded data.
     pub segments: Vec<Vec<TrackPoint>>,
+    pub visible: bool,
+}
+
+impl Default for Track {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            description: String::new(),
+            segments: Vec::new(),
+            visible: true,
+        }
+    }
 }

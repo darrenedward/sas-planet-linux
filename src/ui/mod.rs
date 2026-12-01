@@ -1,17 +1,21 @@
-pub mod dialogs;
 pub mod compass;
+pub mod dialogs;
 pub mod gps_panel;
 pub mod icons;
 pub mod layers_panel;
-pub mod marks_manager;
 pub mod manager_windows;
-pub mod menu;
+pub mod marks_manager;
 pub mod measurement;
+pub mod menu;
 pub mod minimap;
 pub mod navigation;
+pub mod poi_search;
+pub mod route_builder;
+pub mod routes_manager;
 pub mod selection_manager;
 pub mod status;
 pub mod toolbar;
+pub mod tracks_manager;
 
 use eframe::egui;
 
@@ -33,8 +37,12 @@ pub fn apply_style(ctx: &egui::Context, night: bool) {
     visuals.selection.stroke.color = egui::Color32::WHITE;
     ctx.set_visuals(visuals);
     let mut style = (*ctx.style()).clone();
-    style.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
-    style.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
     style.spacing.button_padding = egui::vec2(7.0, 3.0);
     style.spacing.item_spacing = egui::vec2(8.0, 4.0);
     style.spacing.menu_margin = egui::Margin::symmetric(6, 4);

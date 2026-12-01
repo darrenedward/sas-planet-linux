@@ -5,6 +5,7 @@ mod gps;
 mod import;
 mod map;
 mod navigation_objects;
+mod pois;
 mod sources;
 mod storage;
 mod ui;

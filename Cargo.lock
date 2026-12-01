@@ -3484,6 +3484,7 @@ dependencies = [
  "rusqlite",
  "rust-ini",
  "serde",
+ "serde_json",
  "serialport",
  "toml",
 ]

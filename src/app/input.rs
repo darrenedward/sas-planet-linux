@@ -26,7 +26,9 @@ impl App {
     }
 
     pub(crate) fn map_lonlat_at(&self, p: egui::Pos2) -> Option<crate::geo::LonLat> {
-        self.map_rect.contains(p).then(|| self.viewport.screen_to_lonlat(self.relative(p)))
+        self.map_rect
+            .contains(p)
+            .then(|| self.viewport.screen_to_lonlat(self.relative(p)))
     }
 
     pub(crate) fn follow_fix(&mut self) {
@@ -41,14 +43,17 @@ impl App {
                 return;
             }
         }
-        let Some(fix) = self.gps_fix().filter(|f| f.valid) else { return };
+        let Some(fix) = self.gps_fix().filter(|f| f.valid) else {
+            return;
+        };
         if self.cfg.ui.centered_gps {
             self.viewport.set_center(fix.position());
             return;
         }
         let screen = self.viewport.screen;
         let margin = screen * 0.1;
-        let inner = egui::Rect::from_min_size(egui::pos2(margin.x, margin.y), screen - 2.0 * margin);
+        let inner =
+            egui::Rect::from_min_size(egui::pos2(margin.x, margin.y), screen - 2.0 * margin);
         if !inner.contains(self.viewport.lonlat_to_screen(fix.position())) {
             self.viewport.set_center(fix.position());
         }
@@ -92,6 +97,19 @@ impl App {
                     self.set_tool(Tool::Move);
                 }
             }
+            Tool::RouteBuild => {
+                if resp.clicked() && !resp.double_clicked() {
+                    if let Some(point) = lonlat {
+                        self.add_route_waypoint(point);
+                    }
+                }
+                if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    self.finish_route_draft();
+                }
+                if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    self.cancel_route_draft();
+                }
+            }
             Tool::RectSelect => {
                 if resp.drag_started() {
                     self.drag_start = lonlat;
@@ -120,7 +138,8 @@ impl App {
                 self.viewport.zoom_by(2f32.powf(scroll / 300.0), anchor);
             }
             if pinch != 1.0 {
-                self.viewport.zoom_to(self.viewport.zoom + pinch.log2(), anchor);
+                self.viewport
+                    .zoom_to(self.viewport.zoom + pinch.log2(), anchor);
             }
         }
         self.mouse = lonlat;
@@ -130,11 +149,15 @@ impl App {
     fn handle_keys(&mut self, ctx: &egui::Context) {
         let (ctrl, none) = (egui::Modifiers::CTRL, egui::Modifiers::NONE);
         if ctx.input_mut(|i| {
-            i.consume_key(none, egui::Key::Plus) | i.consume_key(none, egui::Key::Equals) | i.consume_key(none, egui::Key::PageUp)
+            i.consume_key(none, egui::Key::Plus)
+                | i.consume_key(none, egui::Key::Equals)
+                | i.consume_key(none, egui::Key::PageUp)
         }) {
             self.zoom_step(1.0);
         }
-        if ctx.input_mut(|i| i.consume_key(none, egui::Key::Minus) | i.consume_key(none, egui::Key::PageDown)) {
+        if ctx.input_mut(|i| {
+            i.consume_key(none, egui::Key::Minus) | i.consume_key(none, egui::Key::PageDown)
+        }) {
             self.zoom_step(-1.0);
         }
         if ctx.input_mut(|i| i.consume_key(none, egui::Key::Home)) {
@@ -147,7 +170,9 @@ impl App {
             self.cfg.ui.window_borders = !self.cfg.ui.window_borders;
             crate::ui::menu::set_window_borders(ctx, self.cfg.ui.window_borders);
         }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::N) | i.consume_key(ctrl, egui::Key::I)) {
+        if ctx.input_mut(|i| {
+            i.consume_key(egui::Modifiers::ALT, egui::Key::N) | i.consume_key(ctrl, egui::Key::I)
+        }) {
             self.cfg.ui.night_mode = !self.cfg.ui.night_mode;
         }
         if ctx.input_mut(|i| i.consume_key(ctrl, egui::Key::G)) {
@@ -166,15 +191,24 @@ impl App {
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::T)) {
             self.cfg.ui.show_gps_track = !self.cfg.ui.show_gps_track;
         }
-        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::S)) && self.gps_live() {
-            if let Some(position) = self.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
+        if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::S))
+            && self.gps_live()
+        {
+            if let Some(position) = self
+                .gps_fix()
+                .filter(|fix| fix.valid)
+                .map(|fix| fix.position())
+            {
                 self.open_mark_at(position);
             }
         }
         for (key, mode) in [
             (egui::Key::F5, crate::sources::DownloadMode::CacheOnly),
             (egui::Key::F6, crate::sources::DownloadMode::InternetOnly),
-            (egui::Key::F7, crate::sources::DownloadMode::CacheAndInternet),
+            (
+                egui::Key::F7,
+                crate::sources::DownloadMode::CacheAndInternet,
+            ),
         ] {
             if ctx.input_mut(|i| i.consume_key(ctrl, key)) {
                 self.set_download_mode(mode);
@@ -220,7 +254,9 @@ impl App {
             self.win.selection_manager = true;
         }
         for index in 0..self.sources.len() {
-            let Some(shortcut) = self.sources[index].hotkey else { continue };
+            let Some(shortcut) = self.sources[index].hotkey else {
+                continue;
+            };
             if consume_source_shortcut(ctx, shortcut) {
                 if self.sources[index].overlay {
                     self.toggle_overlay(index);
@@ -238,7 +274,10 @@ impl App {
             (right as i32 - left as i32, down as i32 - up as i32)
         });
         if pan_x != 0 || pan_y != 0 {
-            self.viewport.pan_by(egui::vec2(pan_x as f32 * KEYBOARD_PAN, pan_y as f32 * KEYBOARD_PAN));
+            self.viewport.pan_by(egui::vec2(
+                pan_x as f32 * KEYBOARD_PAN,
+                pan_y as f32 * KEYBOARD_PAN,
+            ));
         }
     }
 }

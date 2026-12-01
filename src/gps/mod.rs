@@ -60,6 +60,7 @@ pub struct GpsSnapshot {
     pub valid_sentences: u64,
     pub last_sentence: Option<Instant>,
     pub last_valid: Option<Instant>,
+    pub last_position: Option<Instant>,
     pub last_error: Option<String>,
     /// G10: most recent raw line seen, valid or not.
     pub last_raw: Option<String>,
@@ -84,6 +85,7 @@ impl GpsState {
             valid_sentences: self.valid_sentences,
             last_sentence: self.last_sentence,
             last_valid: self.last_valid,
+            last_position: self.last_position,
             last_error: self.last_error.clone(),
             last_raw: self.last_raw.clone(),
         }
@@ -208,6 +210,7 @@ impl Service {
                     s.fix = None; // B4
                     s.last_sentence = None;
                     s.last_valid = None;
+                    s.last_position = None;
                 }
             }
             Command::ClearTrail => {
@@ -255,6 +258,7 @@ impl Service {
                 let update = parse_line(&line, &mut fix);
                 if update == Update::Position {
                     s.push_trail(fix.position());
+                    s.last_position = Some(now);
                 }
                 if update != Update::None {
                     s.valid_sentences += 1; // B6: checksum-valid + useful
@@ -275,6 +279,7 @@ impl Service {
                     s.last_error = Some(msg.clone());
                     s.status = Status::Error(msg);
                     s.fix = None; // B4: don't keep a stale fix
+                    s.last_position = None;
                 }
             }
         }

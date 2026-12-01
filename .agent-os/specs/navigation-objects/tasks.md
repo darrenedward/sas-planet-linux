@@ -24,29 +24,30 @@
 
 ## Phase 3 — Route planning and navigation
 
-- [ ] Add route-building mode with ordered map-click Waypoints, undo, finish,
+- [x] Add route-building mode with ordered map-click Waypoints, undo, finish,
   cancel, and remove-waypoint actions.
-- [ ] Allow existing Marks to be copied into Routes as Waypoints.
-- [ ] Add a Routes manager for create, edit, reorder, reverse, rename, and
+- [x] Allow existing Marks to be copied into Routes as Waypoints.
+- [x] Add a Routes manager for create, edit, reorder, reverse, rename, and
   delete operations.
-- [ ] Add route activation, current-leg progress, bearing, distance, ETA, and
+- [x] Add route activation, current-leg progress, bearing, distance, ETA, and
   completion state.
 
 ## Phase 4 — Recorded Tracks
 
-- [ ] Add explicit start/stop recording and persist separate Track sessions.
-- [ ] Record timestamps with positions; retain GPS trail display independently.
-- [ ] Add a Tracks manager with show/hide, rename, delete, statistics, and GPX
+- [x] Add explicit start/stop recording and persist separate Track sessions.
+- [x] Record timestamps with positions, retain the GPS trail display
+  independently, and keep at most the latest 10,000 live-recording points.
+- [x] Add a Tracks manager with show/hide, rename, delete, statistics, and GPX
   export.
-- [ ] Add explicit Track-to-Route conversion and regression coverage.
+- [x] Add explicit Track-to-Route conversion and regression coverage.
 
 ## Phase 5 — Searchable POIs
 
-- [ ] Select and document a POI data source, including coverage, attribution,
+- [x] Select and document a POI data source, including coverage, attribution,
   request limits, and the location data sent to it.
-  - Decision: user selected OpenStreetMap via Overpass; policy documentation is
-    pending implementation research.
-- [ ] Define a source-owned POI search contract.
-- [ ] Add nearby/name/category search with distance and bearing.
-- [ ] Make **Save as Mark** explicit and test that viewing a POI does not
+  - Decision: OpenStreetMap via the FOSSGIS Overpass API; see
+    `docs/overpass-poi-source-policy.md`.
+- [x] Define a source-owned POI search contract.
+- [x] Add nearby/name/category search with distance and bearing.
+- [x] Make **Save as Mark** explicit and test that viewing a POI does not
   silently create or modify a Mark.

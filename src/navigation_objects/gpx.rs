@@ -175,6 +175,7 @@ mod tests {
                     ..TrackPoint::default()
                 }],
             ],
+            visible: true,
         }];
 
         let serialized = export_gpx(&marks, &routes, &tracks).unwrap();

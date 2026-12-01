@@ -28,8 +28,8 @@ The configuration is saved at
 
 The Rust app follows the Pascal layout:
 
-- **Top menu**: Operations, View, Source, Maps, Layers, Marks, GPS, Settings,
-  and Help.
+- **Top menu**: Operations, View, Source, Maps, Layers, Marks, Navigation,
+  POIs, GPS, Settings, and Help.
 - **Main toolbar**: move, rectangular selection, split map/mark
   selectors, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
 - **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
@@ -48,6 +48,8 @@ choices are saved in `config.toml`:
 - **Map**: the active base map and a secondary map-source manager.
 - **Marks**: open the mark manager or use the arrow to add, manage, and open
   recent coordinates.
+- **Navigation**: open Routes or Tracks, create a Route, and control Track
+  recording.
 - **GPS**: visible Connect, Track, and Follow states; the arrow opens GPS
   status, GPS Options, and track actions.
 - **Sensors**: optional GPS/depth/heading status; unsupported sensors are
@@ -270,17 +272,54 @@ and recorded points are not silently merged into it.
 
 ### POIs
 
-Searchable POIs, such as nearby fuel docks, are a planned feature. Viewing a
-POI will not automatically create a personal Mark; use **Save as Mark** when
-you want to keep the location or add your own description.
+Use **POIs ▸ Search nearby…**, the **Navigation** toolbar's **POIs** button, or
+right-click the chart and choose **Search POIs near here…**. Choose the chart
+center, a fresh GPS position, or the clicked point; select a category, radius,
+and optional name filter. Searches are explicit: nothing is sent until you
+press **Search Overpass**.
+
+The search sends the displayed center rounded to five decimal places, the
+radius, requested OpenStreetMap tags, and optional name filter to the FOSSGIS
+Overpass service at `overpass-api.de`. Its operator also receives your IP
+address and normal request metadata. This is a one-time disclosure per search,
+not a continuous GPS feed. The app serializes searches, enforces a 15-second
+minimum interval, pauses 30 seconds after HTTP 429/406, caches identical
+successful queries for 15 minutes, and applies an 80-request/8.96 MB rolling
+24-hour budget per running process. Restarting resets this local safeguard; it
+is not a shared server quota.
+
+Results show distance and bearing and can be shown on the chart. They are
+OpenStreetMap community data, may be incomplete or out of date, and are not
+marine navigation advice. The search window credits **© OpenStreetMap
+contributors · ODbL** and links to the source and licence details. Selecting or
+viewing a POI does not create a Mark; choose **Save as Mark…** and then confirm
+the Mark form to save it. The app keeps no POI result database.
+
+See [Overpass POI source policy](overpass-poi-source-policy.md) for coverage,
+attribution, request limits, licensing, and location disclosure details.
 
 ### Routes and tracks
 
 A **Route** is a planned sequence of waypoints. A **Track** is recorded GPS
 history. A Mark can be copied into a Route as a waypoint, while **Navigate to
 Mark** is a single direct-to destination rather than a Route.
-GPX Routes and Tracks are stored and drawn as their own object types; a future
-Route Builder and persistent GPS Track recorder are not yet available.
+
+Use **Navigation ▸ Create Route**, then click the chart to add ordered
+Waypoints. Use **Undo last**, edit names or coordinates in the builder, copy
+Marks as Waypoints, and finish with **Finish Route** or Enter. Escape cancels
+the draft. The Routes Manager can edit, reorder, reverse, rename, and delete
+Routes. **Navigate** activates one and follows its current leg using fresh GPS
+fixes; it reports bearing, distance, and a speed-based ETA where available.
+It does not calculate a land-safe course.
+
+To record history, open **GPS Status** or **Navigation ▸ Start Track recording**
+and provide a name. Recording requires a fresh GPS fix. Stop to save the Track;
+GPS outages create segment breaks instead of drawing a false connecting line.
+Live recording retains the most recent 10,000 points, matching the Pascal
+recorder's saved-history limit.
+The Tracks Manager can show or hide, rename, delete, inspect statistics, and
+explicitly convert a Track to a Route. The saved Track sessions remain separate
+from the live GPS trail.
 
 ## 10. GPS and NMEA
 
@@ -295,10 +334,12 @@ Then use:
 
 - **GPS ▸ Connect to GPS Receiver** / `Ctrl+Alt+G`;
 - **GPS ▸ Listen on UDP...** for network NMEA;
-- **GPS ▸ Show GPS Track** / `Ctrl+Alt+T`;
+- **GPS ▸ Show GPS Trail** / `Ctrl+Alt+T`;
+- **Navigation ▸ Start/Stop Track recording** for named persistent sessions;
+- **Navigation ▸ Tracks Manager** to inspect saved sessions;
 - **GPS ▸ Follow GPS Position** or **Centered GPS Position**;
 - **GPS ▸ Add Mark** / `Ctrl+Alt+S`;
-- **GPS ▸ Delete Track** to clear the in-memory trail;
+- **GPS ▸ Clear GPS trail** to clear the in-memory display trail;
 - **GPS ▸ GPS Status** to inspect fix, speed, course, altitude, satellites,
   HDOP, sentence counts, and errors.
 

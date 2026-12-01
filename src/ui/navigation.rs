@@ -34,6 +34,20 @@ pub fn map_context_menu(ctx: &egui::Context, app: &mut App, response: &egui::Res
             app.open_mark_at(point);
             ui.close_menu();
         }
+        if ui.button("Search POIs near here…").clicked() {
+            crate::ui::poi_search::select_clicked_center(app, point);
+            ui.close_menu();
+        }
+        if app.route_draft.is_some() {
+            if ui.button("Add Route Waypoint here").clicked() {
+                app.add_route_waypoint(point);
+                ui.close_menu();
+            }
+        } else if ui.button("Create Route starting here").clicked() {
+            app.start_route();
+            app.add_route_waypoint(point);
+            ui.close_menu();
+        }
         if ui.button("Drop anchor here...").clicked() {
             app.drop_anchor(point);
             ui.close_menu();
