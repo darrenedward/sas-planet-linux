@@ -303,31 +303,56 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 }
                 let mut z = app.viewport.zoom;
                 ui.add_space(4.0);
-                let mut slider_style = (**ui.style()).clone();
-                slider_style.visuals.widgets.inactive.bg_fill = track;
-                slider_style.visuals.widgets.hovered.bg_fill = track;
-                slider_style.visuals.widgets.active.bg_fill = track;
-                slider_style.visuals.widgets.inactive.fg_stroke = egui::Stroke::new(2.0, handle);
-                slider_style.visuals.widgets.hovered.fg_stroke = egui::Stroke::new(2.0, handle);
-                slider_style.visuals.widgets.active.fg_stroke = egui::Stroke::new(2.0, handle);
-                slider_style.spacing.slider_width = 150.0;
-                let resp = ui
-                    .allocate_ui_with_layout(
-                        egui::vec2(44.0, 150.0),
-                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
-                        |ui| {
-                            ui.set_style(slider_style);
-                            ui.add(
-                                egui::Slider::new(&mut z, 0.0..=24.0)
-                                    .vertical()
-                                    .show_value(false)
-                                    .handle_shape(egui::style::HandleShape::Rect {
-                                        aspect_ratio: 1.8,
-                                    }),
-                            )
-                        },
-                    )
-                    .inner;
+                let slot = egui::vec2(44.0, 150.0);
+                let (slot_rect, mut resp) =
+                    ui.allocate_exact_size(slot, egui::Sense::click_and_drag());
+                let old_z = z;
+                let handle_half_height = 13.0;
+                if resp.clicked() || resp.dragged() {
+                    if let Some(pointer) = resp.interact_pointer_pos() {
+                        z = egui::emath::remap_clamp(
+                            pointer.y,
+                            (slot_rect.top() + handle_half_height)
+                                ..=(slot_rect.bottom() - handle_half_height),
+                            24.0..=0.0,
+                        );
+                    }
+                }
+                if resp.has_focus() {
+                    let (up, down) = ui.input(|input| {
+                        (
+                            input.num_presses(egui::Key::ArrowUp),
+                            input.num_presses(egui::Key::ArrowDown),
+                        )
+                    });
+                    z = (z + (up as f32 - down as f32) * 0.25).clamp(0.0, 24.0);
+                }
+                let center_x = slot_rect.center().x;
+                let rail = egui::Rect::from_center_size(
+                    egui::pos2(center_x, slot_rect.center().y),
+                    egui::vec2(6.0, slot_rect.height()),
+                );
+                ui.painter().rect_filled(rail, 2.0, track);
+                let normalized = z / 24.0;
+                let handle_y = egui::lerp(
+                    (slot_rect.bottom() - handle_half_height)
+                        ..=(slot_rect.top() + handle_half_height),
+                    normalized,
+                );
+                let handle_rect = egui::Rect::from_center_size(
+                    egui::pos2(center_x, handle_y),
+                    egui::vec2(14.0, handle_half_height * 2.0),
+                );
+                ui.painter().rect_filled(handle_rect, 2.0, handle);
+                ui.painter().rect_stroke(
+                    handle_rect,
+                    2.0,
+                    egui::Stroke::new(1.0, control_stroke),
+                    egui::StrokeKind::Inside,
+                );
+                if (z - old_z).abs() > f32::EPSILON {
+                    resp.mark_changed();
+                }
                 let resp = resp.on_hover_text("Zoom level");
                 ui.add_space(4.0);
                 if resp.changed() {
