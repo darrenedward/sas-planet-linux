@@ -96,7 +96,7 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
         app.win.go_to = true;
     }
     if ui
-        .small_button("−")
+        .small_button("-")
         .on_hover_text("Zoom out (PgDn)")
         .clicked()
     {
@@ -128,13 +128,13 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
 fn sources_toolbar(ui: &mut Ui, app: &mut App) {
     let selected = app.sources.get(app.base).map(|source| source.name.clone()).unwrap_or_else(|| "No map".into());
     if ui
-        .add(egui::Button::new(format!("▱  {selected}")).min_size(egui::vec2(112.0, 0.0)))
+        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Map, selected, false, 112.0))
         .on_hover_text("Open the map source manager")
         .clicked()
     {
         app.win.maps = true;
     }
-    ui.menu_button("⌄", |ui| {
+    ui.menu_button("v", |ui| {
         if ui.button("Map source manager…").clicked() {
             app.win.maps = true;
             ui.close_menu();
@@ -147,7 +147,7 @@ fn sources_toolbar(ui: &mut Ui, app: &mut App) {
 
 fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
-        .add(egui::Button::new("☆  Favorites").min_size(egui::vec2(108.0, 0.0)))
+        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Star, "Favorites", false, 108.0))
         .on_hover_text("Open Favorites manager")
         .clicked()
     {
@@ -158,7 +158,7 @@ fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
 
 fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
-        .add(egui::Button::new("▮  Bookmarks").min_size(egui::vec2(115.0, 0.0)))
+        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Bookmark, "Bookmarks", false, 115.0))
         .on_hover_text("Open Bookmarks manager")
         .clicked()
     {
@@ -170,7 +170,12 @@ fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
 fn gps_toolbar(ui: &mut Ui, app: &mut App) {
     let live = app.gps_live();
     if ui
-        .add(egui::Button::new(if live { "⊙  Disconnect" } else { "⊙  Connect" }))
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Gps,
+            if live { "Disconnect" } else { "Connect" },
+            false,
+            0.0,
+        ))
         .on_hover_text("Connect or disconnect GPS")
         .clicked()
     {
@@ -181,14 +186,24 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
         }
     }
     if ui
-        .add(egui::Button::new(format!("⌁  Track {}", if app.cfg.ui.show_gps_track { "on" } else { "off" })).selected(app.cfg.ui.show_gps_track))
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Track,
+            format!("Track {}", if app.cfg.ui.show_gps_track { "on" } else { "off" }),
+            app.cfg.ui.show_gps_track,
+            0.0,
+        ))
         .on_hover_text("Show or hide the GPS track")
         .clicked()
     {
         app.cfg.ui.show_gps_track = !app.cfg.ui.show_gps_track;
     }
     if ui
-        .add(egui::Button::new(format!("◎  Follow {}", if app.cfg.ui.follow_gps { "on" } else { "off" })).selected(app.cfg.ui.follow_gps))
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Follow,
+            format!("Follow {}", if app.cfg.ui.follow_gps { "on" } else { "off" }),
+            app.cfg.ui.follow_gps,
+            0.0,
+        ))
         .on_hover_text("Follow the GPS position")
         .clicked()
     {
@@ -198,7 +213,7 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
 }
 
 fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
-    ui.menu_button("⌄", |ui| {
+    ui.menu_button("v", |ui| {
         if favorites {
             if ui.button("Add current view").clicked() {
                 app.win.add_favorite = true;
@@ -240,7 +255,7 @@ fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
 }
 
 fn gps_menu(ui: &mut Ui, app: &mut App, live: bool) {
-    ui.menu_button("⌄", |ui| {
+    ui.menu_button("v", |ui| {
         if ui.button("GPS status…").clicked() {
             app.win.gps = true;
             ui.close_menu();
@@ -265,16 +280,21 @@ fn gps_menu(ui: &mut Ui, app: &mut App, live: bool) {
 fn sensors_toolbar(ui: &mut Ui, app: &mut App) {
     let gps_label = if app.gps_live() { "GPS live" } else { "GPS offline" };
     if ui
-        .add(egui::Button::new(format!("⊙  {gps_label}")))
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Gps,
+            gps_label,
+            false,
+            0.0,
+        ))
         .on_hover_text("Open GPS status")
         .clicked()
     {
         app.win.gps = true;
     }
-    if ui.button("◌  Depth —").on_hover_text("Depth sensor is not connected").clicked() {
+    if ui.add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Sensor, "Depth —", false, 0.0)).on_hover_text("Depth sensor is not connected").clicked() {
         app.notice("No depth sensor is connected");
     }
-    if ui.button("⌁  Heading —").on_hover_text("Heading sensor is not connected").clicked() {
+    if ui.add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Sensor, "Heading —", false, 0.0)).on_hover_text("Heading sensor is not connected").clicked() {
         app.notice("No heading sensor is connected");
     }
 }
@@ -404,7 +424,7 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                     .add_sized(
                         [24.0, 22.0],
                         egui::Button::new(
-                            RichText::new("−").size(13.0).strong().color(control_text),
+                            RichText::new("-").size(13.0).strong().color(control_text),
                         )
                         .fill(control_fill)
                         .stroke(egui::Stroke::new(1.0, control_stroke)),

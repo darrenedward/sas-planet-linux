@@ -1,0 +1,140 @@
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2, Widget};
+
+#[derive(Debug, Clone, Copy)]
+pub enum Icon {
+    Map,
+    Star,
+    Bookmark,
+    Gps,
+    Track,
+    Follow,
+    Sensor,
+}
+
+pub struct IconButtonProxy {
+    icon: Icon,
+    label: String,
+    selected: bool,
+    min_width: f32,
+}
+
+impl IconButtonProxy {
+    pub fn new(icon: Icon, label: impl Into<String>, selected: bool, min_width: f32) -> Self {
+        Self {
+            icon,
+            label: label.into(),
+            selected,
+            min_width,
+        }
+    }
+}
+
+impl Widget for IconButtonProxy {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let text_color = ui.visuals().text_color();
+        let font = ui
+            .style()
+            .text_styles
+            .get(&egui::TextStyle::Button)
+            .cloned()
+            .unwrap_or_else(|| FontId::proportional(13.0));
+        let text_width = ui
+            .painter()
+            .layout_no_wrap(self.label.clone(), font.clone(), text_color)
+            .size()
+            .x;
+        let height = ui.spacing().interact_size.y.max(25.0);
+        let width = self.min_width.max(text_width + 34.0);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+
+        if ui.is_rect_visible(rect) {
+            let widget = if self.selected {
+                &ui.visuals().widgets.active
+            } else if response.hovered() {
+                &ui.visuals().widgets.hovered
+            } else {
+                &ui.visuals().widgets.inactive
+            };
+            let fill = if self.selected {
+                ui.visuals().selection.bg_fill
+            } else {
+                widget.bg_fill
+            };
+            let stroke = if self.selected {
+                ui.visuals().selection.stroke
+            } else {
+                widget.bg_stroke
+            };
+            ui.painter().rect_filled(rect, 3.0, fill);
+            ui.painter().rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
+
+            let icon_rect = Rect::from_center_size(
+                Pos2::new(rect.left() + 15.0, rect.center().y),
+                Vec2::new(16.0, 16.0),
+            );
+            paint(ui.painter(), self.icon, icon_rect, text_color);
+            ui.painter().text(
+                Pos2::new(icon_rect.right() + 5.0, rect.center().y),
+                Align2::LEFT_CENTER,
+                self.label,
+                font,
+                text_color,
+            );
+        }
+        response
+    }
+}
+
+fn paint(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.45, color);
+    let point = |x: f32, y: f32| {
+        Pos2::new(
+            rect.left() + x / 24.0 * rect.width(),
+            rect.top() + y / 24.0 * rect.height(),
+        )
+    };
+    let line = |points: &[(f32, f32)]| {
+        painter.line(
+            points.iter().map(|&(x, y)| point(x, y)).collect(),
+            stroke,
+        );
+    };
+
+    match icon {
+        Icon::Map => {
+            line(&[(3.0, 5.0), (8.5, 3.0), (15.5, 6.0), (21.0, 4.0), (21.0, 19.0), (15.5, 21.0), (8.5, 18.0), (3.0, 20.0), (3.0, 5.0)]);
+            line(&[(8.5, 3.0), (8.5, 18.0)]);
+            line(&[(15.5, 6.0), (15.5, 21.0)]);
+        }
+        Icon::Star => {
+            let points = [(12.0, 2.5), (14.7, 8.2), (21.0, 8.9), (16.4, 13.2), (17.5, 19.5), (12.0, 16.5), (6.5, 19.5), (7.6, 13.2), (3.0, 8.9), (9.3, 8.2), (12.0, 2.5)];
+            line(&points);
+        }
+        Icon::Bookmark => {
+            line(&[(6.0, 4.0), (6.0, 20.5), (12.0, 17.0), (18.0, 20.5), (18.0, 4.0), (6.0, 4.0)]);
+            painter.line_segment([point(6.0, 4.0), point(18.0, 4.0)], stroke);
+        }
+        Icon::Gps => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.29, stroke);
+            painter.circle_filled(rect.center(), rect.width() * 0.09, color);
+            painter.line_segment([point(12.0, 1.5), point(12.0, 6.0)], stroke);
+            painter.line_segment([point(12.0, 18.0), point(12.0, 22.5)], stroke);
+            painter.line_segment([point(1.5, 12.0), point(6.0, 12.0)], stroke);
+            painter.line_segment([point(18.0, 12.0), point(22.5, 12.0)], stroke);
+        }
+        Icon::Track => {
+            line(&[(3.0, 18.0), (7.0, 11.0), (11.0, 16.0), (15.0, 8.0), (21.0, 5.0)]);
+            painter.circle_filled(point(3.0, 18.0), 1.8, color);
+            painter.circle_filled(point(21.0, 5.0), 1.8, color);
+        }
+        Icon::Follow => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.37, stroke);
+            line(&[(12.0, 5.0), (16.0, 12.0), (12.0, 19.0), (8.0, 12.0), (12.0, 5.0)]);
+        }
+        Icon::Sensor => {
+            painter.circle_filled(rect.center(), 2.0, color);
+            painter.circle_stroke(rect.center(), 5.0, stroke);
+            painter.circle_stroke(rect.center(), 8.5, stroke);
+        }
+    }
+}

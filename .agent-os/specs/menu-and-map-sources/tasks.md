@@ -23,3 +23,4 @@
 - [x] 21. Add map context-menu direct navigation and an editable GPS anchor watch alarm.
 - [x] 22. Implement the Option B toolbar with split map, Favorites, Bookmarks, and GPS actions.
 - [x] 23. Add themed map-source, Options, manager, GPS settings, and Sensors workflows.
+- [x] 24. Replace unsupported toolbar glyphs with theme-aware vector icons.
