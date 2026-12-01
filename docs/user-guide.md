@@ -123,6 +123,8 @@ Pascal-script behavior are skipped rather than exposed as broken URLs.
 ## 4. Move around the map
 
 - Drag with the mouse to pan.
+- Choose **Operations ▸ Selection Manager ▸ Navigate Map** to return to normal
+  map navigation after using a selection or measurement tool.
 - Use the wheel or pinch gesture to zoom around the pointer.
 - Use `+`, `−`, `PgUp`, and `PgDn` to zoom.
 - Use the arrow keys to pan.
@@ -158,8 +160,8 @@ Selections are the starting point for downloading and exporting.
 
 ### Rectangle
 
-1. Choose **Operations ▸ Selection Manager ▸ Rectangular Selection**, press
-   `Alt+R`, or click **Rect** on the toolbar.
+1. Choose **Operations ▸ Selection Manager ▸ Rectangular Selection** or press
+   `Alt+R`.
 2. Drag across the map.
 3. The Selection Manager opens when the drag finishes.
 

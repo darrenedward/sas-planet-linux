@@ -48,28 +48,6 @@ fn toolbar_group(ui: &mut Ui, first: &mut bool, title: &str, contents: impl FnOn
 fn main_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
         .add(
-            egui::Button::new(RichText::new("Move"))
-                .selected(app.tool == crate::app::Tool::Move)
-                .min_size(egui::vec2(44.0, 0.0)),
-        )
-        .on_hover_text("Move map (drag)")
-        .clicked()
-    {
-        app.set_tool(crate::app::Tool::Move);
-    }
-    if ui
-        .add(
-            egui::Button::new(RichText::new("Rect"))
-                .selected(app.tool == crate::app::Tool::RectSelect)
-                .min_size(egui::vec2(44.0, 0.0)),
-        )
-        .on_hover_text("Rectangular selection: drag on the map, then Operations ▸ Selection Manager (Ctrl+Shift+R)")
-        .clicked()
-    {
-        app.set_tool(crate::app::Tool::RectSelect);
-    }
-    if ui
-        .add(
             egui::Button::new(RichText::new("Dist"))
                 .selected(app.tool == crate::app::Tool::MeasureDistance),
         )
@@ -94,20 +72,6 @@ fn main_toolbar(ui: &mut Ui, app: &mut App) {
         .clicked()
     {
         app.win.go_to = true;
-    }
-    if ui
-        .small_button("-")
-        .on_hover_text("Zoom out (PgDn)")
-        .clicked()
-    {
-        app.zoom_step(-1.0);
-    }
-    if ui
-        .small_button("+")
-        .on_hover_text("Zoom in (PgUp)")
-        .clicked()
-    {
-        app.zoom_step(1.0);
     }
     if ui
         .small_button("Fit")

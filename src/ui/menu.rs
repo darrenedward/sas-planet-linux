@@ -30,15 +30,6 @@ fn operations(ui: &mut Ui, app: &mut App) {
             ui.close_menu();
         }
         ui.separator();
-        if ui.button("Zoom In\tPgUp").clicked() {
-            app.zoom_step(1.0);
-            ui.close_menu();
-        }
-        if ui.button("Zoom Out\tPgDn").clicked() {
-            app.zoom_step(-1.0);
-            ui.close_menu();
-        }
-        ui.separator();
         if ui.button("Go to...\tCtrl+G").clicked() {
             app.win.go_to = true;
             ui.close_menu();
@@ -53,6 +44,14 @@ fn operations(ui: &mut Ui, app: &mut App) {
         }
         ui.separator();
         ui.menu_button("Selection Manager", |ui| {
+            if ui
+                .selectable_label(app.tool == crate::app::Tool::Move, "Navigate Map")
+                .on_hover_text("Pan the map without creating a selection")
+                .clicked()
+            {
+                app.set_tool(crate::app::Tool::Move);
+                ui.close_menu();
+            }
             if ui.button("Rectangular Selection\tAlt+R").clicked() {
                 app.set_tool(crate::app::Tool::RectSelect);
                 app.win.selection_manager = true;

@@ -125,7 +125,10 @@ fn selection_section(ui: &mut egui::Ui, app: &mut App) {
         }
     });
     let Some(sel) = app.selection.clone() else {
-        ui.label("No selection. Drag on the map with the Rect tool, or use the buttons above.");
+        ui.label(
+            "No selection. Choose Rectangular Selection or Polygonal Selection from Operations, \
+             or use the buttons above.",
+        );
         zooms_section(ui, app, max_zoom);
         return;
     };

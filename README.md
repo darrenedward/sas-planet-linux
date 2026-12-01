@@ -36,7 +36,7 @@ src/app        application state, input, config persistence
 
 ## The SAS.Planet workflow: Selection Manager
 
-1. **Operations ▸ Selection Manager ▸ Rectangular Selection** (or the **Rect** toolbar button, `Ctrl+Shift+R`), then drag a box on the chart. **Visible Area** (`Ctrl+Shift+Z`) selects what is on screen; **By Coordinates** takes W/S/E/N.
+1. **Operations ▸ Selection Manager ▸ Rectangular Selection** (`Alt+R`), then drag a box on the chart. **Visible Area** (`Ctrl+Shift+Z`) selects what is on screen; **By Coordinates** takes W/S/E/N. Use **Navigate Map** in the same menu to return to ordinary map panning.
 2. In the **Selection Manager** window pick the zoom range (defaults to the current zoom) and press **Download selection**. Tiles are fetched from the current map source into the per-source cache in `~/.cache/sas-planet/<source>.mbtiles`, with progress, failure count and Cancel.
 3. Type a title (e.g. `Cook Strait`), check the folder (`~/Charts`), press **Export selection**. The result is `~/Charts/<Title>.<Source>.Z<min>-Z<max>.mbtiles` with OpenCPN-style metadata (`bounds`, `minzoom`/`maxzoom`, `format`, `scheme=tms`, `center`, attribution) — the same naming your existing charts use.
 
