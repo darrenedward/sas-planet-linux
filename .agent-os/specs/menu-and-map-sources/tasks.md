@@ -16,3 +16,4 @@
 - [x] 14. Implement distance/circle measurement tools and geographic grid/tile-boundary display.
 - [x] 15. Import KML/GPX geometry without modifying existing MBTiles caches.
 - [x] 16. Improve light and dark zoom-rail readability and slider contrast.
+- [x] 17. Audit and pace Navionics and C-MAP/Aqua Maps requests, including 429 recovery.

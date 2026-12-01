@@ -24,7 +24,7 @@ src/geo        Web Mercator tile math (lon/lat ↔ pixels ↔ tiles, TMS rows, q
 src/storage    MBTiles reader/writer (your offline Navionics packs, per-source caches)
 src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google/Google Earth version scrape,
                Bing quadkeys, ESRI/Yandex/OpenSeaMap templates, safe deterministic SAS.Planet .zmp template loading
-src/sources/downloader   worker threads: cache → network → cache, download modes
+src/sources/downloader   worker threads: cache → paced network → cache, download modes
 src/map        viewport (pan/zoom), GPU texture LRU, tile painting with lower-zoom fallback,
                GPS trail / vessel / placemark overlays
 src/gps        USB serial auto-detect + baud probe, NMEA 0183 parsing, UDP NMEA, simulator,
@@ -79,3 +79,7 @@ GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
 Navionics follows the 2026 nightly's flow
 (`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
 with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.
+Navionics and C-MAP/Aqua Maps requests are provider-paced and single-flight;
+HTTP 429/503 responses honor `Retry-After` and use bounded retries. Neither
+Garmin's public Navionics documentation nor the public C-MAP material audited
+for this port publishes a numeric tile quota, so the client does not claim one.

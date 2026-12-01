@@ -1,5 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 use std::path::Path;
+use std::thread;
 use std::time::{Duration, Instant};
 
 /// Depth units of the Navionics `du` parameter.
@@ -38,12 +39,23 @@ pub struct NavionicsOptions {
 
 impl Default for NavionicsOptions {
     fn default() -> Self {
-        Self { units: DepthUnits::Meters, safety_depth: 2.0, sonar: false, transparent: false, ugc: true, sa: false }
+        Self {
+            units: DepthUnits::Meters,
+            safety_depth: 2.0,
+            sonar: false,
+            transparent: false,
+            ugc: true,
+            sa: false,
+        }
     }
 }
 
 fn flag(on: bool) -> &'static str {
-    if on { "true" } else { "false" }
+    if on {
+        "true"
+    } else {
+        "false"
+    }
 }
 
 fn format_depth(v: f32) -> String {
@@ -74,6 +86,7 @@ pub const REFERER: &str = "https://maps.garmin.com/";
 pub const ORIGIN: &str = "https://maps.garmin.com";
 /// Tokens live 10 minutes; refresh once they are older than half of that.
 const MAX_AGE: Duration = Duration::from_secs(5 * 60);
+const MAX_TOKEN_RETRIES: usize = 3;
 
 /// Credentials the tile endpoint expects for every request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,18 +146,52 @@ impl TokenManager {
     }
 
     fn fetch(&self) -> Result<NavCreds> {
-        let response = self
-            .client
-            .get(TOKEN_URL)
-            .header("Origin", ORIGIN)
-            .header("Referer", REFERER)
-            .send()
-            .context("requesting Navionics tokens")?
-            .error_for_status()
-            .context("Navionics token endpoint")?;
-        let body = response.text().context("reading Navionics tokens")?;
-        parse_tokens(&body).ok_or_else(|| anyhow!("no configuration_token/access_token in Navionics response"))
+        for attempt in 0..MAX_TOKEN_RETRIES {
+            let response = self
+                .client
+                .get(TOKEN_URL)
+                .header("Origin", ORIGIN)
+                .header("Referer", REFERER)
+                .send()
+                .context("requesting Navionics tokens")?;
+            let status = response.status();
+            if (status.as_u16() == 429 || status.as_u16() == 503) && attempt + 1 < MAX_TOKEN_RETRIES
+            {
+                let delay =
+                    parse_retry_after(response.headers()).unwrap_or_else(|| retry_delay(attempt));
+                log::warn!(
+                    "Navionics token endpoint returned HTTP {status}; retrying after {}s",
+                    delay.as_secs()
+                );
+                thread::sleep(delay);
+                continue;
+            }
+            let body = response
+                .error_for_status()
+                .context("Navionics token endpoint")?
+                .text()
+                .context("reading Navionics tokens")?;
+            return parse_tokens(&body).ok_or_else(|| {
+                anyhow!("no configuration_token/access_token in Navionics response")
+            });
+        }
+        unreachable!("token retry loop always returns")
     }
+}
+
+fn retry_delay(attempt_number: usize) -> Duration {
+    Duration::from_secs(2_u64.saturating_pow((attempt_number as u32) + 1).min(30))
+}
+
+fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .map(Duration::from_secs)
 }
 
 /// Pulls `"configuration_token":"…"` and `"access_token":"…"` out of the JSON
@@ -175,23 +222,46 @@ mod tests {
     #[test]
     fn query_string_matches_the_nightly_script() {
         let o = NavionicsOptions::default();
-        assert_eq!(o.query(), "transparent=false&ugc=true&layer=0&du=1&sd=2&sa=false");
-        let s = NavionicsOptions { sonar: true, transparent: true, units: DepthUnits::Feet, safety_depth: 3.5, ugc: false, sa: true };
-        assert_eq!(s.query(), "transparent=true&ugc=false&layer=1&du=2&sd=3.5&sa=true");
+        assert_eq!(
+            o.query(),
+            "transparent=false&ugc=true&layer=0&du=1&sd=2&sa=false"
+        );
+        let s = NavionicsOptions {
+            sonar: true,
+            transparent: true,
+            units: DepthUnits::Feet,
+            safety_depth: 3.5,
+            ugc: false,
+            sa: true,
+        };
+        assert_eq!(
+            s.query(),
+            "transparent=true&ugc=false&layer=1&du=2&sd=3.5&sa=true"
+        );
     }
 
     #[test]
     fn parses_tokens_like_the_api_returns() {
-        let body = "{\"access_token\":\"eyJabc\",\"configuration_token\":\"cfg123\",\"expires_in\":600}";
+        let body =
+            "{\"access_token\":\"eyJabc\",\"configuration_token\":\"cfg123\",\"expires_in\":600}";
         let c = parse_tokens(body).unwrap();
-        assert_eq!(c, NavCreds { config: "cfg123".into(), bearer: "eyJabc".into() });
+        assert_eq!(
+            c,
+            NavCreds {
+                config: "cfg123".into(),
+                bearer: "eyJabc".into()
+            }
+        );
         assert!(parse_tokens("{\"error\":\"nope\"}").is_none());
     }
 
     #[test]
     fn url_uses_server_names_and_config() {
         let t = crate::geo::TileId::new(13, 8105, 5117);
-        let creds = NavCreds { config: "CFG".into(), bearer: "B".into() };
+        let creds = NavCreds {
+            config: "CFG".into(),
+            bearer: "B".into(),
+        };
         let url = tile_url(t, &NavionicsOptions::default(), &creds);
         assert!(url.starts_with("https://tile3.navionics.com/viewer/api/v1/tile/13/8105/5117?config=CFG&transparent=false"), "{url}");
         assert_eq!(subdomain(0, 0), 1);

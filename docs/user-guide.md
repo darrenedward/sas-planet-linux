@@ -83,6 +83,22 @@ Use **Source** to control where tiles come from:
 
 `Internet & Cache` is the normal mode for building an offline chart.
 
+### Marine-provider request pacing
+
+Navionics and C-MAP/Aqua Maps tile requests are serialized per provider with a
+conservative 750 ms minimum interval. This applies across all Navionics tile
+subdomains and the C-MAP/Global Terra Maps hosts, rather than treating each
+hostname as a separate quota. HTTP 429 and 503 responses are retried up to
+three times; numeric `Retry-After` headers are honored when present.
+
+Garmin's public Navionics documentation requires an appropriate developer
+access plan but does not publish a numeric tile-request allowance. The C-MAP
+material audited here documents WMTS access and plan restrictions but likewise
+does not publish a numeric quota. The Pascal source defaults to four
+simultaneous connections and zero delay; that is a client default, not proof of
+a provider allowance. The Linux port therefore fails closed and slows down
+after provider throttling instead of guessing or bypassing a limit.
+
 ### Load SAS.Planet map definitions
 
 Set `general.maps_dir` in `config.toml` to a SAS.Planet `Maps` directory:
