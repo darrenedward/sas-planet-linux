@@ -276,6 +276,10 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
         .show(ctx, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                 ui.set_width(44.0);
+                let mut compact_style = (**ui.style()).clone();
+                compact_style.spacing.interact_size = egui::vec2(24.0, 22.0);
+                compact_style.spacing.button_padding = egui::vec2(4.0, 2.0);
+                ui.set_style(compact_style);
                 ui.label(
                     RichText::new("ZOOM")
                         .size(10.0)
@@ -285,9 +289,9 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 .on_hover_text("Map zoom controls");
                 if ui
                     .add_sized(
-                        [36.0, 26.0],
+                        [24.0, 22.0],
                         egui::Button::new(
-                            RichText::new("+").size(16.0).strong().color(control_text),
+                            RichText::new("+").size(13.0).strong().color(control_text),
                         )
                         .fill(control_fill)
                         .stroke(egui::Stroke::new(1.0, control_stroke)),
@@ -310,7 +314,7 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 let resp = ui
                     .allocate_ui_with_layout(
                         egui::vec2(44.0, 150.0),
-                        egui::Layout::top_down(egui::Align::Center),
+                        egui::Layout::centered_and_justified(egui::Direction::TopDown),
                         |ui| {
                             ui.set_style(slider_style);
                             ui.add(
@@ -332,9 +336,9 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 }
                 if ui
                     .add_sized(
-                        [36.0, 26.0],
+                        [24.0, 22.0],
                         egui::Button::new(
-                            RichText::new("−").size(16.0).strong().color(control_text),
+                            RichText::new("−").size(13.0).strong().color(control_text),
                         )
                         .fill(control_fill)
                         .stroke(egui::Stroke::new(1.0, control_stroke)),
@@ -344,20 +348,23 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
                 {
                     app.zoom_step(-1.0);
                 }
-                egui::Frame::new()
-                    .fill(control_fill)
-                    .stroke(egui::Stroke::new(1.5, control_stroke))
-                    .inner_margin(egui::Margin::symmetric(5, 2))
-                    .show(ui, |ui| {
-                        ui.label(
-                            RichText::new(format!("Z{}", app.viewport.level()))
-                                .size(14.0)
-                                .monospace()
-                                .strong()
-                                .color(control_text),
-                        )
-                    })
-                    .response
+                let (level_rect, level_response) =
+                    ui.allocate_exact_size(egui::vec2(32.0, 22.0), egui::Sense::hover());
+                ui.painter().rect_filled(level_rect, 0.0, control_fill);
+                ui.painter().rect_stroke(
+                    level_rect,
+                    0.0,
+                    egui::Stroke::new(1.5, control_stroke),
+                    egui::StrokeKind::Inside,
+                );
+                ui.painter().text(
+                    level_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    format!("Z{}", app.viewport.level()),
+                    egui::FontId::monospace(12.0),
+                    control_text,
+                );
+                level_response
                     .on_hover_text(format!("Current zoom level: {:.1}", app.viewport.zoom));
             });
         });

@@ -18,3 +18,4 @@
 - [x] 16. Improve light and dark zoom-rail readability and slider contrast.
 - [x] 17. Audit and pace Navionics and C-MAP/Aqua Maps requests, including 429 recovery.
 - [x] 18. Reduce zoom-rail control sizing and center the vertical slider.
+- [x] 19. Compact the zoom rail by one third and force the slider track to the rail center.
