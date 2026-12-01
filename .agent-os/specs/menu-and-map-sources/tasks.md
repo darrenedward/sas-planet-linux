@@ -32,3 +32,5 @@
 - [x] 30. Keep the overview map above the status bar with a responsive bottom inset.
 - [x] 31. Add an optional on-screen COG compass with a GPS toolbar toggle.
 - [x] 32. Define the navigation-object vocabulary and create the navigation-objects specification.
+- [x] 33. Distinguish searchable POIs from user-created Marks in the navigation-object model.
+- [x] 34. Decide to remove Saved Views and support direct navigation from Marks.

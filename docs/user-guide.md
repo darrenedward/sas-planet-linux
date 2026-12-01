@@ -28,13 +28,13 @@ The configuration is saved at
 
 The Rust app follows the Pascal layout:
 
-- **Top menu**: Operations, View, Source, Maps, Layers, Saved Views,
-  Marks, GPS, Settings, and Help.
-- **Main toolbar**: move, rectangular selection, split map/saved-view/mark
+- **Top menu**: Operations, View, Source, Maps, Layers, Marks, GPS, Settings,
+  and Help. Saved Views are a legacy feature scheduled for removal.
+- **Main toolbar**: move, rectangular selection, split map/mark
   selectors, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
 - **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
 - **Map**: the selected base map, transparent overlays, GPS trail, vessel
-  position, marks, and saved views.
+  position, and marks.
 - **Status bar**: zoom, tile activity, source attribution, cursor coordinates,
   scale, GPS status, and selection details.
 
@@ -46,8 +46,6 @@ choices are saved in `config.toml`:
 - **Main**: move, selection, Go to, zoom, fit, and full screen.
 - **Zoom**: the left-side zoom rail.
 - **Map**: the active base map and a secondary map-source manager.
-- **Saved Views**: open the manager or use the arrow to save, manage, and open
-  recent map views.
 - **Marks**: open the mark manager or use the arrow to add, manage, and open
   recent coordinates.
 - **GPS**: visible Connect, Track, and Follow states; the arrow opens GPS
@@ -246,25 +244,35 @@ the current Selection Manager area; KML points become marks; GPX
 waypoints become marks and tracks/routes are drawn on the map. Importing
 geometry does not create, copy, or modify MBTiles cache files.
 
-## 9. Saved views and marks
-
-### Saved views
-
-Use **Saved Views ▸ Save current view** to save the current center and zoom.
-Open **Saved Views ▸ Manage Saved Views** to jump to or delete saved views.
-They are stored in `config.toml` and can be shown on the map.
+## 9. POIs, marks, routes, and tracks
 
 ### Marks
 
 Use **Marks ▸ Add Mark**, the **Marks** toolbar arrow, or the map right-click
 menu's **Add mark here…** action. Each mark stores explicit coordinates and a
 name; the Add Mark window lets you edit longitude and latitude before saving.
-The **Marks Manager** lists saved points and lets you jump to or delete them.
+Marks are personal annotations such as fishing spots, rocks, or reefs. They are
+not the same as searchable POIs such as fuel docks.
+The **Marks Manager** lists saved points and lets you jump to, navigate to, or
+delete them. **Navigate to Mark** sets a temporary direct-to destination; it
+does not change the Mark.
 
 **Show Mark Names** controls their labels. The current Rust port supports
 point marks; route editing and marks-database workflows are not yet available.
 Tracks remain recorded GPS trails. A future Route Builder will handle manually
 entered waypoint sequences without confusing them with recorded tracks.
+
+### POIs
+
+Searchable POIs, such as nearby fuel docks, are a planned feature. Viewing a
+POI will not automatically create a personal Mark; use **Save as Mark** when
+you want to keep the location or add your own description.
+
+### Routes and tracks
+
+A **Route** is a planned sequence of waypoints. A **Track** is recorded GPS
+history. A Mark can be copied into a Route as a waypoint, while **Navigate to
+Mark** is a single direct-to destination rather than a Route.
 
 ## 10. GPS and NMEA
 
@@ -317,9 +325,12 @@ safety_depth = 2.0
 ugc = true
 ```
 
-The application also persists UI toggles, overlays, saved views, marks,
-GPS settings, and explicitly registered offline packs. Use **Settings ▸ Save
-settings** after changing settings that should be saved immediately.
+The application currently persists UI toggles, overlays, legacy saved views,
+marks, GPS settings, and explicitly registered offline packs. Saved Views are
+scheduled for removal from the user-facing navigation model; existing
+configuration data must remain readable during that migration. Use
+**Settings ▸ Save settings** after changing settings that should be saved
+immediately.
 
 ## 12. Shortcut reference
 

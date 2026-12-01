@@ -1,40 +1,40 @@
-# Navigation objects: marks, views, tracks, and routes
+# Navigation objects: POIs, marks, tracks, and routes
 
 ## Problem
 
-The application currently exposes saved map views, marks, and a live GPS trail,
-but the user-facing model does not yet clearly distinguish a camera preset,
-an independent point of interest, recorded movement, and a planned sequence of
-navigation points. OpenCPN uses these distinctions consistently through its
-Route & Mark Manager and GPX workflows.
+The application currently exposes marks and a live GPS trail, but the
+user-facing model does not yet clearly distinguish a searchable point of
+interest, a personal chart annotation, recorded movement, a planned sequence
+of navigation points, and a single direct-to destination. OpenCPN uses these
+distinctions consistently through its Route & Mark Manager and GPX workflows.
 
 This specification defines the vocabulary and workflows before the Rust
 implementation is expanded.
 
 ## Domain model
 
-### Saved View
+### POI
 
-A named map camera preset. It stores the map center and zoom and may later
-include the active base source, visible layers, and display settings.
+A searchable place from chart or place data, such as a fuel dock, marina, shop,
+repair facility, anchorage, or other service. POI search answers questions such
+as “where is the nearest fuel dock?” and ranks matching results by distance or
+map context.
 
-A Saved View has no geographic path and no navigation intent. It cannot be
-converted into a route without separately creating waypoints.
+POIs are data-backed search results, not automatically personal annotations.
+The user may explicitly save a POI as a Mark when they want to retain it or
+add personal notes.
 
 Current implementation:
 
-- Stored internally as `Config.favorites` for compatibility.
-- User-facing labels are **Saved Views**.
-- Saves center, latitude/longitude, and zoom.
-- Can be opened or deleted from the Saved Views manager.
+- No POI index or nearest-place search exists yet.
+- Chart labels and source data are not currently exposed as searchable POIs.
 
 ### Mark
 
-A named geographic point of interest with explicit coordinates. A Mark can be
-created from a map click, map center, GPS fix, or manually entered coordinates.
-
-Marks are independent objects. They do not imply travel history or an ordered
-navigation plan.
+A user-created chart annotation at explicit coordinates, such as a fishing
+spot, rock, reef, anchorage, or other place the user wants to remember. A Mark
+can have a name, description, category, and symbol. It does not imply travel
+history or an ordered navigation plan.
 
 Current implementation:
 
@@ -42,7 +42,14 @@ Current implementation:
 - User-facing labels are **Marks**.
 - Supports map right-click creation, coordinate editing, jump-to, delete, and
   optional labels.
+- Descriptions, categories, and symbols are planned but not yet persisted.
 - Imported GPX waypoints and KML points currently become Marks.
+
+### Direct-to destination
+
+A temporary navigation target created by choosing **Navigate to Mark** or
+**Navigate to here**. It contains one destination and does not create, reorder,
+or modify a Route, Track, POI, or Mark.
 
 ### Track
 
@@ -82,10 +89,8 @@ separate object unless the user explicitly removes it.
 
 ### Toolbar
 
-Keep the existing Places group for:
-
-- **Saved Views**
-- **Marks**
+Keep the existing Places group for **Marks**. Add a direct-to action to the
+Mark manager and mark context menu.
 
 Add a Navigation group when Route and Track management is implemented:
 
@@ -101,18 +106,24 @@ a true heading source is available.
 
 Use these labels consistently:
 
-- **Saved Views**: Save current view; Manage Saved Views.
+- **POIs**: Search nearby; Search chart places; Save as Mark.
 - **Marks**: Add Mark; Manage Marks; Show Mark Names.
+- **Navigation**: Navigate to Mark; Create Route; Manage Routes; Activate
+  Route; Cancel Route.
 - **GPS**: Show Track; Start/Stop Track; Clear Track.
-- **Navigation**: Create Route; Manage Routes; Activate Route; Cancel Route.
 
 Do not use **Favorites**, **Bookmarks**, or **Placemarks** as user-facing
-names. Internal compatibility names may remain until storage migration is
+names. Use **POI** for searchable place data and **Mark** for a personal
+annotation. Internal compatibility names may remain until storage migration is
 complete.
 
 ### Map interactions
 
 - Right-click **Add Mark Here** creates an independent Mark.
+- Selecting a searchable POI shows its details and offers **Save as Mark**;
+  viewing a POI does not silently create a Mark.
+- **Navigate to Mark** creates a direct-to destination without changing the
+  Mark.
 - **Create Route** enters route-building mode.
 - Clicking the map in route-building mode adds an ordered Waypoint.
 - An existing Mark may be selected as a Route Waypoint.
@@ -123,14 +134,17 @@ complete.
 
 The target storage model should contain separate collections for:
 
-- Saved Views
 - Marks
 - Tracks
 - Routes and their ordered Waypoints
 
 Existing `favorites` and `placemarks` configuration entries must remain
-readable. A later migration may write canonical names while preserving old
-configuration files.
+readable during migration. The legacy `favorites` collection is not part of
+the target navigation model and should be removed from the user-facing UI;
+existing data must not be silently reinterpreted as Marks or Routes.
+
+Searchable POI records remain owned by their source; only explicitly saved
+POIs become persistent Marks.
 
 GPX interchange must preserve source semantics:
 
@@ -143,17 +157,25 @@ Export must preserve names, order, timestamps, and coordinates where available.
 
 ## Planned manager capabilities
 
-### Saved Views manager
+### Legacy Saved Views
 
-- List, open, rename, and delete Saved Views.
-- Show center and zoom.
-- Later show source and layer state.
+The Saved Views manager is removed from the target product. Existing legacy
+favorite data may be ignored or migrated only if a compatibility decision
+requires it.
 
 ### Marks manager
 
 - List, add, edit, rename, open, and delete Marks.
-- Show coordinates and optional descriptions/symbols.
+- Show coordinates, descriptions, categories, and symbols.
 - Add a selected Mark to a new or existing Route.
+
+### POI search
+
+- Search chart/place data by name and category.
+- Find nearby POIs such as fuel docks.
+- Show distance and bearing from the current position or map center.
+- Open the POI on the map.
+- Explicitly save a POI as a Mark with optional personal description.
 
 ### Tracks manager
 
@@ -174,19 +196,25 @@ Export must preserve names, order, timestamps, and coordinates where available.
 
 ## Acceptance criteria
 
-1. The UI never describes a Saved View as a Mark, Track, Route, or Waypoint.
+1. The UI never describes a searchable POI as a personal Mark unless the user
+   explicitly saves it.
 2. The UI never describes a recorded Track as a Route.
-3. A Mark created by right-click stores the clicked coordinates.
-4. Route-building mode creates ordered Waypoints and does not mutate the
+3. A Mark created by right-click stores the clicked coordinates and supports a
+   personal description.
+4. **Navigate to Mark** creates a single direct-to destination without
+   mutating the Mark.
+5. Route-building mode creates ordered Waypoints and does not mutate the
    original Marks unless the user explicitly requests it.
-5. Track recording preserves historical GPS points separately from Routes.
-6. GPX import/export preserves `<wpt>`, `<rte>/<rtept>`, and `<trk>/<trkpt>`
+6. Track recording preserves historical GPS points separately from Routes.
+7. GPX import/export preserves `<wpt>`, `<rte>/<rtept>`, and `<trk>/<trkpt>`
    semantics.
-7. Existing Saved Views and Marks remain readable after the new model is added.
+8. Existing Marks remain readable after the new model is added.
 
 ## Non-goals
 
 - Autopilot control or sending routes to external hardware.
 - Automatic land/depth-safe routing.
+- A POI search provider is not assumed; provider coverage and freshness must be
+  shown rather than implied.
 - AIS, weather routing, tides, or current prediction.
-- Treating a Saved View as a geographic navigation object.
+- Replacing a personal Mark with an automatically imported POI.
