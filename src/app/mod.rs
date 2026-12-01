@@ -45,6 +45,7 @@ pub struct Windows {
     pub selection_manager: bool,
     pub by_coordinates: bool,
     pub open_offline: bool,
+    pub import: bool,
 }
 
 /// The mouse tool, as on SAS.Planet's Main toolbar.
@@ -84,6 +85,7 @@ pub struct Forms {
     pub export_dir: String,
     pub offline_path: String,
     pub offline_source: String,
+    pub import_path: String,
     pub coords: [f64; 4],
     pub nmea_out: String,
 }
@@ -123,6 +125,8 @@ pub struct App {
     /// In-progress polygon vertices while `Tool::PolygonSelect` is active.
     pub poly_points: Vec<LonLat>,
     pub measurement: crate::map::measurement::State,
+    pub imported_paths: Vec<crate::import::ImportedPath>,
+    pub imported_areas: Vec<crate::import::ImportedArea>,
     pub selection: Option<Selection>,
     pub last_selection: Option<Selection>,
     pub drag_start: Option<LonLat>,
@@ -197,6 +201,7 @@ impl App {
             export_dir: cfg.general.export_dir.clone(),
             offline_path: crate::config::expand_tilde(&cfg.general.export_dir).to_string_lossy().to_string(),
             offline_source: sources[base].id.clone(),
+            import_path: crate::config::expand_tilde("~/Charts").to_string_lossy().to_string(),
             ..Forms::default()
         };
         log::info!("start: {} sources, {} offline maps ({} problems), cache {}", sources.len(), packs.len(), pack_problems.len(), cache_dir.display());
@@ -227,6 +232,8 @@ impl App {
             tool: Tool::Move,
             poly_points: Vec::new(),
             measurement: crate::map::measurement::State::default(),
+            imported_paths: Vec::new(),
+            imported_areas: Vec::new(),
             selection: None,
             last_selection: None,
             drag_start: None,
@@ -378,6 +385,38 @@ impl App {
                 self.notice(format!("Opened {} as {}", path.display(), source_id));
             }
             Err(e) => self.notice(format!("Could not open {}: {e:#}", path.display())),
+        }
+    }
+
+    pub fn import_file(&mut self, path: &str) -> bool {
+        let path = crate::config::expand_tilde(path);
+        match crate::import::from_file(&path) {
+            Ok(document) => {
+                let placemarks = document.placemarks.len();
+                let paths = document.paths.len();
+                let areas = document.areas.len();
+                self.cfg.placemarks.extend(document.placemarks.into_iter().map(|mark| crate::config::Placemark {
+                    name: mark.name,
+                    lon: mark.position.lon,
+                    lat: mark.position.lat,
+                }));
+                self.imported_paths.extend(document.paths);
+                self.imported_areas.extend(document.areas);
+                if let Some(area) = self.imported_areas.last() {
+                    self.set_selection(Selection::Polygon(area.points.clone()));
+                    self.win.selection_manager = true;
+                }
+                if placemarks == 0 && paths == 0 && areas == 0 {
+                    self.notice(format!("No supported geometry found in {}", path.display()));
+                } else {
+                    self.notice(format!("Imported {placemarks} placemarks, {paths} paths, {areas} areas"));
+                }
+                true
+            }
+            Err(error) => {
+                self.notice(format!("Could not import {}: {error:#}", path.display()));
+                false
+            }
         }
     }
 
@@ -652,6 +691,8 @@ impl eframe::App for App {
                         fix,
                         marks: &marks,
                         favorites: &favorites,
+                        paths: &self.imported_paths,
+                        areas: &self.imported_areas,
                         labels: self.cfg.ui.show_placemark_names,
                     },
                 );

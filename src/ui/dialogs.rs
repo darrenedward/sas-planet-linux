@@ -1,5 +1,6 @@
 use crate::app::App;
 use eframe::egui::{self, RichText};
+use std::path::{Path, PathBuf};
 
 /// Base maps (radio) or overlays (checkboxes), in SAS.Planet-style submenus.
 pub fn source_list(ui: &mut egui::Ui, app: &mut App, overlays: bool) {
@@ -63,6 +64,7 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     cache_info(ctx, app);
     command_line(ctx, app);
     by_coordinates(ctx, app);
+    import_file(ctx, app);
     open_offline(ctx, app);
 }
 
@@ -391,6 +393,78 @@ fn by_coordinates(ctx: &egui::Context, app: &mut App) {
         });
     if !open {
         app.win.by_coordinates = false;
+    }
+}
+
+fn import_file(ctx: &egui::Context, app: &mut App) {
+    if !app.win.import {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("Open KML/GPX")
+        .id(egui::Id::new("import-file"))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(true)
+        .default_width(520.0)
+        .show(ctx, |ui| {
+            ui.label("Import geographic shapes without changing the tile cache.");
+            ui.label("KML areas become a selection; points and GPX tracks are displayed on the map.");
+            ui.horizontal(|ui| {
+                ui.label("File");
+                ui.add(egui::TextEdit::singleline(&mut app.forms.import_path).desired_width(380.0));
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Import").clicked() && app.import_file(&app.forms.import_path.clone()) {
+                    app.win.import = false;
+                }
+                if ui.button("Cancel").clicked() {
+                    app.win.import = false;
+                }
+            });
+            ui.separator();
+            ui.label(RichText::new("KML/GPX files under the selected folder").strong());
+            let selected = crate::config::expand_tilde(&app.forms.import_path);
+            let directory = if selected.is_dir() {
+                selected
+            } else {
+                selected.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
+            };
+            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                for path in import_candidates(&directory) {
+                    let label = path.strip_prefix(&directory).unwrap_or(&path).display().to_string();
+                    if ui.selectable_label(false, label).clicked() {
+                        app.forms.import_path = path.to_string_lossy().to_string();
+                    }
+                }
+            });
+        });
+    if !open {
+        app.win.import = false;
+    }
+}
+
+fn import_candidates(directory: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    collect_import_candidates(directory, 0, &mut paths);
+    paths.sort();
+    paths
+}
+
+fn collect_import_candidates(directory: &Path, depth: usize, paths: &mut Vec<PathBuf>) {
+    if depth > 1 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_import_candidates(&path, depth + 1, paths);
+        } else if matches!(path.extension().and_then(|extension| extension.to_str()).map(|extension| extension.to_ascii_lowercase()).as_deref(), Some("kml" | "gpx")) {
+            paths.push(path);
+        }
     }
 }
 

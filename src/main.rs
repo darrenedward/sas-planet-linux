@@ -2,6 +2,7 @@ mod app;
 mod config;
 mod geo;
 mod gps;
+mod import;
 mod map;
 mod sources;
 mod storage;

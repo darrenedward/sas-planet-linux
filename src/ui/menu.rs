@@ -21,7 +21,10 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
 fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
         disabled(ui, "Create Shortcut");
-        disabled(ui, "Open...\t(KML/GPX import)");
+        if ui.button("Open...\t(KML/GPX import)").clicked() {
+            app.win.import = true;
+            ui.close_menu();
+        }
         if ui.button("Open Offline Map...").clicked() {
             app.win.open_offline = true;
             ui.close_menu();

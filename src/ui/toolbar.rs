@@ -191,59 +191,107 @@ fn gps_button(ui: &mut Ui, app: &mut App) {
 /// SAS.Planet's Zoom toolbar: a narrow rail docked to the left edge of the
 /// window with +, a vertical slider, − and the zoom level.
 pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
+    let night = app.cfg.ui.night_mode;
+    let (rail_fill, rail_stroke, control_fill, control_stroke, control_text, track, handle) = if night {
+        (
+            egui::Color32::from_rgb(28, 36, 50),
+            egui::Color32::from_rgb(80, 96, 120),
+            egui::Color32::from_rgb(32, 50, 72),
+            egui::Color32::from_rgb(108, 162, 224),
+            egui::Color32::from_rgb(231, 241, 255),
+            egui::Color32::from_rgb(65, 82, 105),
+            egui::Color32::from_rgb(132, 184, 242),
+        )
+    } else {
+        (
+            egui::Color32::from_rgb(237, 241, 246),
+            egui::Color32::from_rgb(125, 140, 158),
+            egui::Color32::WHITE,
+            egui::Color32::from_rgb(50, 75, 105),
+            egui::Color32::from_rgb(12, 30, 52),
+            egui::Color32::from_rgb(190, 202, 216),
+            egui::Color32::from_rgb(35, 78, 120),
+        )
+    };
     egui::SidePanel::left("zoom-rail")
-        .exact_width(40.0)
+        .exact_width(56.0)
         .resizable(false)
-        .frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(egui::Margin::symmetric(2, 6)))
+        .frame(
+            egui::Frame::side_top_panel(&ctx.style())
+                .fill(rail_fill)
+                .stroke(egui::Stroke::new(1.0, rail_stroke))
+                .inner_margin(egui::Margin::symmetric(6, 8)),
+        )
         .show(ctx, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                ui.set_width(32.0);
-                if ui.add_sized([32.0, 22.0], egui::Button::new("+")).on_hover_text("Zoom in (PgUp)").clicked() {
+                ui.set_width(44.0);
+                ui.label(RichText::new("ZOOM").size(10.0).strong().color(control_text)).on_hover_text("Map zoom controls");
+                if ui
+                    .add_sized(
+                        [44.0, 30.0],
+                        egui::Button::new(RichText::new("+").size(18.0).strong().color(control_text))
+                            .fill(control_fill)
+                            .stroke(egui::Stroke::new(1.0, control_stroke)),
+                    )
+                    .on_hover_text("Zoom in (PgUp)")
+                    .clicked()
+                {
                     app.zoom_step(1.0);
                 }
                 let mut z = app.viewport.zoom;
                 ui.add_space(4.0);
-                let resp = ui.add(
-                    egui::Slider::new(&mut z, 0.0..=24.0)
-                        .vertical()
-                        .show_value(false)
-                        .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.4 }),
-                );
+                let mut slider_style = (**ui.style()).clone();
+                slider_style.visuals.widgets.inactive.bg_fill = track;
+                slider_style.visuals.widgets.hovered.bg_fill = track;
+                slider_style.visuals.widgets.active.bg_fill = track;
+                slider_style.visuals.widgets.inactive.fg_stroke = egui::Stroke::new(2.0, handle);
+                slider_style.visuals.widgets.hovered.fg_stroke = egui::Stroke::new(2.0, handle);
+                slider_style.visuals.widgets.active.fg_stroke = egui::Stroke::new(2.0, handle);
+                let resp = ui
+                    .scope(|ui| {
+                        ui.set_style(slider_style);
+                        ui.add_sized(
+                            [44.0, 150.0],
+                            egui::Slider::new(&mut z, 0.0..=24.0)
+                                .vertical()
+                                .show_value(false)
+                                .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.8 })
+                                .text("Zoom level"),
+                        )
+                    })
+                    .inner;
                 ui.add_space(4.0);
                 if resp.changed() {
                     let half = app.viewport.half();
                     app.viewport.zoom_to(z, egui::pos2(half.x, half.y));
                 }
-                if ui.add_sized([32.0, 22.0], egui::Button::new("−")).on_hover_text("Zoom out (PgDn)").clicked() {
+                if ui
+                    .add_sized(
+                        [44.0, 30.0],
+                        egui::Button::new(RichText::new("−").size(18.0).strong().color(control_text))
+                            .fill(control_fill)
+                            .stroke(egui::Stroke::new(1.0, control_stroke)),
+                    )
+                    .on_hover_text("Zoom out (PgDn)")
+                    .clicked()
+                {
                     app.zoom_step(-1.0);
                 }
-                let (fill, border, text) = if app.cfg.ui.night_mode {
-                    (
-                        egui::Color32::from_rgb(32, 50, 72),
-                        egui::Color32::from_rgb(108, 162, 224),
-                        egui::Color32::from_rgb(231, 241, 255),
-                    )
-                } else {
-                    (
-                        egui::Color32::WHITE,
-                        egui::Color32::from_rgb(75, 95, 120),
-                        egui::Color32::from_rgb(15, 35, 60),
-                    )
-                };
                 egui::Frame::new()
-                    .fill(fill)
-                    .stroke(egui::Stroke::new(1.0, border))
-                    .inner_margin(egui::Margin::symmetric(4, 2))
+                    .fill(control_fill)
+                    .stroke(egui::Stroke::new(1.5, control_stroke))
+                    .inner_margin(egui::Margin::symmetric(6, 4))
                     .show(ui, |ui| {
                         ui.label(
-                            RichText::new(format!("z{}", app.viewport.level()))
+                            RichText::new(format!("Z{}", app.viewport.level()))
+                                .size(16.0)
                                 .monospace()
                                 .strong()
-                                .color(text),
+                                .color(control_text),
                         )
                     })
                     .response
-                    .on_hover_text("Current zoom level");
+                    .on_hover_text(format!("Current zoom level: {:.1}", app.viewport.zoom));
             });
         });
 }

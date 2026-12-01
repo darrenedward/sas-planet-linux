@@ -63,7 +63,7 @@ file per source in the cache dir.
 
 Polygon selection and MBTiles export are implemented. The remaining Selection Manager
 providers (Stitch, Generate, Delete, Copy, and Marks), Pascal's other export formats,
-polyline selection, selection-file import, KML/GPX import, cache-management mutations,
+polyline selection, selection-file import, cache-management mutations,
 cached-tile map controls, projection selection, map/version cycling,
 animated/inertial movement, navigation,
 sun/moon calculators, and search controls are not yet ported. Existing toolbar

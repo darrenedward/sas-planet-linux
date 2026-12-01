@@ -199,6 +199,13 @@ The app does not automatically import every file in `~/Charts`. Register
 files through this dialog when you want to inspect them. Registered files are
 also listed in the optional Layers panel and Cache Manager.
 
+### Import KML and GPX
+
+Use **Operations ▸ Open...** and select a KML or GPX file. KML polygons become
+the current Selection Manager area; KML points become placemarks; GPX
+waypoints become placemarks and tracks/routes are drawn on the map. Importing
+geometry does not create, copy, or modify MBTiles cache files.
+
 ## 9. Favorites and placemarks
 
 ### Favorites
@@ -293,8 +300,8 @@ settings** after changing settings that should be saved immediately.
 ## 13. Pascal features not yet available in the Rust app
 
 The Pascal menu still contains options that are intentionally disabled in the
-Linux port. They include KML/GPX import, polyline selection, Stitch/Generate/
-Delete/Copy Selection Manager tabs, non-MBTiles export formats,
+Linux port. They include polyline selection, Stitch/Generate/Delete/Copy
+Selection Manager tabs, non-MBTiles export formats,
 cache deletion/maintenance, projection
 selection, map/version cycling, zoom animation, inertial movement, navigation
 and sun/moon tools, search, path/polygon placemarks, marks databases, and the
@@ -303,8 +310,9 @@ Pascal Script IDE.
 Disabled menu entries are shown so the Pascal workflow remains recognizable;
 they are not claims that those operations work in Rust.
 
-The enabled menu actions were audited against their handlers. KML/GPX
-**Open...** is disabled because import is not implemented; **Open Offline
-Map...** is the working MBTiles path. Help links open externally, while
+The enabled menu actions were audited against their handlers. **Operations ▸
+Open...** imports KML/GPX geometry without modifying tile caches; KML areas
+become a selection, while points and GPX tracks are displayed on the map.
+**Open Offline Map...** is the working MBTiles path. Help links open externally, while
 **Help ▸ Update instructions** reports the current source-build update path
 instead of claiming that an automatic updater exists.

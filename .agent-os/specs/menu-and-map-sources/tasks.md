@@ -14,3 +14,5 @@
 - [x] 12. Add persistent visibility controls and working actions for the Rust toolbar groups.
 - [x] 13. Audit every menu dropdown and disable misleading actions while preserving working workflows.
 - [x] 14. Implement distance/circle measurement tools and geographic grid/tile-boundary display.
+- [x] 15. Import KML/GPX geometry without modifying existing MBTiles caches.
+- [x] 16. Improve light and dark zoom-rail readability and slider contrast.

@@ -2,6 +2,7 @@ use super::viewport::Viewport;
 use crate::config::{Favorite, Placemark};
 use crate::geo::LonLat;
 use crate::gps::Fix;
+use crate::import::{ImportedArea, ImportedPath};
 use eframe::egui::{self, Color32, Pos2, Shape, Stroke};
 
 const TRAIL: Color32 = Color32::from_rgb(0, 170, 255);
@@ -15,6 +16,8 @@ pub struct Overlays<'a> {
     pub fix: Option<Fix>,
     pub marks: &'a [Placemark],
     pub favorites: &'a [Favorite],
+    pub paths: &'a [ImportedPath],
+    pub areas: &'a [ImportedArea],
     pub labels: bool,
 }
 
@@ -30,6 +33,24 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
     if let Some(fix) = &o.fix {
         let pos = vp.lonlat_to_screen(fix.position()) + off;
         paint_vessel(painter, pos, fix.cog_deg.unwrap_or(0.0));
+    }
+    for path in o.paths {
+        if path.points.len() > 1 {
+            let points = path.points.iter().map(|p| vp.lonlat_to_screen(*p) + off).collect();
+            painter.add(Shape::line(points, Stroke::new(2.0, Color32::from_rgb(220, 80, 220))));
+        }
+    }
+    for area in o.areas {
+        if area.points.len() >= 3 {
+            let points: Vec<Pos2> = area.points.iter().map(|p| vp.lonlat_to_screen(*p) + off).collect();
+            let fill = Color32::from_rgba_premultiplied(255, 145, 40, 35);
+            for index in 1..points.len() - 1 {
+                painter.add(Shape::convex_polygon(vec![points[0], points[index], points[index + 1]], fill, Stroke::NONE));
+            }
+            let mut closed = points.clone();
+            closed.push(points[0]);
+            painter.add(Shape::line(closed, Stroke::new(2.0, Color32::from_rgb(255, 145, 40))));
+        }
     }
     if o.labels {
         for m in o.marks {
