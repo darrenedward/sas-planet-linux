@@ -176,12 +176,13 @@ impl App {
         let cache_dir = cfg.cache_dir();
         let mode = ModeSwitch::default();
         mode.set(DownloadMode::from_id(&cfg.ui.download_mode));
-        let loader = Loader::spawn(sources.clone(), &cache_dir, cfg.general.workers, mode.clone())?;
+        let mut loader = Loader::spawn(sources.clone(), &cache_dir, cfg.general.workers, mode.clone())?;
         let base = sources
             .iter()
             .position(|s| !s.overlay && s.id == cli.base(&cfg))
             .or_else(|| sources.iter().position(|s| !s.overlay))
             .unwrap_or(0);
+        loader.set_active_source(base);
         cfg.ui.overlays.retain(|o| sources.iter().any(|s| &s.id == o && s.overlay));
         let gps = match crate::gps::spawn(&cfg.gps, &cfg.gps_log_dir()) {
             Ok(h) => Some(h),
@@ -261,8 +262,19 @@ impl App {
         if self.sources[idx].overlay {
             return;
         }
+        let previous = self.base;
+        if previous != idx
+            && self
+                .job
+                .as_ref()
+                .is_some_and(|job| job.source == previous)
+        {
+            self.job = None;
+            self.notice("Base map changed; the previous chart download was cancelled");
+        }
         self.base = idx;
         self.selection_source = idx;
+        self.loader.set_active_source(idx);
         self.cfg.general.base_source = self.sources[idx].id.clone();
         let max = self.sources[idx].max_zoom.max(1);
         self.forms.zooms.retain(|z| *z <= max);

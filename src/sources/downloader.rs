@@ -10,6 +10,7 @@ use crossbeam_channel::{Receiver, Sender};
 use eframe::egui::ColorImage;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,11 +18,13 @@ use std::time::{Duration, Instant};
 pub struct TileRequest {
     pub source: usize,
     pub tile: TileId,
+    pub generation: u64,
 }
 
 pub struct TileResponse {
     pub source: usize,
     pub tile: TileId,
+    pub generation: u64,
     pub result: Result<ColorImage, String>,
     /// `false` when the bytes came from the local cache file.
     pub from_network: bool,
@@ -34,11 +37,13 @@ pub struct TileResponse {
 pub struct Downloader {
     pub requests: Sender<TileRequest>,
     pub responses: Receiver<TileResponse>,
+    pub source_generations: Arc<Vec<AtomicU64>>,
 }
 
 /// Secrets and switches shared by every worker.
 pub struct Shared {
     pub sources: Arc<Vec<SourceDef>>,
+    pub source_generations: Arc<Vec<AtomicU64>>,
     pub navionics: Arc<Mutex<TokenManager>>,
     pub google: Arc<Mutex<VersionManager>>,
     pub marine_limits: Arc<MarineRateLimits>,
@@ -173,8 +178,14 @@ impl Downloader {
         std::fs::create_dir_all(cache_dir)?;
         let (requests, rx) = crossbeam_channel::unbounded::<TileRequest>();
         let (tx, responses) = crossbeam_channel::unbounded::<TileResponse>();
+        let source_generations = Arc::new(
+            (0..sources.len())
+                .map(|_| AtomicU64::new(0))
+                .collect::<Vec<_>>(),
+        );
         let shared = Arc::new(Shared {
             sources,
+            source_generations: source_generations.clone(),
             navionics: Arc::new(Mutex::new(TokenManager::new(cache_dir)?)),
             google: Arc::new(Mutex::new(VersionManager::default())),
             marine_limits: Arc::new(MarineRateLimits::default()),
@@ -204,6 +215,7 @@ impl Downloader {
         Ok(Self {
             requests,
             responses,
+            source_generations,
         })
     }
 }
@@ -230,7 +242,13 @@ impl Worker {
     }
 
     fn handle(&mut self, req: TileRequest, tx: &Sender<TileResponse>) {
+        if !self.is_current(&req) {
+            return;
+        }
         let result = self.fetch(req.source, req.tile);
+        if !self.is_current(&req) {
+            return;
+        }
         let (from_network, bytes) = match &result {
             Ok((_, net, n)) => (*net, *n),
             Err(_) => (false, 0),
@@ -238,17 +256,26 @@ impl Worker {
         let result = match result {
             Ok((image, _, _)) => Ok(image),
             Err(e) => {
-                log::warn!("{}: {e:#}", self.shared.sources[req.source].id);
+                let source = &self.shared.sources[req.source];
+                let role = if source.overlay { "layer" } else { "base map" };
+                log::warn!("{} [{}]: {e:#}", source.name, role);
                 Err(format!("{e:#}"))
             }
         };
         let _ = tx.send(TileResponse {
             source: req.source,
             tile: req.tile,
+            generation: req.generation,
             result,
             from_network,
             bytes,
         });
+    }
+
+    fn is_current(&self, request: &TileRequest) -> bool {
+        self.shared.source_generations[request.source]
+            .load(std::sync::atomic::Ordering::Acquire)
+            == request.generation
     }
 
     fn fetch(&mut self, idx: usize, tile: TileId) -> Result<(ColorImage, bool, usize)> {

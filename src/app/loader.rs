@@ -7,6 +7,8 @@ use crossbeam_channel::{Receiver, Sender};
 use eframe::egui::Context;
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 /// One tile the downloader resolved this frame.
 #[derive(Debug, Clone, Copy)]
@@ -22,7 +24,7 @@ pub struct Arrival {
 pub struct Loader {
     requests: Sender<TileRequest>,
     responses: Receiver<TileResponse>,
-    source_ids: Vec<String>,
+    source_labels: Vec<String>,
     pending: HashSet<TileKey>,
     pub failed: HashSet<TileKey>,
     pub from_network: u64,
@@ -30,6 +32,8 @@ pub struct Loader {
     pub downloaded_bytes: u64,
     pub failures: u64,
     pub last_error: Option<String>,
+    source_generations: Arc<Vec<std::sync::atomic::AtomicU64>>,
+    active_source: Option<usize>,
 }
 
 impl Loader {
@@ -38,7 +42,16 @@ impl Loader {
         Ok(Self {
             requests: dl.requests,
             responses: dl.responses,
-            source_ids: sources.iter().map(|s| s.id.clone()).collect(),
+            source_labels: sources
+                .iter()
+                .map(|s| {
+                    format!(
+                        "{} [{}]",
+                        s.name,
+                        if s.overlay { "layer" } else { "base map" }
+                    )
+                })
+                .collect(),
             pending: HashSet::new(),
             failed: HashSet::new(),
             from_network: 0,
@@ -46,6 +59,8 @@ impl Loader {
             downloaded_bytes: 0,
             failures: 0,
             last_error: None,
+            source_generations: dl.source_generations.clone(),
+            active_source: None,
         })
     }
 
@@ -66,8 +81,31 @@ impl Loader {
             return false;
         }
         self.pending.insert(key);
-        let _ = self.requests.send(TileRequest { source, tile });
+        let generation = self.source_generations[source].load(Ordering::Acquire);
+        let _ = self.requests.send(TileRequest {
+            source,
+            tile,
+            generation,
+        });
         true
+    }
+
+    /// Make one base source authoritative for visible tile errors and cancel
+    /// requests already queued for the source being left.
+    pub fn set_active_source(&mut self, source: usize) {
+        if self.active_source == Some(source) {
+            return;
+        }
+        if let Some(previous) = self.active_source {
+            self.source_generations[previous].fetch_add(1, Ordering::AcqRel);
+            self.pending
+                .retain(|(request_source, _)| *request_source != previous);
+            self.failed
+                .retain(|(request_source, _)| *request_source != previous);
+        }
+        self.active_source = Some(source);
+        self.last_error = None;
+        self.failures = 0;
     }
 
     /// Moves every arrived tile into the texture cache; returns the arrivals
@@ -76,8 +114,12 @@ impl Loader {
         let mut arrived = Vec::new();
         while let Ok(resp) = self.responses.try_recv() {
             let key = (resp.source, resp.tile);
-            arrived.push(Arrival { source: resp.source, tile: resp.tile, ok: resp.result.is_ok(), bytes: resp.bytes as u64 });
+            let current = self.source_generations[resp.source].load(Ordering::Acquire) == resp.generation;
             self.pending.remove(&key);
+            if !current {
+                continue;
+            }
+            arrived.push(Arrival { source: resp.source, tile: resp.tile, ok: resp.result.is_ok(), bytes: resp.bytes as u64 });
             match resp.result {
                 Ok(image) => {
                     if resp.from_network {
@@ -91,7 +133,7 @@ impl Loader {
                 Err(e) => {
                     self.failed.insert(key);
                     self.failures += 1;
-                    self.last_error = Some(format!("{}: {e}", self.source_ids[resp.source]));
+                    self.last_error = Some(format!("{}: {e}", self.source_labels[resp.source]));
                 }
             }
         }
@@ -110,4 +152,74 @@ impl Loader {
     }
 }
 
-use std::sync::Arc;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossbeam_channel::unbounded;
+    use eframe::egui::Context;
+    use std::sync::atomic::AtomicU64;
+
+    fn loader_for_test(
+        responses: Receiver<TileResponse>,
+        source_labels: Vec<String>,
+        source_generations: Arc<Vec<AtomicU64>>,
+    ) -> Loader {
+        let (requests, _pending_requests) = unbounded();
+        Loader {
+            requests,
+            responses,
+            source_labels,
+            pending: HashSet::new(),
+            failed: HashSet::new(),
+            from_network: 0,
+            from_cache: 0,
+            downloaded_bytes: 0,
+            failures: 0,
+            last_error: None,
+            source_generations,
+            active_source: Some(0),
+        }
+    }
+
+    #[test]
+    fn stale_source_error_is_not_reported_after_switch() {
+        let (response_tx, response_rx) = unbounded();
+        let generations = Arc::new(vec![AtomicU64::new(1)]);
+        response_tx
+            .send(TileResponse {
+                source: 0,
+                tile: TileId::new(3, 1, 2),
+                generation: 0,
+                result: Err("HTTP 500 from old source".into()),
+                from_network: true,
+                bytes: 0,
+            })
+            .unwrap();
+        let mut loader =
+            loader_for_test(response_rx, vec!["Garmin [base map]".into()], generations);
+        let mut textures = TextureCache::new(4);
+        let arrivals = loader.drain(&mut textures, &Context::default());
+        assert!(arrivals.is_empty());
+        assert!(loader.last_error.is_none());
+    }
+
+    #[test]
+    fn current_layer_error_identifies_its_role() {
+        let (response_tx, response_rx) = unbounded();
+        let generations = Arc::new(vec![AtomicU64::new(0)]);
+        response_tx
+            .send(TileResponse {
+                source: 0,
+                tile: TileId::new(3, 1, 2),
+                generation: 0,
+                result: Err("HTTP 500".into()),
+                from_network: true,
+                bytes: 0,
+            })
+            .unwrap();
+        let mut loader = loader_for_test(response_rx, vec!["Garmin [layer]".into()], generations);
+        let mut textures = TextureCache::new(4);
+        loader.drain(&mut textures, &Context::default());
+        assert_eq!(loader.last_error.as_deref(), Some("Garmin [layer]: HTTP 500"));
+    }
+}

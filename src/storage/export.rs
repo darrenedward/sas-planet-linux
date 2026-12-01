@@ -176,7 +176,11 @@ mod tests {
             v
         };
         for t in &tiles {
-            dl.requests.send(crate::sources::downloader::TileRequest { source: idx, tile: *t }).unwrap();
+            dl.requests.send(crate::sources::downloader::TileRequest {
+                source: idx,
+                tile: *t,
+                generation: 0,
+            }).unwrap();
         }
         let mut ok = 0;
         for _ in 0..tiles.len() {
