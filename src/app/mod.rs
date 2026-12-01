@@ -820,6 +820,9 @@ impl eframe::App for App {
         if self.cfg.ui.minimap {
             crate::ui::minimap::show(ctx, self);
         }
+        if self.cfg.ui.show_compass {
+            crate::ui::compass::show(ctx, self);
+        }
         if self.cfg.ui.toolbar_zoom {
             crate::ui::toolbar::zoom_bar(ctx, self);
         }

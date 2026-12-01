@@ -30,3 +30,4 @@
 - [x] 28. Move map navigation into Selection Manager as “Navigate Map” and remove duplicate Move/Rect/zoom toolbar controls.
 - [x] 29. Add restrained semantic icon colors that remain legible in day and night themes.
 - [x] 30. Keep the overview map above the status bar with a responsive bottom inset.
+- [x] 31. Add an optional on-screen COG compass with a GPS toolbar toggle.

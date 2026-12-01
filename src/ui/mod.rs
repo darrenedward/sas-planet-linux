@@ -1,4 +1,5 @@
 pub mod dialogs;
+pub mod compass;
 pub mod gps_panel;
 pub mod icons;
 pub mod layers_panel;

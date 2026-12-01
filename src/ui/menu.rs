@@ -135,6 +135,7 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut app.cfg.ui.status_bar, "Status Bar");
             ui.checkbox(&mut app.cfg.ui.minimap, "Overview Map");
             ui.checkbox(&mut app.cfg.ui.scale_legend, "Scale Legend");
+            ui.checkbox(&mut app.cfg.ui.show_compass, "Compass");
             ui.checkbox(&mut app.cfg.ui.layers_panel, "Layers Panel");
             ui.checkbox(&mut app.cfg.ui.debug_info, "Debug Info");
         });

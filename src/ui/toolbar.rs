@@ -173,6 +173,18 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
     {
         app.cfg.ui.follow_gps = !app.cfg.ui.follow_gps;
     }
+    if ui
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Compass,
+            "Compass",
+            app.cfg.ui.show_compass,
+            0.0,
+        ))
+        .on_hover_text("Show or hide the on-screen GPS course compass")
+        .clicked()
+    {
+        app.cfg.ui.show_compass = !app.cfg.ui.show_compass;
+    }
     gps_menu(ui, app, live);
 }
 

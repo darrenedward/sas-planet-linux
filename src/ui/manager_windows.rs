@@ -340,6 +340,7 @@ fn general_options(ui: &mut egui::Ui, app: &mut App) {
     ui.checkbox(&mut app.cfg.ui.status_bar, "Show status bar");
     ui.checkbox(&mut app.cfg.ui.minimap, "Show overview map");
     ui.checkbox(&mut app.cfg.ui.scale_legend, "Show scale legend");
+    ui.checkbox(&mut app.cfg.ui.show_compass, "Show compass");
     ui.checkbox(&mut app.cfg.ui.night_mode, "Night mode");
     ui.horizontal(|ui| {
         ui.label("Download mode");

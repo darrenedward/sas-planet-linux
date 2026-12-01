@@ -9,6 +9,7 @@ pub enum Icon {
     Track,
     Follow,
     Sensor,
+    Compass,
 }
 
 pub struct IconButtonProxy {
@@ -100,6 +101,7 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
             Icon::Track => Color32::from_rgb(80, 210, 220),
             Icon::Follow => Color32::from_rgb(190, 165, 255),
             Icon::Sensor => Color32::from_rgb(215, 145, 255),
+            Icon::Compass => Color32::from_rgb(255, 170, 105),
         }
     } else {
         match icon {
@@ -110,6 +112,7 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
             Icon::Track => Color32::from_rgb(0, 125, 145),
             Icon::Follow => Color32::from_rgb(93, 74, 170),
             Icon::Sensor => Color32::from_rgb(115, 57, 155),
+            Icon::Compass => Color32::from_rgb(176, 83, 25),
         }
     }
 }
@@ -164,6 +167,13 @@ fn paint(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color32) {
             painter.circle_filled(rect.center(), 2.0, color);
             painter.circle_stroke(rect.center(), 5.0, stroke);
             painter.circle_stroke(rect.center(), 8.5, stroke);
+        }
+        Icon::Compass => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.37, stroke);
+            painter.line_segment([point(12.0, 3.0), point(12.0, 21.0)], stroke);
+            painter.line_segment([point(3.0, 12.0), point(21.0, 12.0)], stroke);
+            painter.line_segment([point(12.0, 3.0), point(9.5, 8.0)], stroke);
+            painter.line_segment([point(12.0, 3.0), point(14.5, 8.0)], stroke);
         }
     }
 }

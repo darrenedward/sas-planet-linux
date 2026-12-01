@@ -147,6 +147,10 @@ Pascal-script behavior are skipped rather than exposed as broken URLs.
   Calculation**, then click two points on the map. Distance shows metres or
   kilometres and bearing; Circle shows the radius. Press `Escape` or close
   the measurement window to return to map movement.
+- Use the **Compass** button in the GPS toolbar, or **View ▸ Interface ▸
+  Compass**, to show the on-screen compass. Its moving pointer is labelled
+  **COG** because it uses GPS course over ground; it shows `NO GPS COG` when
+  no fresh valid course is available.
 - Use **View ▸ Zoom to Cursor** to switch pointer-anchored zooming.
 - Use **View ▸ Lat/Lon Grid** to turn the geographic grid off, use automatic
   spacing, or force one-degree spacing. **View ▸ Tile Boundaries** outlines
