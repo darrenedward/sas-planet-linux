@@ -26,3 +26,4 @@
 - [x] 24. Replace unsupported toolbar glyphs with theme-aware vector icons.
 - [x] 25. Cancel stale source requests and identify base-map versus layer errors.
 - [x] 26. Clarify Saved Views, Marks, Tracks, and Routes; add coordinate-based map marks.
+- [x] 27. Add scrolling to the expanded Map Sources list while keeping its footer controls visible.

@@ -192,43 +192,55 @@ fn maps(ctx: &egui::Context, app: &mut App) {
             if groups.is_empty() {
                 ui.label("No map sources match this search.");
             }
-            for group in groups {
-                ui.collapsing(group.clone(), |ui| {
-                    let indices: Vec<usize> = app
-                        .sources
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, source)| {
-                            !source.overlay
-                                && source.group == group
-                                && (filter.is_empty()
-                                    || source.name.to_ascii_lowercase().contains(&filter)
-                                    || source.group.to_ascii_lowercase().contains(&filter))
-                        })
-                        .map(|(index, _)| index)
-                        .collect();
-                    for index in indices {
-                        let (name, max_zoom, credit) = {
-                            let source = &app.sources[index];
-                            (source.name.clone(), source.max_zoom, source.credit.clone())
-                        };
-                        let selected = app.base == index;
-                        ui.horizontal(|ui| {
-                            if ui.radio(selected, &name).clicked() {
-                                app.set_base(index);
-                            }
-                            ui.label(
-                                RichText::new(format!("z0–{max_zoom} · {credit}"))
-                                    .small()
-                                    .weak(),
-                            );
-                            if selected {
-                                ui.label(RichText::new("ACTIVE").small().strong());
+            let available_height = ui.available_height();
+            let list_height = if available_height.is_finite() {
+                (available_height - 48.0).clamp(180.0, 620.0)
+            } else {
+                620.0
+            };
+            egui::ScrollArea::vertical()
+                .id_salt("map-sources-list")
+                .auto_shrink([false, false])
+                .max_height(list_height)
+                .show(ui, |ui| {
+                    for group in groups {
+                        ui.collapsing(group.clone(), |ui| {
+                            let indices: Vec<usize> = app
+                                .sources
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, source)| {
+                                    !source.overlay
+                                        && source.group == group
+                                        && (filter.is_empty()
+                                            || source.name.to_ascii_lowercase().contains(&filter)
+                                            || source.group.to_ascii_lowercase().contains(&filter))
+                                })
+                                .map(|(index, _)| index)
+                                .collect();
+                            for index in indices {
+                                let (name, max_zoom, credit) = {
+                                    let source = &app.sources[index];
+                                    (source.name.clone(), source.max_zoom, source.credit.clone())
+                                };
+                                let selected = app.base == index;
+                                ui.horizontal(|ui| {
+                                    if ui.radio(selected, &name).clicked() {
+                                        app.set_base(index);
+                                    }
+                                    ui.label(
+                                        RichText::new(format!("z0–{max_zoom} · {credit}"))
+                                            .small()
+                                            .weak(),
+                                    );
+                                    if selected {
+                                        ui.label(RichText::new("ACTIVE").small().strong());
+                                    }
+                                });
                             }
                         });
                     }
                 });
-            }
             ui.separator();
             ui.horizontal(|ui| {
                 if ui.button("Manage source folder…").clicked() {
