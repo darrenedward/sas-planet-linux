@@ -54,6 +54,7 @@ fn group_rank(group: &str) -> usize {
 
 pub fn windows(ctx: &egui::Context, app: &mut App) {
     go_to(ctx, app);
+    crate::ui::navigation::anchor_window(ctx, app);
     about(ctx, app);
     favorites(ctx, app);
     placemarks(ctx, app);
@@ -91,6 +92,12 @@ fn go_to(ctx: &egui::Context, app: &mut App) {
         ui.horizontal(|ui| {
             if ui.button("Go").clicked() {
                 app.go_to(app.forms.go_to_lon, app.forms.go_to_lat, Some(app.forms.go_to_zoom));
+                app.win.go_to = false;
+            }
+            if ui.button("Navigate").clicked() {
+                let point = crate::geo::LonLat::new(app.forms.go_to_lon, app.forms.go_to_lat);
+                app.go_to(point.lon, point.lat, Some(app.forms.go_to_zoom));
+                app.navigate_to(point);
                 app.win.go_to = false;
             }
             if ui.button("Cancel").clicked() {

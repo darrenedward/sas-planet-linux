@@ -4,6 +4,7 @@ pub mod layers_panel;
 pub mod menu;
 pub mod measurement;
 pub mod minimap;
+pub mod navigation;
 pub mod selection_manager;
 pub mod status;
 pub mod toolbar;

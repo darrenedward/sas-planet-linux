@@ -123,6 +123,18 @@ Pascal-script behavior are skipped rather than exposed as broken URLs.
 - Press `Home` or click **Fit** to fit registered offline charts.
 - Open **Operations ▸ Go to...** or press `Ctrl+G` to enter WGS 84
   longitude, latitude, and zoom.
+- Right-click anywhere on the map for:
+  - **Go to here**, which recentres the chart;
+  - **Navigate to here**, which sets a direct-to destination and draws a
+    guidance line to it when a GPS fix is available;
+  - **Drop anchor here...**, which starts an editable-radius anchor watch.
+  The direct-to line is not an automatically routed or depth-safe course.
+- Use **Navigate** in the Go to dialog to set a direct-to destination from
+  manually entered coordinates. Use **GPS ▸ Drop Anchor at GPS Position** to
+  start an anchor watch at the current valid GPS fix.
+- Anchor alarms use fresh valid GPS fixes. The watch draws its radius on the
+  map, shows the current distance in the status bar/window, and displays a
+  persistent alarm when the vessel moves outside the configured radius.
 - Use **Operations ▸ Distance Calculation** (`Ctrl+L`) or **Circle
   Calculation**, then click two points on the map. Distance shows metres or
   kilometres and bearing; Circle shows the radius. Press `Escape` or close

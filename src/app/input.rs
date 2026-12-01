@@ -25,6 +25,10 @@ impl App {
         egui::pos2(d.x, d.y)
     }
 
+    pub(crate) fn map_lonlat_at(&self, p: egui::Pos2) -> Option<crate::geo::LonLat> {
+        self.map_rect.contains(p).then(|| self.viewport.screen_to_lonlat(self.relative(p)))
+    }
+
     pub(crate) fn follow_fix(&mut self) {
         if !self.cfg.ui.follow_gps && !self.cfg.ui.centered_gps {
             return;

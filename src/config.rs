@@ -8,6 +8,7 @@ use std::path::PathBuf;
 pub struct Config {
     pub general: General,
     pub navionics: NavionicsConfig,
+    pub navigation: NavigationConfig,
     pub gps: GpsConfig,
     pub ui: UiConfig,
     pub packs: Vec<PackConfig>,
@@ -74,6 +75,19 @@ impl NavionicsConfig {
             ugc: self.ugc,
             ..NavionicsOptions::default()
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NavigationConfig {
+    /// Default radius for a new anchor watch, in metres.
+    pub anchor_radius_m: f64,
+}
+
+impl Default for NavigationConfig {
+    fn default() -> Self {
+        Self { anchor_radius_m: 50.0 }
     }
 }
 
@@ -315,5 +329,6 @@ mod tests {
         assert_eq!(back.ui.lat_lon_grid, "none");
         assert!(!back.ui.tile_boundaries);
         assert!(back.gps.auto_connect);
+        assert_eq!(back.navigation.anchor_radius_m, 50.0);
     }
 }

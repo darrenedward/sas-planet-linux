@@ -21,6 +21,27 @@ pub fn bar(ui: &mut Ui, app: &App) {
                 ui.label(RichText::new(format!("GPS: {}", state.label())).monospace().small());
                 ui.separator();
             }
+            if let Some(destination) = app.navigation.destination {
+                let gps_position = app.fresh_gps_position();
+                if let Some((distance, bearing)) = app.navigation.destination_metrics(gps_position) {
+                    let eta = app.gps_fix().and_then(|fix| fix.sog_kn).filter(|sog| *sog > 0.1)
+                        .map(|sog| format!(" · ETA {:.0} min", distance / (sog as f64 * 0.514_444) / 60.0));
+                    ui.label(RichText::new(format!(
+                        "NAV {} · {:.0}°{}",
+                        crate::gps::format_distance(distance),
+                        bearing,
+                        eta.unwrap_or_default()
+                    )).monospace().small());
+                } else {
+                    ui.label(RichText::new(format!("NAV {}", destination.format())).monospace().small());
+                }
+                ui.separator();
+            }
+            if let Some(anchor) = app.navigation.anchor {
+                let color = if anchor.alarmed { egui::Color32::from_rgb(220, 30, 30) } else { egui::Color32::from_rgb(35, 145, 75) };
+                ui.label(RichText::new(if anchor.alarmed { "ANCHOR ALARM" } else { "ANCHOR WATCH" }).color(color).strong().small());
+                ui.separator();
+            }
             if let Some(sel) = &app.selection {
                 ui.label(RichText::new(sel.describe()).monospace().small()).on_hover_text("Selection");
                 ui.separator();

@@ -1,5 +1,6 @@
 pub mod input;
 pub mod loader;
+pub mod navigation;
 pub mod region_job;
 
 use crate::config::Config;
@@ -31,6 +32,7 @@ pub struct PackInfo {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Windows {
     pub go_to: bool,
+    pub anchor_watch: bool,
     pub about: bool,
     pub gps: bool,
     pub gps_options: bool,
@@ -119,6 +121,8 @@ pub struct App {
     pub cache_dir: PathBuf,
     pub win: Windows,
     pub forms: Forms,
+    pub navigation: navigation::State,
+    pub context_menu_point: Option<LonLat>,
     pub notice: Option<(String, Instant)>,
     pub zmp_loaded: Option<(usize, usize)>,
     pub tool: Tool,
@@ -227,6 +231,8 @@ impl App {
             cache_dir,
             win: Windows::default(),
             forms,
+            navigation: navigation::State::default(),
+            context_menu_point: None,
             notice: None,
             zmp_loaded,
             tool: Tool::Move,
@@ -302,6 +308,52 @@ impl App {
             let half = self.viewport.half();
             self.viewport.zoom_to(z, egui::pos2(half.x, half.y));
         }
+    }
+
+    pub fn navigate_to(&mut self, position: LonLat) {
+        self.navigation.set_destination(position);
+        self.notice(format!("Direct destination set: {}", position.format()));
+    }
+
+    pub fn clear_navigation(&mut self) {
+        self.navigation.clear_destination();
+        self.notice("Direct navigation cleared");
+    }
+
+    pub fn drop_anchor(&mut self, position: LonLat) {
+        self.navigation.set_anchor(position, self.cfg.navigation.anchor_radius_m);
+        self.win.anchor_watch = true;
+        self.notice(format!("Anchor watch set at {}", position.format()));
+    }
+
+    pub fn drop_anchor_at_gps(&mut self) -> bool {
+        let Some(position) = self.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) else {
+            self.notice("Anchor watch needs a valid GPS fix");
+            return false;
+        };
+        self.drop_anchor(position);
+        true
+    }
+
+    pub fn clear_anchor(&mut self) {
+        self.navigation.clear_anchor();
+        self.win.anchor_watch = false;
+        self.notice("Anchor watch cleared");
+    }
+
+    pub fn update_anchor_alarm(&mut self) -> bool {
+        if let Some(position) = self.fresh_gps_position() {
+            if let Some(distance) = self.navigation.update_anchor(position) {
+                let radius = self.navigation.anchor.map(|anchor| anchor.radius_m).unwrap_or_default();
+                self.notice(format!(
+                    "ANCHOR ALARM: vessel is {} from the anchor (limit {})",
+                    crate::gps::format_distance(distance),
+                    crate::gps::format_distance(radius),
+                ));
+                return true;
+            }
+        }
+        false
     }
 
     pub fn add_placemark(&mut self, name: &str, p: LonLat) {
@@ -535,6 +587,13 @@ impl App {
     pub fn gps_fix(&self) -> Option<crate::gps::Fix> {
         self.gps_snapshot().and_then(|s| s.fix)
     }
+    pub fn fresh_gps_position(&self) -> Option<LonLat> {
+        self.gps_snapshot()
+            .filter(|snapshot| snapshot.status.is_live() && !snapshot.is_stale(Duration::from_secs(5)))
+            .and_then(|snapshot| snapshot.fix)
+            .filter(|fix| fix.valid)
+            .map(|fix| fix.position())
+    }
     pub fn gps_live(&self) -> bool {
         self.gps_status().map(|s| s.is_live()).unwrap_or(false)
     }
@@ -624,6 +683,11 @@ impl eframe::App for App {
         crate::ui::apply_style(ctx, self.cfg.ui.night_mode);
         self.expire_notice();
         self.follow_fix();
+        if self.update_anchor_alarm() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Critical,
+            ));
+        }
         self.check_export();
 
         egui::TopBottomPanel::top("top-chrome").show(ctx, |ui| {
@@ -693,6 +757,12 @@ impl eframe::App for App {
                         favorites: &favorites,
                         paths: &self.imported_paths,
                         areas: &self.imported_areas,
+                        destination: self.navigation.destination,
+                        anchor: self.navigation.anchor.map(|anchor| crate::map::overlay::AnchorOverlay {
+                            position: anchor.position,
+                            radius_m: anchor.radius_m,
+                            alarmed: anchor.alarmed,
+                        }),
                         labels: self.cfg.ui.show_placemark_names,
                     },
                 );
@@ -711,6 +781,7 @@ impl eframe::App for App {
                 if self.cfg.ui.scale_legend {
                     crate::ui::status::scale_legend(ui, self, rect.min, rect.size());
                 }
+                crate::ui::navigation::map_context_menu(ctx, self, &resp);
                 map_response = Some(resp);
             });
 
@@ -730,6 +801,7 @@ impl eframe::App for App {
         crate::ui::measurement::window(ctx, self);
         crate::ui::selection_manager::window(ctx, self);
         crate::ui::dialogs::windows(ctx, self);
+        crate::ui::navigation::alarm_banner(ctx, self);
 
         let arrivals = self.loader.drain(&mut self.textures, ctx);
         self.drive_job(&arrivals);

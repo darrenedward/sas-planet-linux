@@ -18,7 +18,16 @@ pub struct Overlays<'a> {
     pub favorites: &'a [Favorite],
     pub paths: &'a [ImportedPath],
     pub areas: &'a [ImportedArea],
+    pub destination: Option<LonLat>,
+    pub anchor: Option<AnchorOverlay>,
     pub labels: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnchorOverlay {
+    pub position: LonLat,
+    pub radius_m: f64,
+    pub alarmed: bool,
 }
 
 /// GPS trail, vessel marker and (optionally) placemarks and favorites.
@@ -33,6 +42,34 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
     if let Some(fix) = &o.fix {
         let pos = vp.lonlat_to_screen(fix.position()) + off;
         paint_vessel(painter, pos, fix.cog_deg.unwrap_or(0.0));
+    }
+    if let Some(destination) = o.destination {
+        let pos = vp.lonlat_to_screen(destination) + off;
+        if let Some(fix) = &o.fix {
+            let current = vp.lonlat_to_screen(fix.position()) + off;
+            painter.line_segment([current, pos], Stroke::new(2.0, Color32::from_rgb(255, 80, 210)));
+        }
+        painter.circle_filled(pos, 8.0, Color32::from_rgb(255, 80, 210));
+        painter.circle_stroke(pos, 11.0, Stroke::new(2.0, Color32::WHITE));
+        painter.text(pos + egui::vec2(13.0, 0.0), egui::Align2::LEFT_CENTER, "DESTINATION", egui::FontId::proportional(13.0), Color32::WHITE);
+    }
+    if let Some(anchor) = o.anchor {
+        let color = if anchor.alarmed { Color32::from_rgb(255, 45, 45) } else { Color32::from_rgb(70, 210, 120) };
+        let points: Vec<Pos2> = super::measurement::circle_points(anchor.position, anchor.radius_m, 64)
+            .into_iter()
+            .map(|p| vp.lonlat_to_screen(p) + off)
+            .collect();
+        painter.add(Shape::line(points, Stroke::new(2.0, color)));
+        let pos = vp.lonlat_to_screen(anchor.position) + off;
+        painter.circle_filled(pos, 7.0, color);
+        painter.circle_stroke(pos, 10.0, Stroke::new(1.5, Color32::WHITE));
+        painter.text(
+            pos + egui::vec2(13.0, 16.0),
+            egui::Align2::LEFT_TOP,
+            if anchor.alarmed { "ANCHOR ALARM" } else { "ANCHOR" },
+            egui::FontId::proportional(13.0),
+            color,
+        );
     }
     for path in o.paths {
         if path.points.len() > 1 {

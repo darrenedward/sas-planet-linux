@@ -287,6 +287,14 @@ fn gps(ui: &mut Ui, app: &mut App) {
             }
             ui.close_menu();
         }
+        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Drop Anchor at GPS Position")).clicked() {
+            app.drop_anchor_at_gps();
+            ui.close_menu();
+        }
+        if app.navigation.anchor.is_some() && ui.button("Anchor Watch...").clicked() {
+            app.win.anchor_watch = true;
+            ui.close_menu();
+        }
         disabled(ui, "Add Track to Database");
         if ui.button("Delete Track").clicked() {
             app.gps_clear_track();
