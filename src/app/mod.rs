@@ -93,6 +93,10 @@ pub struct Forms {
     pub nmea_out: String,
     pub map_filter: String,
     pub options_tab: usize,
+    pub mark_position: Option<LonLat>,
+    pub mark_lon: f64,
+    pub mark_lat: f64,
+    pub mark_form_initialized: bool,
 }
 
 /// An MBTiles export running on its own thread.
@@ -373,12 +377,19 @@ impl App {
 
     pub fn add_placemark(&mut self, name: &str, p: LonLat) {
         self.cfg.placemarks.push(crate::config::Placemark { name: name.to_owned(), lon: p.lon, lat: p.lat });
-        self.notice(format!("Placemark \"{name}\" added at {}", p.format()));
+        self.notice(format!("Mark \"{name}\" added at {}", p.format()));
+    }
+
+    pub fn open_mark_at(&mut self, position: LonLat) {
+        self.forms.mark_position = Some(position);
+        self.forms.mark_form_initialized = false;
+        self.forms.name.clear();
+        self.win.add_placemark = true;
     }
 
     pub fn add_favorite(&mut self, name: &str) {
         self.cfg.favorites.push(crate::config::Favorite { name: name.to_owned(), center: (self.viewport.center.lon, self.viewport.center.lat), zoom: self.viewport.zoom });
-        self.notice(format!("Favorite \"{name}\" added"));
+        self.notice(format!("Saved view \"{name}\" added"));
     }
 
     /// Writes the config back, remembering the current view.

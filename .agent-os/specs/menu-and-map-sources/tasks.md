@@ -25,3 +25,4 @@
 - [x] 23. Add themed map-source, Options, manager, GPS settings, and Sensors workflows.
 - [x] 24. Replace unsupported toolbar glyphs with theme-aware vector icons.
 - [x] 25. Cancel stale source requests and identify base-map versus layer errors.
+- [x] 26. Clarify Saved Views, Marks, Tracks, and Routes; add coordinate-based map marks.

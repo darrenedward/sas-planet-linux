@@ -4,30 +4,30 @@ use eframe::egui::{self, RichText};
 /// Windows shared by toolbar buttons, menus, and the Options dialog.
 pub fn windows(ctx: &egui::Context, app: &mut App) {
     options(ctx, app);
-    favorites(ctx, app);
-    bookmarks(ctx, app);
+    saved_views(ctx, app);
+    marks(ctx, app);
     maps(ctx, app);
     layers(ctx, app);
 }
 
-fn favorites(ctx: &egui::Context, app: &mut App) {
+fn saved_views(ctx: &egui::Context, app: &mut App) {
     if !app.win.favorites {
         return;
     }
     let mut open = true;
-    egui::Window::new("Favorites")
-        .id(egui::Id::new("favorites"))
+    egui::Window::new("Saved Views")
+        .id(egui::Id::new("saved-views"))
         .open(&mut open)
         .default_width(430.0)
         .resizable(true)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Saved views");
-                ui.label(RichText::new("Favorites are map center and zoom presets.").weak());
+                ui.label(RichText::new("Named map center and zoom presets.").weak());
             });
             ui.separator();
             if app.cfg.favorites.is_empty() {
-                ui.label("No favorites yet. Use Add Favorite to save the current view.");
+                ui.label("No saved views yet. Add the current view to save this map position.");
             }
             let items = app.cfg.favorites.clone();
             let mut remove = None;
@@ -84,24 +84,24 @@ fn favorites(ctx: &egui::Context, app: &mut App) {
     }
 }
 
-fn bookmarks(ctx: &egui::Context, app: &mut App) {
+fn marks(ctx: &egui::Context, app: &mut App) {
     if !app.win.placemarks {
         return;
     }
     let mut open = true;
-    egui::Window::new("Bookmarks")
-        .id(egui::Id::new("bookmarks"))
+    egui::Window::new("Marks")
+        .id(egui::Id::new("marks"))
         .open(&mut open)
         .default_width(480.0)
         .resizable(true)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading("Bookmarks");
-                ui.label(RichText::new("Saved positions and placemarks.").weak());
+                ui.heading("Marks");
+                ui.label(RichText::new("Named geographic points and coordinates.").weak());
             });
             ui.separator();
             if app.cfg.placemarks.is_empty() {
-                ui.label("No bookmarks yet. Use Add Bookmark to save the current position.");
+                ui.label("No marks yet. Right-click the map or add a mark at the current position.");
             }
             let items = app.cfg.placemarks.clone();
             let mut remove = None;
@@ -137,8 +137,9 @@ fn bookmarks(ctx: &egui::Context, app: &mut App) {
                 app.cfg.placemarks.remove(i);
             }
             ui.separator();
-            if ui.button("Add current position…").clicked() {
-                app.win.add_placemark = true;
+            if ui.button("Add mark at map center…").clicked() {
+                let position = app.viewport.center;
+                app.open_mark_at(position);
             }
         });
     if !open {
@@ -410,8 +411,8 @@ fn interface_options(ui: &mut egui::Ui, app: &mut App) {
     ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
     ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
     ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
-    ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Favorites");
-    ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Bookmarks");
+    ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Saved Views");
+    ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Marks");
     ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
     ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
     if ui

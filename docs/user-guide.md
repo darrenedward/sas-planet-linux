@@ -28,13 +28,13 @@ The configuration is saved at
 
 The Rust app follows the Pascal layout:
 
-- **Top menu**: Operations, View, Source, Maps, Layers, Favorites,
-  Placemarks, GPS, Settings, and Help.
-- **Main toolbar**: move, rectangular selection, split map/favorites/bookmarks
+- **Top menu**: Operations, View, Source, Maps, Layers, Saved Views,
+  Marks, GPS, Settings, and Help.
+- **Main toolbar**: move, rectangular selection, split map/saved-view/mark
   selectors, Go to, zoom, fit-to-offline-charts, full screen, and GPS status.
 - **Zoom rail**: `+`, a vertical zoom slider, `−`, and the current zoom.
 - **Map**: the selected base map, transparent overlays, GPS trail, vessel
-  position, placemarks, and favorites.
+  position, marks, and saved views.
 - **Status bar**: zoom, tile activity, source attribution, cursor coordinates,
   scale, GPS status, and selection details.
 
@@ -46,10 +46,10 @@ choices are saved in `config.toml`:
 - **Main**: move, selection, Go to, zoom, fit, and full screen.
 - **Zoom**: the left-side zoom rail.
 - **Map**: the active base map and a secondary map-source manager.
-- **Favorites**: open the manager or use the arrow for Add, Manage, and recent
-  saved views.
-- **Bookmarks**: open the placemark manager or use the arrow for Add, Manage,
-  and recent positions.
+- **Saved Views**: open the manager or use the arrow to save, manage, and open
+  recent map views.
+- **Marks**: open the mark manager or use the arrow to add, manage, and open
+  recent coordinates.
 - **GPS**: visible Connect, Track, and Follow states; the arrow opens GPS
   status, GPS Options, and track actions.
 - **Sensors**: optional GPS/depth/heading status; unsupported sensors are
@@ -236,27 +236,29 @@ also listed in the optional Layers panel and Cache Manager.
 ### Import KML and GPX
 
 Use **Operations ▸ Open...** and select a KML or GPX file. KML polygons become
-the current Selection Manager area; KML points become placemarks; GPX
-waypoints become placemarks and tracks/routes are drawn on the map. Importing
+the current Selection Manager area; KML points become marks; GPX
+waypoints become marks and tracks/routes are drawn on the map. Importing
 geometry does not create, copy, or modify MBTiles cache files.
 
-## 9. Favorites and bookmarks
+## 9. Saved views and marks
 
-### Favorites
+### Saved views
 
-Use **Favorites ▸ Add** to save the current center and zoom. Open
-**Favorites ▸ Manage** to jump to or delete saved views. Favorites are
-stored in `config.toml` and can be shown on the map.
+Use **Saved Views ▸ Save current view** to save the current center and zoom.
+Open **Saved Views ▸ Manage Saved Views** to jump to or delete saved views.
+They are stored in `config.toml` and can be shown on the map.
 
-### Bookmarks
+### Marks
 
-Use **Placemarks ▸ Add Placemark** or the **Bookmarks** toolbar arrow to save
-the current map center, or use the GPS menu to save the current valid GPS fix.
-**Bookmarks Manager** lists saved points and lets you jump to or delete them.
+Use **Marks ▸ Add Mark**, the **Marks** toolbar arrow, or the map right-click
+menu's **Add mark here…** action. Each mark stores explicit coordinates and a
+name; the Add Mark window lets you edit longitude and latitude before saving.
+The **Marks Manager** lists saved points and lets you jump to or delete them.
 
-**Show Placemark Names** controls their labels. The current Rust port supports
-point placemarks; Pascal path/polygon construction and marks-database
-workflows are not yet available.
+**Show Mark Names** controls their labels. The current Rust port supports
+point marks; route editing and marks-database workflows are not yet available.
+Tracks remain recorded GPS trails. A future Route Builder will handle manually
+entered waypoint sequences without confusing them with recorded tracks.
 
 ## 10. GPS and NMEA
 
@@ -273,7 +275,7 @@ Then use:
 - **GPS ▸ Listen on UDP...** for network NMEA;
 - **GPS ▸ Show GPS Track** / `Ctrl+Alt+T`;
 - **GPS ▸ Follow GPS Position** or **Centered GPS Position**;
-- **GPS ▸ Add Placemark** / `Ctrl+Alt+S`;
+- **GPS ▸ Add Mark** / `Ctrl+Alt+S`;
 - **GPS ▸ Delete Track** to clear the in-memory trail;
 - **GPS ▸ GPS Status** to inspect fix, speed, course, altitude, satellites,
   HDOP, sentence counts, and errors.
@@ -309,7 +311,7 @@ safety_depth = 2.0
 ugc = true
 ```
 
-The application also persists UI toggles, overlays, favorites, placemarks,
+The application also persists UI toggles, overlays, saved views, marks,
 GPS settings, and explicitly registered offline packs. Use **Settings ▸ Save
 settings** after changing settings that should be saved immediately.
 
@@ -328,7 +330,7 @@ settings** after changing settings that should be saved immediately.
 | `Ctrl+I` / `Alt+N` | Night mode |
 | `Ctrl+Alt+G` | Connect or disconnect GPS |
 | `Ctrl+Alt+T` | Show or hide GPS track |
-| `Ctrl+Alt+S` | Add a placemark at a valid GPS fix |
+| `Ctrl+Alt+S` | Add a mark at a valid GPS fix |
 | `Ctrl+Shift+Z` | Select visible area |
 | `Alt+R` | Rectangular selection |
 | `Alt+P` | Polygonal selection |
@@ -345,7 +347,7 @@ Linux port. They include polyline selection, Stitch/Generate/Delete/Copy
 Selection Manager tabs, non-MBTiles export formats,
 cache deletion/maintenance, projection
 selection, map/version cycling, zoom animation, inertial movement, navigation
-and sun/moon tools, search, path/polygon placemarks, marks databases, and the
+and sun/moon tools, search, path/polygon marks, marks databases, and the
 Pascal Script IDE.
 
 Disabled menu entries are shown so the Pascal workflow remains recognizable;

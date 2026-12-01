@@ -147,8 +147,8 @@ fn sources_toolbar(ui: &mut Ui, app: &mut App) {
 
 fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
-        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Star, "Favorites", false, 108.0))
-        .on_hover_text("Open Favorites manager")
+        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Star, "Saved Views", false, 112.0))
+        .on_hover_text("Open Saved Views manager")
         .clicked()
     {
         app.win.favorites = true;
@@ -158,8 +158,8 @@ fn favorites_toolbar(ui: &mut Ui, app: &mut App) {
 
 fn placemarks_toolbar(ui: &mut Ui, app: &mut App) {
     if ui
-        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Bookmark, "Bookmarks", false, 115.0))
-        .on_hover_text("Open Bookmarks manager")
+        .add(crate::ui::icons::IconButtonProxy::new(crate::ui::icons::Icon::Bookmark, "Marks", false, 88.0))
+        .on_hover_text("Open Marks manager")
         .clicked()
     {
         app.win.placemarks = true;
@@ -215,11 +215,11 @@ fn gps_toolbar(ui: &mut Ui, app: &mut App) {
 fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
     ui.menu_button("v", |ui| {
         if favorites {
-            if ui.button("Add current view").clicked() {
+            if ui.button("Save current view").clicked() {
                 app.win.add_favorite = true;
                 ui.close_menu();
             }
-            if ui.button("Manage Favorites…").clicked() {
+            if ui.button("Manage Saved Views…").clicked() {
                 app.win.favorites = true;
                 ui.close_menu();
             }
@@ -233,11 +233,12 @@ fn places_menu(ui: &mut Ui, app: &mut App, favorites: bool) {
                 }
             }
         } else {
-            if ui.button("Add current position").clicked() {
-                app.win.add_placemark = true;
+            if ui.button("Add mark at map center").clicked() {
+                let position = app.viewport.center;
+                app.open_mark_at(position);
                 ui.close_menu();
             }
-            if ui.button("Manage Bookmarks…").clicked() {
+            if ui.button("Manage Marks…").clicked() {
                 app.win.placemarks = true;
                 ui.close_menu();
             }
@@ -266,8 +267,13 @@ fn gps_menu(ui: &mut Ui, app: &mut App, live: bool) {
             ui.close_menu();
         }
         ui.separator();
-        if ui.button("Add bookmark at GPS position").clicked() && live && app.gps_fix().is_some() {
-            app.win.add_placemark = true;
+        if ui.button("Add mark at GPS position").clicked()
+            && live
+            && app.gps_fix().is_some_and(|fix| fix.valid)
+        {
+            if let Some(position) = app.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
+                app.open_mark_at(position);
+            }
             ui.close_menu();
         }
         if ui.button("Clear GPS track").clicked() {

@@ -106,9 +106,9 @@ fn view(ui: &mut Ui, app: &mut App) {
             ui.checkbox(&mut app.cfg.ui.toolbar_main, "Main");
             ui.checkbox(&mut app.cfg.ui.toolbar_zoom, "Zoom");
             ui.checkbox(&mut app.cfg.ui.toolbar_sources, "Map");
-            ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Favorites");
+            ui.checkbox(&mut app.cfg.ui.toolbar_favorites, "Saved Views");
             ui.checkbox(&mut app.cfg.ui.toolbar_gps, "GPS");
-            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Bookmarks");
+            ui.checkbox(&mut app.cfg.ui.toolbar_placemarks, "Marks");
             ui.checkbox(&mut app.cfg.ui.toolbar_sensors, "Sensors");
             disabled(ui, "Search");
             disabled(ui, "Search Results");
@@ -230,12 +230,12 @@ fn layers(ui: &mut Ui, app: &mut App) {
 }
 
 fn favorites(ui: &mut Ui, app: &mut App) {
-    egui::menu::menu_button(ui, "Favorites", |ui| {
-        if ui.button("Add").clicked() {
+    egui::menu::menu_button(ui, "Saved Views", |ui| {
+        if ui.button("Save current view").clicked() {
             app.win.add_favorite = true;
             ui.close_menu();
         }
-        if ui.button("Manage").clicked() {
+        if ui.button("Manage Saved Views").clicked() {
             app.win.favorites = true;
             ui.close_menu();
         }
@@ -253,27 +253,28 @@ fn favorites(ui: &mut Ui, app: &mut App) {
 }
 
 fn placemarks(ui: &mut Ui, app: &mut App) {
-    egui::menu::menu_button(ui, "Placemarks", |ui| {
-        if ui.button("Add Placemark").clicked() {
-            app.win.add_placemark = true;
+    egui::menu::menu_button(ui, "Marks", |ui| {
+        if ui.button("Add Mark").clicked() {
+            let position = app.viewport.center;
+            app.open_mark_at(position);
             ui.close_menu();
         }
         disabled(ui, "Add Path");
         disabled(ui, "Add Polygon");
         ui.separator();
-        if ui.button("Bookmarks Manager").clicked() {
+        if ui.button("Marks Manager").clicked() {
             app.win.placemarks = true;
             ui.close_menu();
         }
-        if ui.button("Hide All Placemarks").clicked() {
+        if ui.button("Hide All Marks").clicked() {
             app.cfg.ui.show_placemark_names = false;
             ui.close_menu();
         }
         ui.separator();
         ui.menu_button("Marks Database", |ui| disabled(ui, "Default"));
         ui.separator();
-        ui.checkbox(&mut app.cfg.ui.show_placemark_names, "Show Placemark Names");
-        disabled(ui, "Project New Placemark");
+        ui.checkbox(&mut app.cfg.ui.show_placemark_names, "Show Mark Names");
+        disabled(ui, "Create Route");
         disabled(ui, "Merge Polygons");
         ui.separator();
         disabled(ui, "Icons Settings");
@@ -300,9 +301,9 @@ fn gps(ui: &mut Ui, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
         ui.separator();
-        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Add Placemark\tCtrl+Alt+S")).clicked() {
+        if ui.add_enabled(app.gps_live() && app.gps_fix().is_some_and(|fix| fix.valid), egui::Button::new("Add Mark\tCtrl+Alt+S")).clicked() {
             if let Some(p) = app.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
-                app.add_placemark("GPS point", p);
+                app.open_mark_at(p);
             }
             ui.close_menu();
         }

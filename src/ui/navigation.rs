@@ -30,6 +30,10 @@ pub fn map_context_menu(ctx: &egui::Context, app: &mut App, response: &egui::Res
             ui.close_menu();
         }
         ui.separator();
+        if ui.button("Add mark here…").clicked() {
+            app.open_mark_at(point);
+            ui.close_menu();
+        }
         if ui.button("Drop anchor here...").clicked() {
             app.drop_anchor(point);
             ui.close_menu();

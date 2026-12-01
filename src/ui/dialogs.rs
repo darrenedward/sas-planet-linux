@@ -140,18 +140,35 @@ fn add_placemark(ctx: &egui::Context, app: &mut App) {
         return;
     }
     let mut open = true;
-    egui::Window::new("Add Placemark").id(egui::Id::new("add-placemark")).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
-        let at = app.gps_fix().map(|f| f.position()).unwrap_or(app.viewport.center);
-        ui.label(format!("Position {}", at.format()));
+    if let Some(position) = app.forms.mark_position.take() {
+        app.forms.mark_lon = position.lon;
+        app.forms.mark_lat = position.lat;
+        app.forms.mark_form_initialized = true;
+    }
+    if !app.forms.mark_form_initialized {
+        app.forms.mark_lon = app.viewport.center.lon;
+        app.forms.mark_lat = app.viewport.center.lat;
+        app.forms.mark_form_initialized = true;
+    }
+    egui::Window::new("Add Mark").id(egui::Id::new("add-mark")).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            ui.label("Longitude");
+            ui.add(egui::DragValue::new(&mut app.forms.mark_lon).speed(0.001).range(-180.0..=180.0).custom_formatter(|v, _| format!("{v:.5}")));
+            ui.label("Latitude");
+            ui.add(egui::DragValue::new(&mut app.forms.mark_lat).speed(0.001).range(-90.0..=90.0).custom_formatter(|v, _| format!("{v:.5}")));
+        });
         ui.text_edit_singleline(&mut app.forms.name);
         ui.horizontal(|ui| {
             if ui.button("Add").clicked() {
-                let name = if app.forms.name.trim().is_empty() { "Placemark".to_string() } else { app.forms.name.clone() };
+                let name = if app.forms.name.trim().is_empty() { "Mark".to_string() } else { app.forms.name.clone() };
+                let at = crate::geo::LonLat::new(app.forms.mark_lon, app.forms.mark_lat);
                 app.add_placemark(&name, at);
                 app.forms.name.clear();
+                app.forms.mark_form_initialized = false;
                 app.win.add_placemark = false;
             }
             if ui.button("Cancel").clicked() {
+                app.forms.mark_form_initialized = false;
                 app.win.add_placemark = false;
             }
         });
@@ -166,7 +183,7 @@ fn add_favorite(ctx: &egui::Context, app: &mut App) {
         return;
     }
     let mut open = true;
-    egui::Window::new("Add Favorite").id(egui::Id::new("add-favorite")).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
+    egui::Window::new("Save View").id(egui::Id::new("add-favorite")).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
         ui.label(format!("Current view {}", app.viewport.center.format()));
         ui.text_edit_singleline(&mut app.forms.name);
         ui.horizontal(|ui| {

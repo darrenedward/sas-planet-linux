@@ -168,7 +168,7 @@ impl App {
         }
         if ctx.input_mut(|i| i.consume_key(ctrl | egui::Modifiers::ALT, egui::Key::S)) && self.gps_live() {
             if let Some(position) = self.gps_fix().filter(|fix| fix.valid).map(|fix| fix.position()) {
-                self.add_placemark("GPS point", position);
+                self.open_mark_at(position);
             }
         }
         for (key, mode) in [

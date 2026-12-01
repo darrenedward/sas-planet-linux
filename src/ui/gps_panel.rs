@@ -86,9 +86,9 @@ fn status_window(ctx: &egui::Context, app: &mut App) {
         ui.checkbox(&mut app.cfg.ui.follow_gps, "Follow GPS Position");
         ui.checkbox(&mut app.cfg.ui.centered_gps, "Centered GPS Position");
         ui.add_enabled_ui(state.fix.is_some() && state.status.is_live(), |ui| {
-            if ui.button("Add placemark at position").clicked() && state.status.is_live() {
+            if ui.button("Add mark at position").clicked() && state.status.is_live() {
                 if let Some(f) = state.fix {
-                    app.add_placemark("GPS point", f.position());
+                    app.open_mark_at(f.position());
                 }
             }
         });
@@ -186,4 +186,3 @@ fn options_window(ctx: &egui::Context, app: &mut App) {
         app.win.gps_options = false;
     }
 }
-
