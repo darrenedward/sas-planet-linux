@@ -31,3 +31,4 @@
 - [x] 29. Add restrained semantic icon colors that remain legible in day and night themes.
 - [x] 30. Keep the overview map above the status bar with a responsive bottom inset.
 - [x] 31. Add an optional on-screen COG compass with a GPS toolbar toggle.
+- [x] 32. Define the navigation-object vocabulary and create the navigation-objects specification.
