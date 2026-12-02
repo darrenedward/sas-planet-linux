@@ -15,6 +15,8 @@
   per-data source failover, and the input/output safety boundary.
 - [x] Capture QtVlm AIS concepts as future-only, safety- and privacy-sensitive
   candidates.
+- [x] Capture QtVlm Radar, Charts, and S-63 concepts and separate transferable
+  map/cache ideas from hardware-, vector-chart-, and licensing-specific work.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.

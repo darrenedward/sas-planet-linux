@@ -6,6 +6,8 @@ Exploratory catalog only. These ideas are drawn from OpenCPN and QtVlm
 configuration screenshots. They are not approved implementation requirements.
 Review the remaining QtVlm references before deciding scope or priorities.
 
+Reference project: [QtVlm](https://github.com/nohal/qtVlm).
+
 ## Product direction
 
 Use other marine applications as sources of interaction ideas, not as a
@@ -129,6 +131,47 @@ from clearer grouping or more discoverable controls.
 - Defer AIS-specific reckoning, target extrapolation, ARPA/SART handling, and
   fleet management until the underlying data and behavior are implemented and
   safety-reviewed.
+
+### Radar integration — QtVlm Radar reference (future capability only)
+
+- SAS.Planet's current radar wishlist is simulator-first. Treat selecting
+  hardware/network interfaces, antenna position and bearing alignment, and
+  feeding heading/speed to a scanner as later hardware-integration ideas.
+- Guard sectors and radar collision alarms may be useful only when a real or
+  faithful simulated radar data source exists. Keep thresholds configurable
+  and warnings advisory; do not imply collision avoidance.
+- Radar relay or client control over a network is a separate, security-sensitive
+  feature. Do not expose control/listener ports by default.
+
+### Chart and tile display — QtVlm Charts references
+
+- Consider indicating when the displayed map is using lower-zoom fallback or
+  overzoom, and showing the source-tile zoom separately from viewport zoom.
+  This builds on SAS.Planet's existing lower-zoom fallback and helps users
+  understand source detail.
+- Consider per-source cache budgets/location and clearer local-source
+  rescan/rebuild controls if users need them. SAS.Planet already has
+  per-source MBTiles caches and cache/source managers; prefer extending those
+  rather than duplicating chart-folder workflows.
+- Consider independently controlling opacity/order and visibility of supported
+  local overlays. Do not imply that labels or features baked into raster tiles
+  can be toggled independently.
+- Vector-chart object filters, symbol/text sizing, sounding decluttering,
+  safety contours, isolated-danger highlighting, and light sectors are
+  capability-dependent. Only consider them with validated vector/depth data;
+  never infer safe water from raster imagery.
+- GSHHS coastline, borders, river and city labels are dataset-specific. Treat
+  them as optional sourced overlays, not built-in data, unless SAS.Planet adds
+  and documents a suitable data source.
+
+### Licensed chart formats — QtVlm S-63 reference (future capability only)
+
+- S-63 permit activation, license management, and protected chart catalogs do
+  not apply to current raster-map workflows. Revisit only if licensed chart
+  formats are supported.
+- Any future licensing flow must protect permits/activation material and
+  clearly distinguish licensed chart availability from ordinary MBTiles or
+  cached map sources.
 
 ### Appearance and interaction — QtVlm General > Appearance reference
 
