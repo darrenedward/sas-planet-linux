@@ -16,6 +16,14 @@ GPS, Marks, Routes, Tracks, and anchor-watch workflows. Keep controls
 progressively disclosed and avoid settings for capabilities the app does not
 yet provide.
 
+## User-highlighted priority
+
+The most compelling idea so far is a shared onboard workspace: a laptop at the
+chart table acts as the hub, while a waterproof tablet on deck connects over
+the boat's local network and sees the same available maps, navigation objects,
+and live navigation state. This is a product priority for further discovery,
+not yet an implementation commitment.
+
 ## Existing SAS.Planet settings and capabilities
 
 The current Options dialog has General, Maps, GPS, and Interface tabs. Existing
@@ -128,10 +136,14 @@ from clearer grouping or more discoverable controls.
 
 ### Local companion clients — QtVlm Companion reference
 
-- A useful future architecture is one onboard SAS.Planet station acting as a
-  local server/hub, with tablets or phones connecting over the boat's Wi-Fi to
-  view navigation data and available maps without each device connecting to
-  physical instruments.
+- Use one onboard SAS.Planet station as the authoritative local hub, with
+  tablets or phones connecting over the boat's Wi-Fi. Target a common workspace:
+  clients should see the host's available maps, shared Marks/Routes/Tracks, and
+  current GPS/instrument state without each device connecting to physical
+  instruments.
+- Clarify which data is live-streamed, which is stored/shared, and whether
+  clients may edit shared navigation objects. A read-only first version is
+  acceptable, but should not be described as full bidirectional synchronization.
 - Keep this distinct from NMEA output: NMEA forwarding shares supported
   sentences, while a companion protocol can provide selected app-level values
   and screens/actions.

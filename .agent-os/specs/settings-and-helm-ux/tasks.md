@@ -17,6 +17,8 @@
   per-data source failover, and the input/output safety boundary.
 - [x] Capture the local companion-client concept, including the distinction
   between telemetry, shared navigation objects, and cached map tiles.
+- [x] Record the user's top priority so far: a laptop-hosted shared workspace
+  for an on-deck device over the boat's local network.
 - [x] Capture QtVlm AIS concepts as future-only, safety- and privacy-sensitive
   candidates.
 - [x] Capture QtVlm Radar, Charts, and S-63 concepts and separate transferable
