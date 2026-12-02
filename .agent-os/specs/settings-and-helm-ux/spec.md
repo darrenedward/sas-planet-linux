@@ -60,9 +60,23 @@ from clearer grouping or more discoverable controls.
 - Consider a default boat speed for ETA estimates.
 - Consider configurable Route arrival radius, advance-on-arrival behavior, and
   whether an active Route should be restored at startup.
+- Consider configurable quick-action behavior for adding a destination/Mark or
+  creating and activating a Route, while preserving the distinction between
+  Marks, Route Waypoints, and direct-to destinations.
+- Consider optional completion feedback for lengthy Route operations, without
+  adding disruptive sounds to routine edits.
 - Consider defaults for Mark/Waypoint symbols and Mark visibility by zoom.
 - Treat these as preferences for existing navigation workflows, not as a
   commitment to add AIS or autopilot behavior.
+
+### Route fields and calculations — QtVlm Routes reference
+
+- Consider user-defined Route/Waypoint fields only if a concrete use case
+  emerges. Any calculated or accumulated field needs documented units,
+  precision, and calculation semantics.
+- Defer polar-file fields, rain-based route comparison, sail-change POIs, wind
+  arrows at route points, and routing-optimization formulas; these depend on
+  weather-routing or sailing-performance capabilities not currently present.
 
 ### Alerts — OpenCPN references
 
@@ -109,8 +123,49 @@ from clearer grouping or more discoverable controls.
   Keep smoothing presentation-only unless separately specified; never alter
   recorded GPS fixes or Track history.
 - Defer direct NMEA 2000/CAN access, proprietary instrument bridges, and
-  companion-app protocols until hardware support and a concrete user need are
-  established.
+  proprietary instrument bridges until hardware support and a concrete user
+  need are established.
+
+### Local companion clients — QtVlm Companion reference
+
+- A useful future architecture is one onboard SAS.Planet station acting as a
+  local server/hub, with tablets or phones connecting over the boat's Wi-Fi to
+  view navigation data and available maps without each device connecting to
+  physical instruments.
+- Keep this distinct from NMEA output: NMEA forwarding shares supported
+  sentences, while a companion protocol can provide selected app-level values
+  and screens/actions.
+- QtVlm's Companion documentation describes a connected client that receives
+  roughly 30 selected values and offers Chart, Anchor, Waypoint, and Race Start
+  screens. It requires the host to be running with acquisition or simulation
+  active and Companion output enabled; it is not evidence that every host
+  setting, dataset, or application state is mirrored.
+- For SAS.Planet, consider starting with read-only telemetry, active-Route
+  progress, and anchor status. Show connection state, source/freshness, and
+  stale/disconnected status. Add client-initiated actions only as a separately
+  permissioned phase.
+- Treat the hub as three separate services with separate rules: live sensor
+  telemetry, user-owned navigation objects (Marks/Routes/Tracks), and map tiles.
+  Start read-only; define ownership and conflict handling before allowing
+  clients to edit shared navigation objects.
+- SAS.Planet already downloads map tiles and stores per-source MBTiles caches.
+  Consider serving cached/offline tiles to connected clients so a central
+  station can provide map coverage to tablets. Live tile proxying and
+  redistribution of cached tiles are separate decisions: verify each provider's
+  terms, attribution, cache limits, and request pacing before enabling them.
+- Make clear which map sources and areas are available offline. A connected
+  client must not mistake a missing tile or disconnected host for current
+  coverage.
+- Require explicit local-network enablement and trusted-client pairing or
+  authentication. Bind to an intended interface, avoid WAN exposure by
+  default, and protect shared GPS/navigation data as well as any map service.
+- Provide reconnect behavior and clear host-unavailable messaging; clients
+  must not present stale values as live data.
+- Before implementing a QtVlm-compatible client or protocol, inspect its source
+  and verify framing, message schema/direction, session behavior, and supported
+  client actions. Screenshots and the Companion guide establish product
+  behavior, not implementation-level API compatibility.
+- Reference: [QtVlm Companion documentation](https://download.meltemus.com/qtvlm/companion_documentation_en.pdf).
 
 ### AIS target awareness — QtVlm AIS references (future capability only)
 
@@ -173,6 +228,22 @@ from clearer grouping or more discoverable controls.
   clearly distinguish licensed chart availability from ordinary MBTiles or
   cached map sources.
 
+### Weather, tides, and currents — QtVlm GRIB/Harmonics references
+
+- GRIB download management, time controls, weather overlays, particles, and
+  wind/current rendering are future capabilities. If added, consider user
+  choice of storage folder, cleanup/retention, selected variables, and clear
+  model/time/source attribution.
+- Harmonic tide/current datasets and weather stations may be valuable marine
+  data sources, but require provenance, coverage, validity times, and offline
+  behavior to be explicit. Do not imply forecast certainty.
+- Keep wind/current arrows, particles, gradients, and station labels
+  capability-dependent; only render them when the relevant data is available
+  and fresh.
+- Defer GRIB interpolation models, sail-specific routing, and automated
+  extension of forecast ranges until their calculation semantics and sources
+  are defined.
+
 ### Appearance and interaction — QtVlm General > Appearance reference
 
 - Consider a system-wide UI scale and, if needed, separate map-label and
@@ -223,6 +294,21 @@ from clearer grouping or more discoverable controls.
   screen.
 - Defer sailing-specific readouts, wind/polar distributions, GRIB pressure
   graphs, and instruments that require unsupported sensors or weather data.
+
+### Network and support preferences — QtVlm Internet/Advanced references
+
+- Consider optional system or user-configured HTTP proxy support if users need
+  SAS.Planet to work through restricted or satellite network connections.
+  Protect proxy credentials and keep provider-specific request policies intact.
+- Do not copy QtVlm-specific email-server or Iridium GO controls without a
+  corresponding SAS.Planet workflow.
+- Consider an opt-in support bundle that previews and redacts logs/config
+  before sharing. Never collect or transmit diagnostics silently.
+- Consider remembering window/dialog placement and size, with a reset action,
+  and optionally opening an exported file after success.
+- Keep sound-backend selection, native-file-dialog workarounds, and
+  GRIB/earth-model implementation switches out of normal settings unless a
+  demonstrated compatibility or user need justifies them.
 
 ### Defer or exclude unless the product gains the capability
 
