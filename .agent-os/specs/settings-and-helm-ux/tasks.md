@@ -5,6 +5,10 @@
 - [x] Capture relevant OpenCPN settings concepts as exploratory candidates.
 - [x] Capture QtVlm General > Appearance concepts and separate useful ideas
   from QtVlm-specific capabilities.
+- [x] Capture QtVlm General > Units and Language concepts, including
+  conditional CSV export settings.
+- [x] Capture QtVlm Boat concepts and separate Track/vessel-display candidates
+  from polar-, layline-, and GRIB-specific features.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.

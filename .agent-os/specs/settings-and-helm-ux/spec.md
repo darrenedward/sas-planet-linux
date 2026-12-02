@@ -31,10 +31,27 @@ from clearer grouping or more discoverable controls.
 
 - Add global display preferences for distance, speed, depth, and temperature
   units; coordinate formatting; and UTC versus local time.
+- Consider coordinate formats such as decimal degrees, degrees/minutes, and
+  degrees/minutes/seconds, applied consistently to readouts and coordinate
+  entry.
+- Consider a coherent nautical versus metric distance/speed preset, while
+  allowing depth and height units to remain independently selectable.
+- Consider a date-order preference (day/month versus month/day) separately
+  from the UTC/local time preference.
 - Distinguish true from magnetic bearings only when a reliable magnetic
   variation source is available, and identify that source.
 - Keep coordinates and measurements in canonical units internally; apply
   preferences only when displaying or entering values.
+- Treat temperature-unit controls as useful only when SAS.Planet displays
+  temperature data from a supported source.
+
+### Localization and tabular export — QtVlm Units and Language reference
+
+- Consider language selection and locale-aware number/date formatting as a
+  future localization feature, not as a translation-only dropdown.
+- If a tabular CSV export workflow is added, consider user-selectable decimal
+  and field separators, UTF-8 BOM, and whether to include all columns.
+- Do not add CSV-specific settings before there is a CSV export workflow.
 
 ### Navigation defaults — OpenCPN references
 
@@ -85,6 +102,23 @@ from clearer grouping or more discoverable controls.
 - Revisit quick dragging only for user-owned, editable Marks. External POI
   search results and read-only GPX layer objects must remain source-owned and
   non-editable.
+
+### Recording and navigation display — QtVlm Boat reference
+
+- Consider a compact, configurable helm-status panel for existing GPS and
+  active-Route metrics if users need them at a glance; do not reproduce the
+  VLM/Tactics microboards or their sailing-specific data model.
+- Consider configurable Track recording policy, such as accuracy/sampling,
+  maximum retained length, autosave interval, and archival/retention behavior.
+  Preserve explicit recording controls and avoid silently discarding history.
+- Consider making own-vessel COG/heading predictor visibility and line length
+  configurable; do not imply a true heading when only COG is available.
+- Treat a compact sailing microboard, polar-based reckoning, laylines,
+  TWA/CTW-based danger cones, and GRIB-driven calculations as capability-
+  dependent; they require sailing-performance or weather data not currently
+  represented by SAS.Planet.
+- Preserve north-up by default if course-up is added. QtVlm's polar/layline
+  orientation controls are not directly applicable to the current map.
 
 ### Defer or exclude unless the product gains the capability
 
