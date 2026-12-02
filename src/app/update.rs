@@ -95,6 +95,7 @@ impl eframe::App for App {
                             .as_ref()
                             .and_then(|draft| draft.editing_index),
                         tracks: &self.cfg.tracks,
+                        gpx_layers: &self.cfg.gpx_layers,
                         focused_poi: self.poi_search.selected.as_ref(),
                         paths: &self.imported_paths,
                         areas: &self.imported_areas,

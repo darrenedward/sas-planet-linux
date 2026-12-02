@@ -95,6 +95,8 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                                 }
                                 if ui.button("Export GPX…").clicked() {
                                     app.forms.gpx_export_route_index = Some(route_index);
+                                    app.forms.gpx_export_layer_index = None;
+                                    app.forms.gpx_export_navobj = false;
                                     app.forms.gpx_export_path = crate::config::expand_tilde(
                                         &app.forms.export_dir,
                                     )
@@ -188,7 +190,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                 if ui.button("Create Route…").clicked() {
                     app.start_route();
                 }
-                if ui.button("Import Routes from GPX…").clicked() {
+                if ui.button("Import Routes from GPX/NavObj…").clicked() {
                     app.forms.import_routes_only = true;
                     app.win.import = true;
                 }

@@ -24,13 +24,29 @@ pub fn bar(ui: &mut Ui, app: &mut App) {
 fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
         disabled(ui, "Create Shortcut");
-        if ui.button("Open...\t(KML/GPX import)").clicked() {
+        if ui.button("Open...\t(KML/GPX/OpenCPN backup)").clicked() {
             app.forms.import_routes_only = false;
+            app.forms.import_as_layer = false;
             app.win.import = true;
             ui.close_menu();
         }
         if ui.button("Export Navigation Objects...\t(GPX)").clicked() {
             app.forms.gpx_export_route_index = None;
+            app.forms.gpx_export_layer_index = None;
+            app.forms.gpx_export_navobj = false;
+            app.win.export_gpx = true;
+            ui.close_menu();
+        }
+        if ui
+            .button("Export OpenCPN NavObj backup...\t(XML)")
+            .clicked()
+        {
+            app.forms.gpx_export_route_index = None;
+            app.forms.gpx_export_layer_index = None;
+            app.forms.gpx_export_navobj = true;
+            app.forms.gpx_export_path = crate::config::expand_tilde("~/Charts/navobj.xml")
+                .to_string_lossy()
+                .to_string();
             app.win.export_gpx = true;
             ui.close_menu();
         }
@@ -281,6 +297,10 @@ fn layers(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Layers", |ui| {
         if ui.button("Hide All").clicked() {
             app.cfg.ui.overlays.clear();
+            ui.close_menu();
+        }
+        if ui.button("Manage layers…").clicked() {
+            app.win.layers = true;
             ui.close_menu();
         }
         ui.separator();

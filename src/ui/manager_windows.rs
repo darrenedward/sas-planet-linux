@@ -142,9 +142,111 @@ fn layers(ctx: &egui::Context, app: &mut App) {
             if ui.button("Hide all overlays").clicked() {
                 app.cfg.ui.overlays.clear();
             }
+            imported_gpx_layers(ui, app);
         });
     if !open {
         app.win.layers = false;
+    }
+}
+
+fn imported_gpx_layers(ui: &mut egui::Ui, app: &mut App) {
+    ui.separator();
+    ui.heading("Imported GPX layers");
+    if ui.button("Import GPX layer…").clicked() {
+        app.forms.import_path = crate::config::expand_tilde(&app.cfg.general.export_dir)
+            .to_string_lossy()
+            .to_string();
+        app.forms.import_routes_only = false;
+        app.forms.import_as_layer = true;
+        app.win.import = true;
+    }
+
+    if app.cfg.gpx_layers.is_empty() {
+        ui.label("No imported GPX layers.");
+        return;
+    }
+
+    let mut visibility_changed = false;
+    let mut export_index = None;
+    let mut remove_index = None;
+    for (index, layer) in app.cfg.gpx_layers.iter_mut().enumerate() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.checkbox(&mut layer.visible, &layer.name).changed() {
+                visibility_changed = true;
+            }
+            ui.label(
+                RichText::new(format!("{} objects", layer.object_count()))
+                    .small()
+                    .weak(),
+            );
+            if ui.button("Export GPX…").clicked() {
+                export_index = Some(index);
+            }
+            if ui.button("Remove…").clicked() {
+                remove_index = Some(index);
+            }
+        });
+    }
+    if visibility_changed {
+        app.persist();
+    }
+    if let Some(index) = export_index {
+        if let Some(layer) = app.cfg.gpx_layers.get(index) {
+            let filename = safe_layer_filename(&layer.name);
+            app.forms.gpx_export_route_index = None;
+            app.forms.gpx_export_layer_index = Some(index);
+            app.forms.gpx_export_navobj = false;
+            app.forms.gpx_export_path = crate::config::expand_tilde(&app.cfg.general.export_dir)
+                .join(format!("{filename}.gpx"))
+                .to_string_lossy()
+                .to_string();
+            app.win.export_gpx = true;
+        }
+    }
+    if let Some(index) = remove_index {
+        app.forms.remove_gpx_layer_index = Some(index);
+    }
+
+    let pending = app.forms.remove_gpx_layer_index.and_then(|index| {
+        app.cfg
+            .gpx_layers
+            .get(index)
+            .map(|layer| (index, layer.name.clone()))
+    });
+    if let Some((index, name)) = pending {
+        ui.separator();
+        ui.label(format!(
+            "Remove “{name}” from this app? The original GPX file will not be changed."
+        ));
+        ui.horizontal(|ui| {
+            if ui.button("Remove layer").clicked() {
+                app.cfg.gpx_layers.remove(index);
+                app.forms.remove_gpx_layer_index = None;
+                app.persist();
+                app.notice(format!("Removed GPX layer “{name}”"));
+            }
+            if ui.button("Keep layer").clicked() {
+                app.forms.remove_gpx_layer_index = None;
+            }
+        });
+    }
+}
+
+fn safe_layer_filename(name: &str) -> String {
+    let filename: String = name
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if filename.is_empty() {
+        "layer".into()
+    } else {
+        filename
     }
 }
 

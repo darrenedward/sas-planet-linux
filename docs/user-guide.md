@@ -239,17 +239,29 @@ The app does not automatically import every file in `~/Charts`. Register
 files through this dialog when you want to inspect them. Registered files are
 also listed in the optional Layers panel and Cache Manager.
 
-### Import KML and GPX
+### Import KML, GPX, and OpenCPN navigation backups
 
-Use **Operations ▸ Open...** and select a KML or GPX file. KML polygons become
-the current Selection Manager area and KML points become Marks. GPX waypoints
-become Marks, while `<rte>` and `<trk>` remain separate persisted Route and
-Track objects. Object names, ordered points, Track segments, and available
-timestamps are retained. Importing geometry does not create, copy, or modify
-MBTiles cache files.
+Use **Operations ▸ Open...** and select a KML, GPX, or OpenCPN `navobj.xml`
+backup. Numbered OpenCPN backups such as `navobj.xml.1` are accepted too. KML
+polygons become the current Selection Manager area and KML points become Marks.
+GPX/OpenCPN waypoints become Marks, while `<rte>` and `<trk>` remain separate
+persisted Route and Track objects. Object names, ordered points, Track
+segments, and available timestamps are retained. Importing geometry does not
+create, copy, or modify MBTiles cache files.
 
 Use **Operations ▸ Export Navigation Objects... (GPX)** to export all current
 Marks, Routes, and Tracks. Imported KML lines and areas are not included.
+Choose **Operations ▸ Export OpenCPN NavObj backup... (XML)** to write the
+supported Marks, Routes, and Tracks as a GPX-based `navobj.xml` file. Data
+fields not represented by this app's navigation model or OpenCPN-only extensions
+are not synthesized.
+
+To keep a GPX file separate from editable navigation objects, select it in
+**Operations ▸ Open...** and enable **Import GPX as a read-only layer**. Layers
+remain grouped by source filename and can be shown/hidden, exported as GPX, or
+removed from **Layers ▸ Manage layers...**. Removing a layer does not change its
+source file. Exporting a layer writes its supported Marks, Routes, and Tracks
+to one GPX file.
 
 ## 9. POIs, marks, routes, and tracks
 

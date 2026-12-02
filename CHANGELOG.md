@@ -16,3 +16,7 @@
   boat launches.
 - Added Track split/simplify tools, Route-only GPX import/export, Mark-to-Route
   shortcuts, and offline POI search from user-loaded GeoJSON.
+- Added import support for OpenCPN `navobj.xml` backups, including numbered
+  backups, and export of supported navigation objects as OpenCPN-compatible XML.
+- Added persistent, toggleable, read-only GPX layers with import and export,
+  separate from editable navigation objects.

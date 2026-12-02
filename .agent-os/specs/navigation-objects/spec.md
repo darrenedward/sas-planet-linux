@@ -190,6 +190,15 @@ GPX interchange must preserve source semantics:
 - Export preserves object names, descriptions, point order, coordinates,
   timestamps, and Track segment boundaries. Elevation and the app's speed/course
   extension values are preserved where available.
+- OpenCPN `navobj.xml` and numbered `navobj.xml.N` backups are GPX-based
+  navigation backups. Import them as editable navigation objects and allow a
+  route-only import to extract only their Routes.
+- Export supported navigation objects as a GPX 1.1 XML `navobj.xml` file with
+  OpenCPN's and Garmin's extension namespaces. OpenCPN-only fields not modeled
+  by SAS.Planet RS are not synthesized.
+- GPX may also be imported as a named read-only layer. Layer visibility and
+  membership persist independently of editable Marks, Routes, and Tracks.
+  Exporting a layer writes its supported contents to one GPX file.
 
 Import must not silently turn Tracks into Routes or Routes into Tracks.
 Export must preserve names, order, timestamps, and coordinates where available.
@@ -253,18 +262,22 @@ or Routes.
 8. Existing Marks remain readable after the new model is added.
 9. Viewing or selecting a POI never creates or modifies a Mark.
 10. POI requests are explicit, bounded, source-owned, attributed, and report
-     the location data sent to the selected provider.
-11. A new Route starts at a fresh valid GPS fix when available, otherwise keeps
+    the location data sent to the selected provider.
+11. OpenCPN navigation backups import and export without conflating Tracks,
+    Routes, or Marks.
+12. GPX layer import, visibility, removal, and export remain separate from
+    editable navigation objects.
+13. A new Route starts at a fresh valid GPS fix when available, otherwise keeps
     the manual map-click start workflow; **Navigate to here** remains a separate
     direct-to destination.
-12. In a Route draft, dragging a Waypoint moves it and dragging a leg inserts a
+14. In a Route draft, dragging a Waypoint moves it and dragging a leg inserts a
     detour Waypoint in the correct order without changing Marks or Tracks.
-13. Route editing is described as manual; the app does not imply that it
+15. Route editing is described as manual; the app does not imply that it
     calculates safe-water, depth-aware, or hazard-avoiding geometry.
-14. Mark categories remain independent from visual symbols; existing and new
-     symbol IDs are retained, and unknown imported IDs display with a safe
-     fallback rather than being rewritten.
-15. Track tools preserve Track metadata, per-segment boundaries, and endpoints;
+16. Mark categories remain independent from visual symbols; existing and new
+    symbol IDs are retained, and unknown imported IDs display with a safe
+    fallback rather than being rewritten.
+17. Track tools preserve Track metadata, per-segment boundaries, and endpoints;
     Route-only GPX operations leave Marks and Tracks unaffected; local POI
     searches use only the loaded GeoJSON file.
 

@@ -40,9 +40,25 @@ pub struct Document {
     pub tracks: Vec<Track>,
 }
 
+/// OpenCPN names its GPX navigation backups `navobj.xml` and rotates numbered
+/// copies such as `navobj.xml.1`.
+pub fn is_opencpn_navobj_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
+    name == "navobj.xml"
+        || name
+            .strip_prefix("navobj.xml.")
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()))
+}
+
 pub fn from_file(path: &Path) -> Result<Document> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    if is_opencpn_navobj_path(path) {
+        return parse_gpx(&text).context("parsing OpenCPN navigation backup");
+    }
     match path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -52,19 +68,24 @@ pub fn from_file(path: &Path) -> Result<Document> {
         Some("kml") => parse_kml(&text),
         Some("gpx") => parse_gpx(&text),
         Some(extension) => {
-            bail!("unsupported import format .{extension}; choose a KML or GPX file")
+            bail!(
+                "unsupported import format .{extension}; choose KML, GPX, or an OpenCPN navobj.xml backup"
+            )
         }
-        None => bail!("the import file has no extension; choose a KML or GPX file"),
+        None => bail!(
+            "the import file has no extension; choose KML, GPX, or an OpenCPN navobj.xml backup"
+        ),
     }
 }
 
 pub fn routes_from_file(path: &Path) -> Result<Vec<Route>> {
-    if path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .is_none_or(|extension| !extension.eq_ignore_ascii_case("gpx"))
+    if !is_opencpn_navobj_path(path)
+        && path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_none_or(|extension| !extension.eq_ignore_ascii_case("gpx"))
     {
-        bail!("Route import requires a GPX file");
+        bail!("Route import requires a GPX or OpenCPN navobj.xml file");
     }
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
@@ -320,6 +341,55 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["Start", "Finish"]
         );
+    }
+
+    #[test]
+    fn recognizes_opencpn_navobj_and_rotated_backup_names() {
+        assert!(is_opencpn_navobj_path(Path::new("navobj.xml")));
+        assert!(is_opencpn_navobj_path(Path::new("NAVOBJ.XML.1")));
+        assert!(!is_opencpn_navobj_path(Path::new("navobj.xml.backup")));
+        assert!(!is_opencpn_navobj_path(Path::new("other.xml")));
+    }
+
+    #[test]
+    fn imports_opencpn_navobj_xml_as_navigation_objects() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory =
+            std::env::temp_dir().join(format!("sas-planet-navobj-{}-{unique}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("navobj.xml");
+        let xml = r#"
+            <gpx version="1.1" creator="OpenCPN"
+                 xmlns="http://www.topografix.com/GPX/1/1"
+                 xmlns:opencpn="http://www.opencpn.org">
+              <wpt lat="-40.9" lon="176.2"><name>Harbour</name><sym>Anchor</sym></wpt>
+              <rte><name>Passage</name><rtept lat="-40.8" lon="176.1"><name>Start</name></rtept></rte>
+              <trk><name>Log</name><trkseg><trkpt lat="-40.7" lon="176.0"/></trkseg></trk>
+            </gpx>
+        "#;
+        std::fs::write(&path, xml).unwrap();
+
+        let imported = from_file(&path).unwrap();
+
+        assert_eq!(imported.placemarks.len(), 1);
+        assert_eq!(imported.placemarks[0].name, "Harbour");
+        assert_eq!(imported.routes.len(), 1);
+        assert_eq!(imported.routes[0].name, "Passage");
+        assert_eq!(imported.tracks.len(), 1);
+        assert_eq!(imported.tracks[0].name, "Log");
+
+        let rotated_backup = directory.join("navobj.xml.1");
+        std::fs::copy(&path, &rotated_backup).unwrap();
+        let routes = routes_from_file(&rotated_backup).unwrap();
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].name, "Passage");
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(rotated_backup);
+        let _ = std::fs::remove_dir(directory);
     }
 
     #[test]

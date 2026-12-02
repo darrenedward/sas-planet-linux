@@ -6,10 +6,28 @@ use std::fmt::Write as _;
 const GPX_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="sas-planet-rs" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:nav="https://github.com/sasgis/sas.planet.src/xmlns/gpx/1" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
 "#;
+const NAVOBJ_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="SAS.Planet RS" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3" xmlns:opencpn="http://www.opencpn.org" xmlns:nav="https://github.com/sasgis/sas.planet.src/xmlns/gpx/1" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+"#;
 
 pub fn export_gpx(marks: &[Mark], routes: &[Route], tracks: &[Track]) -> Result<String> {
+    export_with_header(marks, routes, tracks, GPX_HEADER)
+}
+
+/// Export the supported navigation objects in the GPX XML structure OpenCPN
+/// uses for `navobj.xml` backups.
+pub fn export_navobj_xml(marks: &[Mark], routes: &[Route], tracks: &[Track]) -> Result<String> {
+    export_with_header(marks, routes, tracks, NAVOBJ_HEADER)
+}
+
+fn export_with_header(
+    marks: &[Mark],
+    routes: &[Route],
+    tracks: &[Track],
+    header: &str,
+) -> Result<String> {
     let mut output = String::with_capacity(4096);
-    output.push_str(GPX_HEADER);
+    output.push_str(header);
 
     for mark in marks {
         validate_position(mark.lon, mark.lat)?;
@@ -194,6 +212,36 @@ mod tests {
         assert_eq!(imported.routes, routes);
         assert_eq!(imported.tracks, tracks);
         assert!(imported.paths.is_empty());
+    }
+
+    #[test]
+    fn navobj_xml_export_uses_opencpn_gpx_namespaces_and_round_trips_objects() {
+        let marks = vec![Mark {
+            name: "Harbour".into(),
+            lon: 176.2,
+            lat: -40.9,
+            ..Mark::default()
+        }];
+        let route = Route {
+            name: "Passage".into(),
+            waypoints: vec![Waypoint {
+                name: "Start".into(),
+                lon: 176.1,
+                lat: -40.8,
+                ..Waypoint::default()
+            }],
+            ..Route::default()
+        };
+        let serialized = export_navobj_xml(&marks, std::slice::from_ref(&route), &[]).unwrap();
+
+        assert!(serialized.contains("xmlns:opencpn=\"http://www.opencpn.org\""));
+        assert!(
+            serialized.contains("xmlns:gpxx=\"http://www.garmin.com/xmlschemas/GpxExtensions/v3\"")
+        );
+        let imported = parse_gpx(&serialized).unwrap();
+        assert_eq!(imported.placemarks.len(), 1);
+        assert_eq!(imported.routes, vec![route]);
+        assert!(imported.tracks.is_empty());
     }
 
     #[test]

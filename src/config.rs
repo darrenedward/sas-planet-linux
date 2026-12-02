@@ -18,6 +18,7 @@ pub struct Config {
     pub marks: Vec<Mark>,
     pub routes: Vec<crate::navigation_objects::Route>,
     pub tracks: Vec<crate::navigation_objects::Track>,
+    pub gpx_layers: Vec<crate::navigation_objects::GpxLayer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,7 +202,7 @@ pub struct Favorite {
     pub zoom: f32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Mark {
     pub name: String,
@@ -357,6 +358,17 @@ mod tests {
     fn config_round_trips_through_toml() {
         let mut cfg = Config::default();
         cfg.general.poi_geojson_path = Some("~/Places/harbour.geojson".into());
+        cfg.gpx_layers.push(crate::navigation_objects::GpxLayer {
+            name: "Harbour approaches".into(),
+            marks: vec![Mark {
+                name: "Safe water".into(),
+                lon: 176.2,
+                lat: -40.9,
+                ..Mark::default()
+            }],
+            visible: false,
+            ..crate::navigation_objects::GpxLayer::default()
+        });
         let text = toml::to_string_pretty(&cfg).unwrap();
         let back: Config = toml::from_str(&text).unwrap();
         assert_eq!(back.ui.download_mode, "cache_internet");
@@ -368,6 +380,7 @@ mod tests {
         assert_eq!(back.navigation.anchor_radius_m, 50.0);
         assert!(back.routes.is_empty());
         assert!(back.tracks.is_empty());
+        assert_eq!(back.gpx_layers, cfg.gpx_layers);
         assert_eq!(
             back.general.poi_geojson_path.as_deref(),
             Some("~/Places/harbour.geojson")
@@ -420,6 +433,7 @@ mod tests {
         assert!(cfg.tracks[0].visible);
         assert!(cfg.tracks[0].segments.is_empty());
         assert!(cfg.routes.is_empty());
+        assert!(cfg.gpx_layers.is_empty());
         assert_eq!(cfg.general.poi_geojson_path, None);
     }
 }

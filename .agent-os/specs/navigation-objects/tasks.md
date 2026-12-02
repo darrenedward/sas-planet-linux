@@ -84,3 +84,16 @@
   without changing the source Mark.
 - [x] Add searchable chart-local POIs using a user-loaded GeoJSON file; current
   MBTiles packs contain raster tile images, not place records.
+
+## Phase 9 — OpenCPN navigation interchange
+
+- [x] Import `navobj.xml` and numbered OpenCPN backups as navigation objects;
+  keep route-only import semantics.
+- [x] Export supported Marks, Routes, and Tracks as an OpenCPN-compatible
+  `navobj.xml` backup.
+- [x] Import GPX files as named, persisted, read-only layers without flattening
+  their contents into editable navigation objects.
+- [x] Toggle, remove, and export GPX layers; preserve normal editable GPX
+  import/export alongside layer operations.
+- [x] Add parser, export, persistence, and backward-compatibility tests; update
+  the user guide and changelog.

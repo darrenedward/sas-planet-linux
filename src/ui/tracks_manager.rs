@@ -46,6 +46,8 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
             ui.horizontal(|ui| {
                 if ui.button("Export all as GPX…").clicked() {
                     app.forms.gpx_export_route_index = None;
+                    app.forms.gpx_export_layer_index = None;
+                    app.forms.gpx_export_navobj = false;
                     app.win.export_gpx = true;
                 }
             });

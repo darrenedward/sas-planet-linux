@@ -41,10 +41,56 @@ impl App {
                         "Imported {marks} Marks, {routes} Routes, {tracks} Tracks, {paths} paths, {areas} areas"
                     ));
                 }
+                self.persist();
                 true
             }
             Err(error) => {
                 self.notice(format!("Could not import {}: {error:#}", path.display()));
+                false
+            }
+        }
+    }
+
+    pub fn import_gpx_layer_file(&mut self, path: &str) -> bool {
+        let path = crate::config::expand_tilde(path);
+        if crate::import::is_opencpn_navobj_path(&path)
+            || path
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_none_or(|extension| !extension.eq_ignore_ascii_case("gpx"))
+        {
+            self.notice("Read-only layers can only be imported from GPX files");
+            return false;
+        }
+
+        match crate::import::from_file(&path) {
+            Ok(document) => {
+                let name = path
+                    .file_stem()
+                    .and_then(|name| name.to_str())
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or("GPX layer")
+                    .to_owned();
+                let layer = crate::navigation_objects::GpxLayer::from_document(name, document);
+                let count = layer.object_count();
+                if count == 0 {
+                    self.notice(format!(
+                        "No supported GPX objects found in {}",
+                        path.display()
+                    ));
+                    return false;
+                }
+                let name = layer.name.clone();
+                self.cfg.gpx_layers.push(layer);
+                self.persist();
+                self.notice(format!("Imported GPX layer “{name}” ({count} objects)"));
+                true
+            }
+            Err(error) => {
+                self.notice(format!(
+                    "Could not import GPX layer {}: {error:#}",
+                    path.display()
+                ));
                 false
             }
         }
@@ -75,21 +121,40 @@ impl App {
     }
 
     pub fn export_navigation_gpx(&mut self, path: &str) -> Result<PathBuf> {
-        let path = crate::config::expand_tilde(path);
         let contents = crate::navigation_objects::gpx::export_gpx(
             &self.cfg.marks,
             &self.cfg.routes,
             &self.cfg.tracks,
         )?;
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            std::fs::create_dir_all(parent)
-                .with_context(|| format!("creating {}", parent.display()))?;
-        }
-        std::fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
+        let path = write_navigation_file(path, contents)?;
         self.notice(format!("Exported navigation objects to {}", path.display()));
+        Ok(path)
+    }
+
+    pub fn export_navigation_navobj_xml(&mut self, path: &str) -> Result<PathBuf> {
+        let contents = crate::navigation_objects::gpx::export_navobj_xml(
+            &self.cfg.marks,
+            &self.cfg.routes,
+            &self.cfg.tracks,
+        )?;
+        let path = write_navigation_file(path, contents)?;
+        self.notice(format!(
+            "Exported OpenCPN navigation backup to {}",
+            path.display()
+        ));
+        Ok(path)
+    }
+
+    pub fn export_gpx_layer(&mut self, layer_index: usize, path: &str) -> Result<PathBuf> {
+        let layer = self
+            .cfg
+            .gpx_layers
+            .get(layer_index)
+            .ok_or_else(|| anyhow::anyhow!("GPX layer no longer exists"))?;
+        let contents = layer.export_gpx()?;
+        let name = layer.name.clone();
+        let path = write_navigation_file(path, contents)?;
+        self.notice(format!("Exported GPX layer “{name}” to {}", path.display()));
         Ok(path)
     }
 
@@ -100,16 +165,21 @@ impl App {
             .get(route_index)
             .ok_or_else(|| anyhow::anyhow!("Route no longer exists"))?;
         let contents = crate::navigation_objects::gpx::export_route_gpx(route)?;
-        let path = crate::config::expand_tilde(path);
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            std::fs::create_dir_all(parent)
-                .with_context(|| format!("creating {}", parent.display()))?;
-        }
-        std::fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
+        let path = write_navigation_file(path, contents)?;
         self.notice(format!("Exported Route to {}", path.display()));
         Ok(path)
     }
+}
+
+fn write_navigation_file(path: &str, contents: String) -> Result<PathBuf> {
+    let path = crate::config::expand_tilde(path);
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating {}", parent.display()))?;
+    }
+    std::fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
 }

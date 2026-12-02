@@ -3,12 +3,13 @@ use crate::config::Mark;
 use crate::geo::LonLat;
 use crate::gps::Fix;
 use crate::import::{ImportedArea, ImportedPath};
-use crate::navigation_objects::{Route, Track};
+use crate::navigation_objects::{GpxLayer, Route, Track};
 use crate::pois::Poi;
 use eframe::egui::{self, Color32, Pos2, Shape, Stroke};
 
 const TRAIL: Color32 = Color32::from_rgb(0, 170, 255);
 const BOAT: Color32 = Color32::from_rgb(255, 60, 60);
+const GPX_LAYER: Color32 = Color32::from_rgb(190, 125, 245);
 
 /// Everything drawn above the tile layers.
 pub struct Overlays<'a> {
@@ -20,6 +21,7 @@ pub struct Overlays<'a> {
     pub draft_route: Option<&'a Route>,
     pub draft_route_index: Option<usize>,
     pub tracks: &'a [Track],
+    pub gpx_layers: &'a [GpxLayer],
     pub focused_poi: Option<&'a Poi>,
     pub paths: &'a [ImportedPath],
     pub areas: &'a [ImportedArea],
@@ -110,24 +112,11 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
             ));
         }
     }
+    for layer in o.gpx_layers.iter().filter(|layer| layer.visible) {
+        paint_gpx_layer(painter, vp, off, layer, o.labels);
+    }
     for track in o.tracks {
-        if !track.visible {
-            continue;
-        }
-        for segment in &track.segments {
-            let points: Vec<Pos2> = segment
-                .iter()
-                .map(|point| vp.lonlat_to_screen(LonLat::new(point.lon, point.lat)) + off)
-                .collect();
-            if points.len() > 1 {
-                painter.add(Shape::line(
-                    points,
-                    Stroke::new(2.5, Color32::from_rgb(40, 190, 220)),
-                ));
-            } else if let Some(point) = points.first() {
-                painter.circle_filled(*point, 3.0, Color32::from_rgb(40, 190, 220));
-            }
-        }
+        paint_track(painter, vp, off, track, Color32::from_rgb(40, 190, 220));
     }
     for (index, route) in o.routes.iter().enumerate() {
         if Some(index) != o.draft_route_index {
@@ -201,6 +190,63 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
             egui::FontId::proportional(13.0),
             Color32::WHITE,
         );
+    }
+}
+
+fn paint_gpx_layer(
+    painter: &egui::Painter,
+    vp: &Viewport,
+    off: egui::Vec2,
+    layer: &GpxLayer,
+    labels: bool,
+) {
+    for track in &layer.tracks {
+        paint_track(painter, vp, off, track, GPX_LAYER);
+    }
+    for route in &layer.routes {
+        paint_route(painter, vp, off, route, GPX_LAYER);
+    }
+    for mark in &layer.marks {
+        let position = LonLat::new(mark.lon, mark.lat);
+        let screen = vp.lonlat_to_screen(position) + off;
+        crate::map::mark_symbols::paint_mark_symbol(
+            painter,
+            screen,
+            crate::map::mark_symbols::category_color(&mark.category),
+            &mark.symbol,
+        );
+        if labels && !mark.name.is_empty() {
+            painter.text(
+                screen + egui::vec2(12.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                format!("{} · {}", layer.name, mark.name),
+                egui::FontId::proportional(13.0),
+                Color32::WHITE,
+            );
+        }
+    }
+}
+
+fn paint_track(
+    painter: &egui::Painter,
+    vp: &Viewport,
+    off: egui::Vec2,
+    track: &Track,
+    color: Color32,
+) {
+    if !track.visible {
+        return;
+    }
+    for segment in &track.segments {
+        let points: Vec<Pos2> = segment
+            .iter()
+            .map(|point| vp.lonlat_to_screen(LonLat::new(point.lon, point.lat)) + off)
+            .collect();
+        if points.len() > 1 {
+            painter.add(Shape::line(points, Stroke::new(2.5, color)));
+        } else if let Some(point) = points.first() {
+            painter.circle_filled(*point, 3.0, color);
+        }
     }
 }
 

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 pub mod gpx;
+mod layer;
+pub use layer::GpxLayer;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
