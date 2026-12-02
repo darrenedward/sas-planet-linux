@@ -130,9 +130,8 @@ from clearer grouping or more discoverable controls.
 - Consider per-sensor smoothing or calibration only for supported readings.
   Keep smoothing presentation-only unless separately specified; never alter
   recorded GPS fixes or Track history.
-- Defer direct NMEA 2000/CAN access, proprietary instrument bridges, and
-  proprietary instrument bridges until hardware support and a concrete user
-  need are established.
+- Defer direct NMEA 2000/CAN access and proprietary instrument bridges until
+  hardware support and a concrete user need are established.
 
 ### Local companion clients — QtVlm Companion reference
 
