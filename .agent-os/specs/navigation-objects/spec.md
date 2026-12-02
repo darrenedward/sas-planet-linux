@@ -11,7 +11,8 @@ distinctions consistently through its Route & Mark Manager and GPX workflows.
 This specification defines the vocabulary and workflows before the Rust
 implementation is expanded.
 
-Implementation checkpoint for Phases 3–5: commit `bc9b3a6`.
+Implementation checkpoints: Phases 3–5 in commit `bc9b3a6`; Phase 6 in commit
+`cb0aea6`.
 
 ## Domain model
 
