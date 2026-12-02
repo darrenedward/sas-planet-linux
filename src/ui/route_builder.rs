@@ -22,9 +22,21 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
     .show(ctx, |ui| {
         ui.label(
             RichText::new(
-                "Click the chart to add ordered Waypoints. Enter finishes; Escape cancels.",
+                "Click the chart to add ordered Waypoints. Drag a Waypoint to move it, or drag a leg to insert a detour Waypoint. Enter finishes; Escape cancels.",
             )
             .weak(),
+        );
+        ui.label(
+            RichText::new(
+                "Route legs are straight lines; this is manual planning, not depth or hazard avoidance.",
+            )
+            .small()
+            .weak(),
+        );
+        ui.label(
+            RichText::new("A Route is a plan; a Track is recorded GPS history.")
+                .small()
+                .weak(),
         );
         ui.horizontal(|ui| {
             ui.label("Route name");

@@ -43,7 +43,14 @@ pub fn map_context_menu(ctx: &egui::Context, app: &mut App, response: &egui::Res
                 app.add_route_waypoint(point);
                 ui.close_menu();
             }
-        } else if ui.button("Create Route starting here").clicked() {
+        } else if ui
+            .button(if app.fresh_gps_position().is_some() {
+                "Create Route from GPS to here"
+            } else {
+                "Create Route starting here"
+            })
+            .clicked()
+        {
             app.start_route();
             app.add_route_waypoint(point);
             ui.close_menu();

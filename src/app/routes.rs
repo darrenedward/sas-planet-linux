@@ -4,13 +4,9 @@ use crate::geo::LonLat;
 use crate::map::measurement::{bearing_deg, distance_m};
 use crate::navigation_objects::{Route, Waypoint};
 
-const ARRIVAL_RADIUS_M: f64 = 50.0;
+pub use super::route_draft::DraftRoute;
 
-#[derive(Debug, Clone)]
-pub struct DraftRoute {
-    pub route: Route,
-    pub editing_index: Option<usize>,
-}
+const ARRIVAL_RADIUS_M: f64 = 50.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActiveRoute {
@@ -32,14 +28,16 @@ impl App {
             self.notice("Finish or cancel the current Route first");
             return;
         }
+        let start_position = self.fresh_gps_position();
         self.forms.route_name.clear();
         self.forms.route_description.clear();
-        self.route_draft = Some(DraftRoute {
-            route: Route::default(),
-            editing_index: None,
-        });
+        self.route_draft = Some(DraftRoute::new_route(start_position));
         self.set_tool(Tool::RouteBuild);
-        self.notice("Route creation started: click the chart to add Waypoints");
+        self.notice(if start_position.is_some() {
+            "Route creation started at the fresh GPS position; click the chart to add Waypoints"
+        } else {
+            "Route creation started: click the chart to add Waypoints"
+        });
     }
 
     pub fn edit_route(&mut self, index: usize) -> bool {
@@ -59,25 +57,15 @@ impl App {
         }
         self.forms.route_name = route.name.clone();
         self.forms.route_description = route.description.clone();
-        self.route_draft = Some(DraftRoute {
-            route,
-            editing_index: Some(index),
-        });
+        self.route_draft = Some(DraftRoute::editing(route, index));
         self.set_tool(Tool::RouteBuild);
         true
     }
 
     pub fn add_route_waypoint(&mut self, position: LonLat) {
-        let Some(draft) = &mut self.route_draft else {
-            return;
-        };
-        let index = draft.route.waypoints.len() + 1;
-        draft.route.waypoints.push(Waypoint {
-            name: format!("Waypoint {index}"),
-            lon: position.lon,
-            lat: position.lat,
-            ..Waypoint::default()
-        });
+        if let Some(draft) = &mut self.route_draft {
+            draft.add_waypoint(position);
+        }
     }
 
     pub fn undo_route_waypoint(&mut self) -> bool {
@@ -130,6 +118,25 @@ impl App {
         waypoint.lat = lat;
     }
 
+    pub fn begin_draft_route_drag(&mut self, pointer: eframe::egui::Pos2) -> bool {
+        let Some(draft) = &mut self.route_draft else {
+            return false;
+        };
+        draft.begin_map_drag(&self.viewport, pointer)
+    }
+
+    pub fn drag_draft_route_to(&mut self, pointer: eframe::egui::Pos2) {
+        if let Some(draft) = &mut self.route_draft {
+            draft.drag_to(&self.viewport, pointer);
+        }
+    }
+
+    pub fn end_draft_route_drag(&mut self) {
+        if let Some(draft) = &mut self.route_draft {
+            draft.end_map_drag();
+        }
+    }
+
     pub fn add_mark_to_draft(&mut self, mark_index: usize) -> bool {
         let Some(mark) = self.cfg.marks.get(mark_index) else {
             return false;
@@ -143,34 +150,33 @@ impl App {
     }
 
     pub fn finish_route_draft(&mut self) -> bool {
-        let Some(draft) = &self.route_draft else {
+        let Some(draft) = self.route_draft.take() else {
             return false;
         };
-        if draft.route.waypoints.len() < 2 {
-            self.notice("A Route needs at least two Waypoints");
-            return false;
-        }
-        if draft
-            .editing_index
-            .is_some_and(|index| index >= self.cfg.routes.len())
-        {
-            self.notice("That Route no longer exists");
-            return false;
-        }
-        let mut draft = self.route_draft.take().unwrap();
-        draft.route.name = if self.forms.route_name.trim().is_empty() {
-            "Route".into()
-        } else {
-            self.forms.route_name.trim().into()
+        let outcome = match draft.save_into(
+            &mut self.cfg.routes,
+            &self.forms.route_name,
+            &self.forms.route_description,
+        ) {
+            Ok(outcome) => outcome,
+            Err(super::route_draft::DraftSaveError::Incomplete(draft)) => {
+                self.route_draft = Some(draft);
+                self.notice("A Route needs at least two Waypoints");
+                return false;
+            }
+            Err(super::route_draft::DraftSaveError::MissingRoute(draft)) => {
+                self.route_draft = Some(draft);
+                self.notice("That Route no longer exists");
+                return false;
+            }
         };
-        draft.route.description = self.forms.route_description.trim().into();
-        let name = draft.route.name.clone();
-        if let Some(index) = draft.editing_index {
-            self.cfg.routes[index] = draft.route;
-            self.notice(format!("Route \"{name}\" updated"));
-        } else {
-            self.cfg.routes.push(draft.route);
-            self.notice(format!("Route \"{name}\" saved"));
+        match outcome {
+            super::route_draft::DraftSaveOutcome::Created(name) => {
+                self.notice(format!("Route \"{name}\" saved"));
+            }
+            super::route_draft::DraftSaveOutcome::Updated(name) => {
+                self.notice(format!("Route \"{name}\" updated"));
+            }
         }
         self.forms.route_name.clear();
         self.forms.route_description.clear();

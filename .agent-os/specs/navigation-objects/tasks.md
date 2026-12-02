@@ -51,3 +51,15 @@
 - [x] Add nearby/name/category search with distance and bearing.
 - [x] Make **Save as Mark** explicit and test that viewing a POI does not
   silently create or modify a Mark.
+
+## Phase 6 — GPS-started Route planning and detours
+
+- [x] Seed a new Route from the latest fresh GPS fix when available; preserve
+  manual map-click starts when no fresh fix is available.
+- [x] Allow dragging a Route Waypoint to reposition it and dragging a Route leg
+  to insert a detour Waypoint in order.
+- [x] Keep direct-to destinations separate and clearly state that manual Route
+  geometry does not calculate hazard/depth-safe paths.
+- [x] Clarify in the Route builder that a Route is a plan and a Track is
+  recorded GPS history.
+- [x] Add route-draft regression tests and document the workflow.

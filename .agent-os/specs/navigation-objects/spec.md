@@ -92,6 +92,11 @@ Current implementation:
   drawn independently from Tracks.
 - Route building, editing/reordering/reversal, Mark-to-Waypoint copying,
   activation, current-leg metrics, and completion status are available.
+- Starting a Route seeds its first Waypoint from the latest fresh GPS fix when
+  one is available; without one, map clicks define the Route manually.
+- While building or editing, dragging a Waypoint repositions it and dragging a
+  Route leg inserts a detour Waypoint between that leg's endpoints. This is
+  manual geometry editing, not automatic hazard/depth avoidance.
 
 ### Waypoint
 
@@ -138,8 +143,13 @@ complete.
   viewing a POI does not silently create a Mark.
 - **Navigate to Mark** creates a direct-to destination without changing the
   Mark.
-- **Create Route** enters route-building mode.
+- **Create Route** enters route-building mode and starts at the latest fresh GPS
+  position when available; otherwise the first map click supplies the start.
 - Clicking the map in route-building mode adds an ordered Waypoint.
+- Dragging a Route Waypoint repositions it; dragging a Route leg inserts a
+  detour Waypoint in sequence.
+- Route legs remain straight between Waypoints; the user must verify chart,
+  depth, and hazard information independently.
 - An existing Mark may be selected as a Route Waypoint.
 - Finish, cancel, undo, and remove-waypoint actions must be explicit.
 - Activating a Route selects the next Waypoint and exposes route progress.
@@ -231,7 +241,14 @@ or Routes.
 8. Existing Marks remain readable after the new model is added.
 9. Viewing or selecting a POI never creates or modifies a Mark.
 10. POI requests are explicit, bounded, source-owned, attributed, and report
-    the location data sent to the selected provider.
+     the location data sent to the selected provider.
+11. A new Route starts at a fresh valid GPS fix when available, otherwise keeps
+    the manual map-click start workflow; **Navigate to here** remains a separate
+    direct-to destination.
+12. In a Route draft, dragging a Waypoint moves it and dragging a leg inserts a
+    detour Waypoint in the correct order without changing Marks or Tracks.
+13. Route editing is described as manual; the app does not imply that it
+    calculates safe-water, depth-aware, or hazard-avoiding geometry.
 
 ## Non-goals
 

@@ -61,6 +61,10 @@ impl App {
 
     pub(crate) fn handle_input(&mut self, ctx: &egui::Context, resp: &egui::Response) {
         self.pointer = ctx.input(|i| i.pointer.latest_pos());
+        let drag_origin = ctx
+            .input(|i| i.pointer.press_origin())
+            .filter(|p| self.map_rect.contains(*p))
+            .map(|p| self.relative(p));
         let pos = self.pointer_over_map().map(|p| self.relative(p));
         let lonlat = pos.map(|p| self.viewport.screen_to_lonlat(p));
         match self.tool {
@@ -98,7 +102,20 @@ impl App {
                 }
             }
             Tool::RouteBuild => {
-                if resp.clicked() && !resp.double_clicked() {
+                if resp.drag_started() {
+                    if let Some(origin) = drag_origin {
+                        self.begin_draft_route_drag(origin);
+                    }
+                }
+                if resp.dragged() {
+                    if let Some(pointer) = pos {
+                        self.drag_draft_route_to(pointer);
+                    }
+                }
+                if resp.drag_stopped() {
+                    self.end_draft_route_drag();
+                }
+                if resp.clicked() && !resp.double_clicked() && !resp.drag_stopped() {
                     if let Some(point) = lonlat {
                         self.add_route_waypoint(point);
                     }

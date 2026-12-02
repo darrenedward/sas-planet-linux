@@ -6,6 +6,7 @@ pub mod navigation;
 mod operations;
 pub mod poi_search;
 pub mod region_job;
+mod route_draft;
 pub mod routes;
 pub mod tracks;
 mod update;

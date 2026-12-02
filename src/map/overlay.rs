@@ -19,6 +19,7 @@ pub struct Overlays<'a> {
     pub marks: &'a [Mark],
     pub routes: &'a [Route],
     pub draft_route: Option<&'a Route>,
+    pub draft_route_index: Option<usize>,
     pub tracks: &'a [Track],
     pub focused_poi: Option<&'a Poi>,
     pub paths: &'a [ImportedPath],
@@ -129,8 +130,10 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
             }
         }
     }
-    for route in o.routes {
-        paint_route(painter, vp, off, route, Color32::from_rgb(250, 150, 40));
+    for (index, route) in o.routes.iter().enumerate() {
+        if Some(index) != o.draft_route_index {
+            paint_route(painter, vp, off, route, Color32::from_rgb(250, 150, 40));
+        }
     }
     if let Some(route) = o.draft_route {
         paint_route(painter, vp, off, route, Color32::from_rgb(255, 235, 80));

@@ -58,7 +58,9 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
             });
             ui.separator();
             if routes.is_empty() {
-                ui.label("No Routes yet. Create one, then click the chart to add Waypoints.");
+                ui.label(
+                    "No Routes yet. Create one; a fresh GPS fix starts it, then click the chart to add Waypoints.",
+                );
             }
             egui::ScrollArea::vertical()
                 .max_height(460.0)

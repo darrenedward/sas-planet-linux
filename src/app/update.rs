@@ -90,6 +90,10 @@ impl eframe::App for App {
                         marks: &marks,
                         routes: &self.cfg.routes,
                         draft_route: self.route_draft.as_ref().map(|draft| &draft.route),
+                        draft_route_index: self
+                            .route_draft
+                            .as_ref()
+                            .and_then(|draft| draft.editing_index),
                         tracks: &self.cfg.tracks,
                         focused_poi: self.poi_search.selected.as_ref(),
                         paths: &self.imported_paths,

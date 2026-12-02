@@ -8,3 +8,6 @@
   planning and progress, and separate timestamped Track recording.
 - Added explicit nearby OpenStreetMap POI search through Overpass, with
   attribution, location disclosure, caching, and request/response limits.
+- Added fresh-GPS Route starts, map-selected destinations, and drag-to-insert
+  detour Waypoints; clarified that Routes are plans, Tracks are recorded
+  history, and route legs are not automatically depth/hazard safe.

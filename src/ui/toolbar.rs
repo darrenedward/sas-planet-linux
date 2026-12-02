@@ -147,7 +147,9 @@ fn navigation_toolbar(ui: &mut Ui, app: &mut App) {
     }
     if ui
         .small_button("Create Route")
-        .on_hover_text("Click the chart to add ordered Waypoints")
+        .on_hover_text(
+            "Start from a fresh GPS fix when available, then click the chart to add Waypoints",
+        )
         .clicked()
     {
         app.start_route();

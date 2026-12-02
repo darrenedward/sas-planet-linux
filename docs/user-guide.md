@@ -304,13 +304,27 @@ A **Route** is a planned sequence of waypoints. A **Track** is recorded GPS
 history. A Mark can be copied into a Route as a waypoint, while **Navigate to
 Mark** is a single direct-to destination rather than a Route.
 
-Use **Navigation ▸ Create Route**, then click the chart to add ordered
-Waypoints. Use **Undo last**, edit names or coordinates in the builder, copy
-Marks as Waypoints, and finish with **Finish Route** or Enter. Escape cancels
-the draft. The Routes Manager can edit, reorder, reverse, rename, and delete
-Routes. **Navigate** activates one and follows its current leg using fresh GPS
-fixes; it reports bearing, distance, and a speed-based ETA where available.
-It does not calculate a land-safe course.
+Use **Navigation ▸ Create Route** to start a planned Route. When a fresh valid
+GPS fix is available, it becomes the first Waypoint (`Start (GPS)`); click the
+chart to add the destination and any intermediate Waypoints. Without a fresh
+fix, the first chart click supplies the start. The map context menu offers
+**Create Route from GPS to here** when a fresh fix is available, or
+**Create Route starting here** otherwise.
+
+While creating or editing a Route, drag a Waypoint to reposition it, or drag a
+leg to insert a detour Waypoint between its endpoints. Use **Undo last**, edit
+names or coordinates in the builder, copy Marks as Waypoints, and finish with
+**Finish Route** or Enter. Escape cancels the draft. Route legs are straight
+lines between Waypoints: this is manual planning, not automatic hazard,
+land, or depth avoidance. Check the chart and other navigation data before
+using a Route.
+
+The Routes Manager can edit, reorder, reverse, rename, and delete Routes.
+**Navigate** activates one and follows its current leg using fresh GPS fixes;
+it reports bearing, distance, and a speed-based ETA where available. **Navigate
+to here** and **Navigate to Mark** remain separate temporary direct-to
+destinations and do not create or modify a saved Route. A Track remains
+recorded GPS history, not a planned Route.
 
 To record history, open **GPS Status** or **Navigation ▸ Start Track recording**
 and provide a name. Recording requires a fresh GPS fix. Stop to save the Track;

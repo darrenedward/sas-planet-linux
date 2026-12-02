@@ -27,10 +27,12 @@ _Avoid_: Route, waypoint list.
 
 **Route**:
 An ordered set of user-created waypoints intended for future planning or
-navigation. A route may be activated and navigated one waypoint at a time.
-_Avoid_: Track, POI.
+navigation. It may begin at a captured current position, and its legs are
+straight segments between waypoints rather than a claim of safe-water routing.
+_Avoid_: Track, direct-to destination, POI.
 
 **Waypoint**:
 A geographic point that belongs to a route and has an order in that route. A
-waypoint may originate from a Mark or POI, but route membership makes it
-distinct from an independent point of interest. _Avoid_: Track point, POI.
+waypoint may originate from a Mark, POI, or captured current position, but
+route membership makes it distinct from an independent point of interest.
+_Avoid_: Track point, POI.
