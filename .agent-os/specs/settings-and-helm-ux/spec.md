@@ -260,6 +260,19 @@ from clearer grouping or more discoverable controls.
   search results and read-only GPX layer objects must remain source-owned and
   non-editable.
 
+### On-chart compass — QtVlm compass reference
+
+- Consider an optional compact compass overlay on the map, with a 360-degree
+  bearing ring and a clear numeric/directional readout. SAS.Planet already has
+  a separate compass window; this would be an alternate, glanceable
+  presentation rather than a new sensor capability.
+- Label the displayed value accurately as COG or true heading, identify true
+  versus magnetic reference when relevant, and make missing or stale readings
+  explicit. Never present COG as vessel heading.
+- Consider simple size/visibility controls and avoid covering important chart
+  content; do not reproduce controls from the reference image unless their
+  behavior is understood and useful.
+
 ### Recording and navigation display — QtVlm Boat reference
 
 - Consider a compact, configurable helm-status panel for existing GPS and
