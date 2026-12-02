@@ -11,6 +11,8 @@
   from polar-, layline-, and GRIB-specific features.
 - [x] Capture QtVlm Instruments concepts and scope readouts/history to
   available SAS.Planet data.
+- [x] Capture QtVlm NMEA connection concepts, especially independent devices,
+  per-data source failover, and the input/output safety boundary.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.

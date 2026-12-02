@@ -87,6 +87,29 @@ from clearer grouping or more discoverable controls.
 - Keep connection controls scoped to supported input/output workflows; do not
   copy AIS or ship-network settings without those capabilities.
 
+### Multi-device NMEA — QtVlm NMEA connections references
+
+- Treat multiple independently configured input devices as a high-value
+  candidate: serial and supported network sources should be enableable and
+  diagnosable separately. The current SAS.Planet GPS configuration describes
+  one serial device or one UDP port.
+- If multiple sources are supported, allow choosing primary and fallback
+  sources per data class (for example position, COG/SOG, heading, and depth),
+  with a configurable stale-data timeout. Show which source supplied each
+  value and make failover visible; do not silently combine conflicting readings.
+- Consider raw NMEA inspection and timestamped local capture/replay for
+  troubleshooting. Keep capture user-controlled and local.
+- Keep input and output configuration separate. NMEA output over supported
+  serial/network channels, sentence filtering, and active-Route waypoint
+  transmission are future candidates, disabled by default and requiring
+  explicit safety review. Do not imply autopilot control.
+- Consider per-sensor smoothing or calibration only for supported readings.
+  Keep smoothing presentation-only unless separately specified; never alter
+  recorded GPS fixes or Track history.
+- Defer direct NMEA 2000/CAN access, proprietary instrument bridges, and
+  companion-app protocols until hardware support and a concrete user need are
+  established.
+
 ### Appearance and interaction — QtVlm General > Appearance reference
 
 - Consider a system-wide UI scale and, if needed, separate map-label and
