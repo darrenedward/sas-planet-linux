@@ -5,6 +5,8 @@ enum Action {
     Navigate(usize),
     Edit(usize),
     Delete(usize),
+    RouteFromMark(usize),
+    AddToRoute(usize, usize),
     Add,
 }
 
@@ -15,6 +17,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
 
     let mut open = true;
     let mut action = None;
+    let routes = app.cfg.routes.clone();
     egui::Window::new("Marks")
         .id(egui::Id::new("marks"))
         .open(&mut open)
@@ -66,6 +69,22 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                                 if ui.button("Edit").clicked() {
                                     action = Some(Action::Edit(index));
                                 }
+                                ui.menu_button("Add to Route…", |ui| {
+                                    if ui.button("New Route from this Mark…").clicked() {
+                                        action = Some(Action::RouteFromMark(index));
+                                        ui.close_menu();
+                                    }
+                                    if !routes.is_empty() {
+                                        ui.separator();
+                                        for (route_index, route) in routes.iter().enumerate() {
+                                            if ui.button(&route.name).clicked() {
+                                                action =
+                                                    Some(Action::AddToRoute(index, route_index));
+                                                ui.close_menu();
+                                            }
+                                        }
+                                    }
+                                });
                                 if ui.button("Delete").clicked() {
                                     action = Some(Action::Delete(index));
                                 }
@@ -92,6 +111,12 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
         Some(Action::Add) => app.open_mark_at(app.viewport.center),
         Some(Action::Edit(index)) => {
             app.edit_mark(index);
+        }
+        Some(Action::RouteFromMark(index)) => {
+            app.start_route_from_mark(index);
+        }
+        Some(Action::AddToRoute(mark_index, route_index)) => {
+            app.copy_mark_to_route(mark_index, route_index);
         }
         Some(Action::Delete(index)) if index < app.cfg.marks.len() => {
             let mark = app.cfg.marks.remove(index);

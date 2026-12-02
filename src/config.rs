@@ -34,6 +34,8 @@ pub struct General {
     pub maps_dir: Option<String>,
     /// Where Selection Manager exports MBTiles charts for OpenCPN.
     pub export_dir: String,
+    /// Optional user-provided GeoJSON file with offline searchable places.
+    pub poi_geojson_path: Option<String>,
 }
 
 impl Default for General {
@@ -46,6 +48,7 @@ impl Default for General {
             workers: 3,
             maps_dir: None,
             export_dir: "~/Charts".into(),
+            poi_geojson_path: None,
         }
     }
 }
@@ -352,7 +355,8 @@ mod tests {
 
     #[test]
     fn config_round_trips_through_toml() {
-        let cfg = Config::default();
+        let mut cfg = Config::default();
+        cfg.general.poi_geojson_path = Some("~/Places/harbour.geojson".into());
         let text = toml::to_string_pretty(&cfg).unwrap();
         let back: Config = toml::from_str(&text).unwrap();
         assert_eq!(back.ui.download_mode, "cache_internet");
@@ -364,6 +368,10 @@ mod tests {
         assert_eq!(back.navigation.anchor_radius_m, 50.0);
         assert!(back.routes.is_empty());
         assert!(back.tracks.is_empty());
+        assert_eq!(
+            back.general.poi_geojson_path.as_deref(),
+            Some("~/Places/harbour.geojson")
+        );
     }
 
     #[test]
@@ -412,5 +420,6 @@ mod tests {
         assert!(cfg.tracks[0].visible);
         assert!(cfg.tracks[0].segments.is_empty());
         assert!(cfg.routes.is_empty());
+        assert_eq!(cfg.general.poi_geojson_path, None);
     }
 }

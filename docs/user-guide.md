@@ -282,6 +282,23 @@ center, a fresh GPS position, or the clicked point; select a category, radius,
 and optional name filter. Searches are explicit: nothing is sent until you
 press **Search Overpass**.
 
+The **Data source** selector also offers **Local GeoJSON**. Expand **Local
+GeoJSON places**, enter a file path, and choose **Load**. The app accepts a
+GeoJSON `FeatureCollection` with named `Point` features; it reads names from
+`name` or `title`, and categories from `category`, `type`, `kind`, `amenity`,
+`leisure`, or `shop`. Files are limited to 10 MB and 50,000 features. An
+optional top-level `name` and `attribution` are shown with results. Searching
+uses the loaded dataset on this device only; it sends no query or location over
+the network. The file path is saved in the app config, but the data file is not
+copied or modified. Use **Clear dataset** to forget the loaded file, or
+**Forget saved path** if the configured file can no longer be loaded.
+
+Raster MBTiles contain chart images, not searchable place records, so they
+cannot be used as a local POI index. A user-provided GeoJSON file is the current
+offline source.
+When a large local search has more than 500 matches, the window shows the
+nearest 500; narrow the radius, category, or name filter to find other places.
+
 The search sends the displayed center rounded to five decimal places, the
 radius, requested OpenStreetMap tags, and optional name filter to the FOSSGIS
 Overpass service at `overpass-api.de`. Its operator also receives your IP
@@ -292,12 +309,13 @@ successful queries for 15 minutes, and applies an 80-request/8.96 MB rolling
 24-hour budget per running process. Restarting resets this local safeguard; it
 is not a shared server quota.
 
-Results show distance and bearing and can be shown on the chart. They are
-OpenStreetMap community data, may be incomplete or out of date, and are not
-marine navigation advice. The search window credits **© OpenStreetMap
-contributors · ODbL** and links to the source and licence details. Selecting or
-viewing a POI does not create a Mark; choose **Save as Mark…** and then confirm
-the Mark form to save it. The app keeps no POI result database.
+Results show distance and bearing and can be shown on the chart. OpenStreetMap
+results may be incomplete or out of date and are not marine navigation advice;
+the search window credits **© OpenStreetMap contributors · ODbL** and links to
+the source and licence details. For local results, check the dataset's
+attribution and licence. Selecting or viewing a POI does not create a Mark;
+choose **Save as Mark…** and then confirm the Mark form to save it. The app
+keeps no POI result database.
 
 See [Overpass POI source policy](overpass-poi-source-policy.md) for coverage,
 attribution, request limits, licensing, and location disclosure details.
@@ -330,6 +348,13 @@ to here** and **Navigate to Mark** remain separate temporary direct-to
 destinations and do not create or modify a saved Route. A Track remains
 recorded GPS history, not a planned Route.
 
+In the Marks Manager, use **Add to Route…** to copy a Mark into a new Route or
+append it as a Waypoint to an existing Route. This copies the Mark's annotation
+and coordinates; it does not remove or change the original Mark. The Routes
+Manager also offers **Import Routes from GPX…** and a per-Route **Export GPX…**
+action. These are Route-only operations; the general KML/GPX import and bulk
+navigation-object export remain available from **Operations**.
+
 To record history, open **GPS Status** or **Navigation ▸ Start Track recording**
 and provide a name. Recording requires a fresh GPS fix. Stop to save the Track;
 GPS outages create segment breaks instead of drawing a false connecting line.
@@ -337,7 +362,11 @@ Live recording retains the most recent 10,000 points, matching the Pascal
 recorder's saved-history limit.
 The Tracks Manager can show or hide, rename, delete, inspect statistics, and
 explicitly convert a Track to a Route. The saved Track sessions remain separate
-from the live GPS trail.
+from the live GPS trail. Open **Track tools…** on a saved Track to split it
+after a chosen point or simplify its geometry with a metre tolerance. Splitting
+preserves each side's metadata and segment gaps; simplification runs per
+segment and keeps its endpoints and retained point metadata. Stop recording
+before editing the Track currently being recorded.
 
 ## 10. GPS and NMEA
 

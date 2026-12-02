@@ -50,6 +50,30 @@ impl App {
         }
     }
 
+    pub fn import_routes_gpx_file(&mut self, path: &str) -> bool {
+        let path = crate::config::expand_tilde(path);
+        match crate::import::routes_from_file(&path) {
+            Ok(routes) if routes.is_empty() => {
+                self.notice(format!("No Routes found in {}", path.display()));
+                false
+            }
+            Ok(routes) => {
+                let count = routes.len();
+                self.cfg.routes.extend(routes);
+                self.notice(format!("Imported {count} Routes from {}", path.display()));
+                self.persist();
+                true
+            }
+            Err(error) => {
+                self.notice(format!(
+                    "Could not import Routes from {}: {error:#}",
+                    path.display()
+                ));
+                false
+            }
+        }
+    }
+
     pub fn export_navigation_gpx(&mut self, path: &str) -> Result<PathBuf> {
         let path = crate::config::expand_tilde(path);
         let contents = crate::navigation_objects::gpx::export_gpx(
@@ -66,6 +90,26 @@ impl App {
         }
         std::fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
         self.notice(format!("Exported navigation objects to {}", path.display()));
+        Ok(path)
+    }
+
+    pub fn export_route_gpx(&mut self, route_index: usize, path: &str) -> Result<PathBuf> {
+        let route = self
+            .cfg
+            .routes
+            .get(route_index)
+            .ok_or_else(|| anyhow::anyhow!("Route no longer exists"))?;
+        let contents = crate::navigation_objects::gpx::export_route_gpx(route)?;
+        let path = crate::config::expand_tilde(path);
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("creating {}", parent.display()))?;
+        }
+        std::fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
+        self.notice(format!("Exported Route to {}", path.display()));
         Ok(path)
     }
 }

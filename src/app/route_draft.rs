@@ -227,6 +227,39 @@ mod tests {
     }
 
     #[test]
+    fn new_route_from_mark_keeps_the_mark_and_copies_it_after_the_gps_start() {
+        let start = LonLat::new(176.0, -40.0);
+        let mark = crate::config::Mark {
+            name: "Outer reef".into(),
+            lon: 176.2,
+            lat: -40.1,
+            description: "Shallow at low tide".into(),
+            category: "Hazard".into(),
+            symbol: "reef".into(),
+            time: Some("2026-12-02T10:00:00Z".into()),
+        };
+        let original = mark.clone();
+
+        let draft = DraftRoute::new_route_with_mark(Some(start), &mark);
+
+        assert_eq!(draft.route.waypoints.len(), 2);
+        assert_eq!(
+            (draft.route.waypoints[0].lon, draft.route.waypoints[0].lat),
+            (start.lon, start.lat)
+        );
+        assert_eq!(draft.route.waypoints[1].name, "Outer reef");
+        assert_eq!(draft.route.waypoints[1].description, "Shallow at low tide");
+        assert_eq!(draft.route.waypoints[1].symbol, "reef");
+        assert_eq!(draft.route.waypoints[1].category, "Hazard");
+        assert_eq!(
+            draft.route.waypoints[1].time.as_deref(),
+            Some("2026-12-02T10:00:00Z")
+        );
+        assert_eq!(mark.name, original.name);
+        assert_eq!((mark.lon, mark.lat), (original.lon, original.lat));
+    }
+
+    #[test]
     fn finishing_a_valid_draft_returns_a_named_route_without_changing_its_waypoints() {
         let mut draft = DraftRoute::new_route(Some(LonLat::new(176.2, -40.9)));
         let destination = LonLat::new(176.3, -40.8);

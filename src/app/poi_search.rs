@@ -1,9 +1,12 @@
+use super::App;
 use crate::geo::LonLat;
 use crate::map::viewport::Viewport;
+use crate::pois::geojson::GeoJsonSource;
 use crate::pois::overpass::OverpassSource;
 use crate::pois::{Poi, PoiQuery, PoiSearchResult, PoiSource};
 use crossbeam_channel::{unbounded, Receiver};
 use std::collections::VecDeque;
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,11 +24,20 @@ pub enum SearchCenter {
     Clicked,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PoiSearchSource {
+    #[default]
+    OpenStreetMap,
+    LocalGeoJson,
+}
+
 pub struct PoiSearchState {
     pub name: String,
     pub radius_m: u32,
     pub category: crate::pois::PoiCategory,
     pub center_mode: SearchCenter,
+    pub source: PoiSearchSource,
+    pub local_geojson_path: Option<String>,
     pub clicked_center: Option<LonLat>,
     pub results: Vec<Poi>,
     pub result_center: Option<LonLat>,
@@ -41,6 +53,7 @@ pub struct PoiSearchState {
     response_bytes: usize,
     last_started: Option<Instant>,
     retry_after: Option<Instant>,
+    local_geojson: Option<GeoJsonSource>,
 }
 
 impl Default for PoiSearchState {
@@ -51,6 +64,8 @@ impl Default for PoiSearchState {
             radius_m: 1_000,
             category: crate::pois::PoiCategory::Any,
             center_mode: SearchCenter::Chart,
+            source: PoiSearchSource::OpenStreetMap,
+            local_geojson_path: None,
             clicked_center: None,
             results: Vec::new(),
             result_center: None,
@@ -66,11 +81,76 @@ impl Default for PoiSearchState {
             response_bytes: 0,
             last_started: None,
             retry_after: None,
+            local_geojson: None,
         }
     }
 }
 
 impl PoiSearchState {
+    pub fn load_local_geojson(&mut self, path: &Path) -> anyhow::Result<usize> {
+        anyhow::ensure!(!self.in_flight, "wait for the current POI search to finish");
+        let source = GeoJsonSource::from_file(path)?;
+        let count = source.place_count();
+        self.local_geojson_path = Some(path.to_string_lossy().into_owned());
+        self.local_geojson = Some(source);
+        self.source = PoiSearchSource::LocalGeoJson;
+        self.results.clear();
+        self.selected = None;
+        self.result_timestamp = None;
+        self.error = None;
+        self.notice = Some(format!("Loaded {count} places from local GeoJSON"));
+        Ok(count)
+    }
+
+    pub fn clear_local_geojson(&mut self) {
+        self.local_geojson = None;
+        self.local_geojson_path = None;
+        if self.source == PoiSearchSource::LocalGeoJson {
+            self.source = PoiSearchSource::OpenStreetMap;
+        }
+        self.results.clear();
+        self.result_center = None;
+        self.selected = None;
+        self.result_timestamp = None;
+        self.error = None;
+        self.notice = None;
+    }
+
+    pub fn has_local_geojson(&self) -> bool {
+        self.local_geojson.is_some()
+    }
+
+    pub fn set_source(&mut self, source: PoiSearchSource) {
+        if !self.in_flight
+            && source != self.source
+            && (source != PoiSearchSource::LocalGeoJson || self.has_local_geojson())
+        {
+            self.source = source;
+            self.results.clear();
+            self.result_center = None;
+            self.selected = None;
+            self.result_timestamp = None;
+            self.error = None;
+            self.notice = None;
+        }
+    }
+
+    pub fn local_dataset_name(&self) -> Option<&str> {
+        self.local_geojson.as_ref().map(GeoJsonSource::dataset_name)
+    }
+
+    pub fn local_attribution(&self) -> Option<&str> {
+        self.local_geojson
+            .as_ref()
+            .map(GeoJsonSource::attribution_text)
+    }
+
+    pub fn local_place_count(&self) -> usize {
+        self.local_geojson
+            .as_ref()
+            .map_or(0, GeoJsonSource::place_count)
+    }
+
     pub fn center(&self, chart_center: LonLat, gps: Option<LonLat>) -> Option<LonLat> {
         match self.center_mode {
             SearchCenter::Chart => Some(chart_center),
@@ -153,6 +233,36 @@ impl PoiSearchState {
         }
     }
 
+    pub fn search_local(&mut self, query: PoiQuery) {
+        self.error = None;
+        self.notice = None;
+        if let Err(error) = query.validate() {
+            self.error = Some(error.to_string());
+            return;
+        }
+        if self.in_flight {
+            self.notice = Some("Wait for the current network search to finish".into());
+            return;
+        }
+        let Some(source) = self.local_geojson.as_ref() else {
+            self.error = Some("Load a local GeoJSON places file first".into());
+            return;
+        };
+        match source.search(&query) {
+            Ok(result) => {
+                self.results = result.places;
+                self.result_center = Some(query.center);
+                self.selected = None;
+                self.result_timestamp = Some(Instant::now());
+                self.notice = Some(format!(
+                    "Searched local GeoJSON; no network request sent · {} places in dataset",
+                    source.place_count()
+                ));
+            }
+            Err(error) => self.error = Some(error.to_string()),
+        }
+    }
+
     pub fn poll(&mut self) -> bool {
         if !self.in_flight {
             return false;
@@ -218,107 +328,33 @@ impl PoiSearchState {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::Mark;
-    use crate::pois::PoiCategory;
-
-    fn query(center: LonLat) -> PoiQuery {
-        PoiQuery {
-            center,
-            radius_m: 1_000,
-            category: PoiCategory::Fuel,
-            name: None,
+impl App {
+    pub fn load_local_poi_geojson(&mut self, path: &str) -> bool {
+        let path = crate::config::expand_tilde(path);
+        match self.poi_search.load_local_geojson(&path) {
+            Ok(count) => {
+                let saved_path = path.to_string_lossy().into_owned();
+                self.cfg.general.poi_geojson_path = Some(saved_path.clone());
+                self.forms.poi_geojson_path = saved_path;
+                self.notice(format!("Loaded {count} local chart places"));
+                self.persist();
+                true
+            }
+            Err(error) => {
+                self.notice(format!("Could not load local POI GeoJSON: {error:#}"));
+                false
+            }
         }
     }
 
-    #[test]
-    fn search_origin_is_explicit_and_clicked_context_is_preserved() {
-        let mut state = PoiSearchState::default();
-        let chart = LonLat::new(1.0, 2.0);
-        let gps = LonLat::new(3.0, 4.0);
-        assert_eq!(state.center(chart, Some(gps)), Some(chart));
-        state.center_mode = SearchCenter::Gps;
-        assert_eq!(state.center(chart, Some(gps)), Some(gps));
-        state.center_mode = SearchCenter::Clicked;
-        state.clicked_center = Some(LonLat::new(5.0, 6.0));
-        assert_eq!(state.center(chart, Some(gps)), state.clicked_center);
-    }
-
-    #[test]
-    fn identical_recent_query_is_served_from_cache() {
-        let mut state = PoiSearchState::default();
-        let query = query(LonLat::new(0.0, 0.0));
-        let result = PoiSearchResult {
-            places: Vec::new(),
-            response_bytes: 64,
-        };
-        state.cached = Some((query.clone(), Instant::now(), result));
-        state.search(query);
-        assert!(!state.in_flight);
-        assert!(state.notice.as_deref().unwrap().contains("cached"));
-    }
-
-    #[test]
-    fn per_session_request_budget_blocks_additional_provider_calls() {
-        let mut state = PoiSearchState::default();
-        let now = Instant::now();
-        state.request_times = (0..DAILY_REQUEST_LIMIT)
-            .map(|offset| (now - Duration::from_secs(offset as u64), 0))
-            .collect();
-        state.search(query(LonLat::new(0.0, 0.0)));
-        assert!(!state.in_flight);
-        assert!(state.error.as_deref().unwrap().contains("80-search"));
-    }
-
-    #[test]
-    fn viewing_a_poi_only_moves_the_chart_and_never_changes_marks() {
-        let poi = Poi {
-            source_id: "openstreetmap-overpass".into(),
-            source_name: "OpenStreetMap via Overpass".into(),
-            object_id: "node:7".into(),
-            name: "Fuel dock".into(),
-            category: "Fuel".into(),
-            position: LonLat::new(176.2, -40.9),
-            distance_m: 125.0,
-            bearing_deg: 45.0,
-        };
-        let original = Mark {
-            name: "Existing mark".into(),
-            lon: 1.0,
-            lat: 2.0,
-            ..Mark::default()
-        };
-        let marks = [original];
-        let before_len = marks.len();
-        let before_name = marks[0].name.clone();
-        let before_position = (marks[0].lon, marks[0].lat);
-        let mut state = PoiSearchState::default();
-        let mut viewport = Viewport::new(LonLat::new(0.0, 0.0), 8.0);
-
-        state.show_on_chart(&mut viewport, poi.clone());
-
-        assert_eq!(viewport.center, poi.position);
-        assert_eq!(state.selected, Some(poi));
-        assert_eq!(marks.len(), before_len);
-        assert_eq!(marks[0].name, before_name);
-        assert_eq!((marks[0].lon, marks[0].lat), before_position);
-    }
-
-    #[test]
-    fn provider_429_starts_a_thirty_second_backoff() {
-        let mut state = PoiSearchState::default();
-        let (sender, receiver) = unbounded();
-        state.response_rx = receiver;
-        state.in_flight = true;
-        state.active_query = Some(query(LonLat::new(0.0, 0.0)));
-        state.request_times.push_back((Instant::now(), 0));
-        sender
-            .send(Err("Overpass rejected request: HTTP 429".into()))
-            .unwrap();
-
-        assert!(state.poll());
-        assert!(state.wait_before_next_request().unwrap() >= Duration::from_secs(29));
+    pub fn clear_local_poi_geojson(&mut self) {
+        self.poi_search.clear_local_geojson();
+        self.cfg.general.poi_geojson_path = None;
+        self.forms.poi_geojson_path.clear();
+        self.persist();
+        self.notice("Cleared the local POI dataset");
     }
 }
+
+#[cfg(test)]
+mod tests;

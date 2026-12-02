@@ -25,10 +25,12 @@ fn operations(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Operations", |ui| {
         disabled(ui, "Create Shortcut");
         if ui.button("Open...\t(KML/GPX import)").clicked() {
+            app.forms.import_routes_only = false;
             app.win.import = true;
             ui.close_menu();
         }
         if ui.button("Export Navigation Objects...\t(GPX)").clicked() {
+            app.forms.gpx_export_route_index = None;
             app.win.export_gpx = true;
             ui.close_menu();
         }

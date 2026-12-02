@@ -50,6 +50,10 @@ pub fn export_gpx(marks: &[Mark], routes: &[Route], tracks: &[Track]) -> Result<
     Ok(output)
 }
 
+pub fn export_route_gpx(route: &Route) -> Result<String> {
+    export_gpx(&[], std::slice::from_ref(route), &[])
+}
+
 fn write_waypoint(output: &mut String, element: &str, waypoint: &Waypoint) -> Result<()> {
     validate_position(waypoint.lon, waypoint.lat)?;
     write_point_start(output, element, waypoint.lon, waypoint.lat);
@@ -190,6 +194,35 @@ mod tests {
         assert_eq!(imported.routes, routes);
         assert_eq!(imported.tracks, tracks);
         assert!(imported.paths.is_empty());
+    }
+
+    #[test]
+    fn exporting_one_route_does_not_include_marks_or_tracks() {
+        let route = Route {
+            name: "Short passage".into(),
+            waypoints: vec![
+                Waypoint {
+                    name: "Start".into(),
+                    lon: 1.0,
+                    lat: 2.0,
+                    ..Waypoint::default()
+                },
+                Waypoint {
+                    name: "End".into(),
+                    lon: 3.0,
+                    lat: 4.0,
+                    ..Waypoint::default()
+                },
+            ],
+            ..Route::default()
+        };
+
+        let serialized = export_route_gpx(&route).unwrap();
+        let imported = parse_gpx(&serialized).unwrap();
+
+        assert_eq!(imported.routes, vec![route]);
+        assert!(imported.placemarks.is_empty());
+        assert!(imported.tracks.is_empty());
     }
 
     #[test]

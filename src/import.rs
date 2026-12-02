@@ -58,6 +58,23 @@ pub fn from_file(path: &Path) -> Result<Document> {
     }
 }
 
+pub fn routes_from_file(path: &Path) -> Result<Vec<Route>> {
+    if path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_none_or(|extension| !extension.eq_ignore_ascii_case("gpx"))
+    {
+        bail!("Route import requires a GPX file");
+    }
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    routes_from_gpx(&text)
+}
+
+pub fn routes_from_gpx(text: &str) -> Result<Vec<Route>> {
+    Ok(parse_gpx(text)?.routes)
+}
+
 pub fn parse_kml(text: &str) -> Result<Document> {
     let mut reader = Reader::from_str(text);
     reader.config_mut().trim_text(false);
@@ -275,6 +292,34 @@ mod tests {
         assert_eq!(document.tracks.len(), 1);
         assert_eq!(document.tracks[0].segments[0].len(), 2);
         assert!(document.paths.is_empty());
+    }
+
+    #[test]
+    fn route_import_extracts_routes_without_importing_other_gpx_objects() {
+        let routes = routes_from_gpx(
+            r#"<gpx>
+                <wpt lat="1" lon="2"><name>Keep out of Route import</name></wpt>
+                <rte><name>Imported passage</name>
+                    <rtept lat="3" lon="4"><name>Start</name></rtept>
+                    <rtept lat="5" lon="6"><name>Finish</name></rtept>
+                </rte>
+                <trk><name>Keep out too</name>
+                    <trkseg><trkpt lat="7" lon="8"/></trkseg>
+                </trk>
+            </gpx>"#,
+        )
+        .unwrap();
+
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].name, "Imported passage");
+        assert_eq!(
+            routes[0]
+                .waypoints
+                .iter()
+                .map(|waypoint| waypoint.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Start", "Finish"]
+        );
     }
 
     #[test]

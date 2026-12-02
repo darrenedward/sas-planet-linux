@@ -45,6 +45,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
             }
             ui.horizontal(|ui| {
                 if ui.button("Export all as GPX…").clicked() {
+                    app.forms.gpx_export_route_index = None;
                     app.win.export_gpx = true;
                 }
             });
@@ -58,7 +59,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                     for (index, track) in tracks.iter().enumerate() {
                         let stats = crate::app::tracks::track_stats(track);
                         ui.group(|ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 let mut name = track.name.clone();
                                 if ui
                                     .add(egui::TextEdit::singleline(&mut name).desired_width(180.0))
@@ -91,6 +92,20 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                                     .clicked()
                                 {
                                     app.convert_track_to_route(index);
+                                }
+                                if ui
+                                    .add_enabled(
+                                        !is_recording && stats.point_count >= 2,
+                                        egui::Button::new("Track tools…"),
+                                    )
+                                    .clicked()
+                                {
+                                    app.forms.track_tools_index = Some(index);
+                                    app.forms.track_split_after_point =
+                                        (stats.point_count / 2).max(1);
+                                    if app.forms.track_simplify_tolerance_m <= 0.0 {
+                                        app.forms.track_simplify_tolerance_m = 5.0;
+                                    }
                                 }
                                 if ui.button("Delete").clicked() {
                                     app.delete_track(index);
@@ -126,6 +141,94 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
         });
     if !open {
         app.win.tracks = false;
+        app.forms.track_tools_index = None;
+    } else {
+        track_tools(ctx, app);
+    }
+}
+
+fn track_tools(ctx: &egui::Context, app: &mut App) {
+    let Some(index) = app.forms.track_tools_index else {
+        return;
+    };
+    let Some(track) = app.cfg.tracks.get(index).cloned() else {
+        app.forms.track_tools_index = None;
+        return;
+    };
+    let point_count: usize = track.segments.iter().map(Vec::len).sum();
+    let is_recording = app.recording_track == Some(index);
+    let mut open = true;
+
+    egui::Window::new(format!("Track tools — {}", track.name))
+        .id(egui::Id::new("track-geometry-tools"))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.label(format!("{point_count} points across {} segments", track.segments.len()));
+            if is_recording {
+                ui.colored_label(
+                    egui::Color32::from_rgb(190, 40, 40),
+                    "Stop recording before editing Track geometry.",
+                );
+            }
+
+            ui.separator();
+            ui.label(RichText::new("Split Track").strong());
+            if point_count >= 2 {
+                                ui.horizontal_wrapped(|ui| {
+                    ui.label("After point");
+                    ui.add(
+                        egui::DragValue::new(&mut app.forms.track_split_after_point)
+                            .range(1..=point_count - 1),
+                    );
+                    if ui
+                        .add_enabled(!is_recording, egui::Button::new("Split"))
+                        .clicked()
+                        && app.split_track_after(index, app.forms.track_split_after_point)
+                    {
+                        app.forms.track_tools_index = None;
+                    }
+                });
+                ui.label(
+                    RichText::new(
+                        "The split keeps both sides' point data and existing segment gaps.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            } else {
+                ui.label("At least two points are required to split a Track.");
+            }
+
+            ui.separator();
+            ui.label(RichText::new("Simplify geometry").strong());
+            ui.horizontal(|ui| {
+                ui.label("Tolerance");
+                ui.add(
+                    egui::DragValue::new(&mut app.forms.track_simplify_tolerance_m)
+                        .range(0.1..=1_000.0)
+                        .speed(0.5)
+                        .suffix(" m"),
+                );
+                if ui
+                    .add_enabled(!is_recording, egui::Button::new("Simplify Track"))
+                    .clicked()
+                {
+                    app.simplify_track_geometry(index, app.forms.track_simplify_tolerance_m);
+                }
+            });
+            ui.label(
+                RichText::new(
+                    "Simplification is applied separately to each segment, preserving endpoints and point metadata.",
+                )
+                .small()
+                .weak(),
+            );
+        });
+
+    if !open {
+        app.forms.track_tools_index = None;
     }
 }
 

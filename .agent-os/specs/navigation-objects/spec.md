@@ -12,7 +12,7 @@ This specification defines the vocabulary and workflows before the Rust
 implementation is expanded.
 
 Implementation checkpoints: Phases 3–5 in commit `bc9b3a6`; Phase 6 in commit
-`cb0aea6`; Phase 7 in commit `940c3d7`.
+`cb0aea6`; Phase 7 in commit `940c3d7`; Phase 8 in commit `b613aa5`.
 
 ## Domain model
 
@@ -29,12 +29,13 @@ add personal notes.
 
 Current implementation:
 
-- There is no local POI index; nearby searches query OpenStreetMap data through
-  the FOSSGIS Overpass endpoint. `docs/overpass-poi-source-policy.md` documents
-  coverage, attribution, request limits, licensing, and the exact location data
-  sent.
-- Search is explicit. Results are provider-owned and ephemeral; the user must
-  explicitly save one as a Mark.
+- Nearby online searches query OpenStreetMap through the FOSSGIS Overpass
+  endpoint. Users may also load a local GeoJSON `FeatureCollection` of named
+  Point features for offline search. Raster MBTiles remain non-searchable.
+- Search is explicit. Results remain source-owned and ephemeral; the user must
+  explicitly save one as a Mark. Online request disclosure and limits are
+  documented in `docs/overpass-poi-source-policy.md`; local searches send no
+  query or location over the network.
 
 ### Mark
 
@@ -83,7 +84,8 @@ Current implementation:
   recording retains its latest 10,000 points, matching the Pascal recorder's
   saved-history limit.
 - The Tracks manager supports visibility, rename, delete, statistics, GPX
-  export, and explicit Track-to-Route conversion.
+  export, split and simplify tools that preserve segment boundaries/endpoints,
+  and explicit Track-to-Route conversion.
 
 ### Route
 
@@ -97,6 +99,10 @@ Current implementation:
   drawn independently from Tracks.
 - Route building, editing/reordering/reversal, Mark-to-Waypoint copying,
   activation, current-leg metrics, and completion status are available.
+- The Marks manager can start a new Route from a Mark or append the Mark to an
+  existing Route without changing the original Mark.
+- The Routes manager supports Route-only GPX import/export alongside the
+  existing bulk navigation-object interchange.
 - Starting a Route seeds its first Waypoint from the latest fresh GPS fix when
   one is available; without one, map clicks define the Route manually.
 - While building or editing, dragging a Waypoint repositions it and dragging a
@@ -205,6 +211,7 @@ or Routes.
 ### POI search
 
 - Search chart/place data by name and category.
+- Search a user-loaded local GeoJSON dataset offline, with source attribution.
 - Find nearby POIs such as fuel docks.
 - Show distance and bearing from the current position or map center.
 - Open the POI on the map.
@@ -255,8 +262,11 @@ or Routes.
 13. Route editing is described as manual; the app does not imply that it
     calculates safe-water, depth-aware, or hazard-avoiding geometry.
 14. Mark categories remain independent from visual symbols; existing and new
-    symbol IDs are retained, and unknown imported IDs display with a safe
-    fallback rather than being rewritten.
+     symbol IDs are retained, and unknown imported IDs display with a safe
+     fallback rather than being rewritten.
+15. Track tools preserve Track metadata, per-segment boundaries, and endpoints;
+    Route-only GPX operations leave Marks and Tracks unaffected; local POI
+    searches use only the loaded GeoJSON file.
 
 ## Non-goals
 

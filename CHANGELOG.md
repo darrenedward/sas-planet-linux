@@ -14,3 +14,5 @@
 - Expanded Mark symbols with nautical pictograms for wrecks, anchorages,
   fishing, diving, surfing, moorings, marinas, fuel, reefs, lighthouses, and
   boat launches.
+- Added Track split/simplify tools, Route-only GPX import/export, Mark-to-Route
+  shortcuts, and offline POI search from user-loaded GeoJSON.

@@ -67,7 +67,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                 .show(ui, |ui| {
                     for (route_index, route) in routes.iter().enumerate() {
                         ui.group(|ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(RichText::new(&route.name).strong());
                                 ui.label(
                                     RichText::new(format!(
@@ -92,6 +92,16 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                                 }
                                 if ui.button("Edit").clicked() {
                                     app.edit_route(route_index);
+                                }
+                                if ui.button("Export GPX…").clicked() {
+                                    app.forms.gpx_export_route_index = Some(route_index);
+                                    app.forms.gpx_export_path = crate::config::expand_tilde(
+                                        &app.forms.export_dir,
+                                    )
+                                    .join(format!("route-{}.gpx", route_index + 1))
+                                    .to_string_lossy()
+                                    .into_owned();
+                                    app.win.export_gpx = true;
                                 }
                                 let active = app
                                     .active_route
@@ -174,9 +184,15 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                     }
                 });
             ui.separator();
-            if ui.button("Create Route…").clicked() {
-                app.start_route();
-            }
+            ui.horizontal(|ui| {
+                if ui.button("Create Route…").clicked() {
+                    app.start_route();
+                }
+                if ui.button("Import Routes from GPX…").clicked() {
+                    app.forms.import_routes_only = true;
+                    app.win.import = true;
+                }
+            });
         });
 
     if !open {

@@ -73,3 +73,14 @@
 - [x] Keep Mark category independent from symbol and preserve unknown imported
   GPX/config symbol IDs with a safe display fallback.
 - [x] Add catalog/fallback regression tests and document the available symbols.
+
+## Phase 8 — Navigation manager follow-ups
+
+- [x] Add Track splitting and geometry simplification, preserving Track
+  metadata, segment boundaries, and endpoints.
+- [x] Add Route-manager GPX import/export actions while retaining the existing
+  bulk import/export workflows.
+- [x] Let the Marks manager add a Mark as a Waypoint to a new or existing Route
+  without changing the source Mark.
+- [x] Add searchable chart-local POIs using a user-loaded GeoJSON file; current
+  MBTiles packs contain raster tile images, not place records.

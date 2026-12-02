@@ -100,10 +100,16 @@ pub struct Forms {
     pub offline_path: String,
     pub offline_source: String,
     pub import_path: String,
+    pub import_routes_only: bool,
     pub gpx_export_path: String,
+    pub gpx_export_route_index: Option<usize>,
+    pub poi_geojson_path: String,
     pub route_name: String,
     pub route_description: String,
     pub track_name: String,
+    pub track_tools_index: Option<usize>,
+    pub track_split_after_point: usize,
+    pub track_simplify_tolerance_m: f64,
     pub coords: [f64; 4],
     pub nmea_out: String,
     pub map_filter: String,
@@ -273,6 +279,7 @@ impl App {
             gpx_export_path: crate::config::expand_tilde("~/Charts/navigation.gpx")
                 .to_string_lossy()
                 .to_string(),
+            poi_geojson_path: cfg.general.poi_geojson_path.clone().unwrap_or_default(),
             ..Forms::default()
         };
         log::info!(
@@ -282,6 +289,19 @@ impl App {
             pack_problems.len(),
             cache_dir.display()
         );
+        let mut poi_search = poi_search::PoiSearchState::default();
+        if let Some(path) = cfg.general.poi_geojson_path.as_deref() {
+            let expanded = crate::config::expand_tilde(path);
+            if let Err(error) = poi_search.load_local_geojson(&expanded) {
+                log::warn!(
+                    "could not load local POI GeoJSON {}: {error:#}",
+                    expanded.display()
+                );
+                poi_search.notice = Some(format!(
+                    "Could not reload saved local POI GeoJSON: {error:#}"
+                ));
+            }
+        }
         Ok(Self {
             cfg,
             sources,
@@ -311,7 +331,7 @@ impl App {
             last_recorded_position: None,
             recording_gap_pending: false,
             recording_trimmed: false,
-            poi_search: poi_search::PoiSearchState::default(),
+            poi_search,
             context_menu_point: None,
             notice: None,
             zmp_loaded,

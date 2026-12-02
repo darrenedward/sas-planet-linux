@@ -3,6 +3,9 @@ use crate::geo::LonLat;
 use crate::map::measurement::distance_m;
 use crate::navigation_objects::{Route, Track, TrackPoint, Waypoint};
 
+mod geometry;
+pub use geometry::{simplify_track, split_track_at_point};
+
 const GPS_STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
 const MAX_RECORDED_TRACK_POINTS: usize = 10_000;
 
@@ -127,6 +130,13 @@ impl App {
         if index >= self.cfg.tracks.len() {
             return;
         }
+        match self.forms.track_tools_index {
+            Some(tools_index) if tools_index == index => self.forms.track_tools_index = None,
+            Some(tools_index) if tools_index > index => {
+                self.forms.track_tools_index = Some(tools_index - 1);
+            }
+            _ => {}
+        }
         if self.recording_track == Some(index) {
             self.recording_track = None;
             self.last_recorded_position = None;
@@ -140,6 +150,58 @@ impl App {
         let track = self.cfg.tracks.remove(index);
         self.notice(format!("Track \"{}\" deleted", track.name));
         self.persist();
+    }
+
+    pub fn split_track_after(&mut self, index: usize, after_point_count: usize) -> bool {
+        if !track_geometry_edit_allowed(index, self.recording_track) {
+            self.notice("Stop recording before editing this Track");
+            return false;
+        }
+        let Some(track) = self.cfg.tracks.get(index) else {
+            return false;
+        };
+        let Some((first, second)) = split_track_at_point(track, after_point_count) else {
+            self.notice("Choose a split point that leaves points in both Tracks");
+            return false;
+        };
+
+        self.cfg.tracks[index] = first;
+        self.cfg.tracks.insert(index + 1, second);
+        if let Some(tools_index) = &mut self.forms.track_tools_index {
+            if *tools_index > index {
+                *tools_index += 1;
+            }
+        }
+        if let Some(recording_index) = &mut self.recording_track {
+            if *recording_index > index {
+                *recording_index += 1;
+            }
+        }
+        self.notice(format!(
+            "Split Track \"{}\" after point {}",
+            self.cfg.tracks[index].name, after_point_count
+        ));
+        self.persist();
+        true
+    }
+
+    pub fn simplify_track_geometry(&mut self, index: usize, tolerance_m: f64) -> Option<usize> {
+        if !track_geometry_edit_allowed(index, self.recording_track) {
+            self.notice("Stop recording before editing this Track");
+            return None;
+        }
+        let track = self.cfg.tracks.get_mut(index)?;
+        let removed = simplify_track(track, tolerance_m)?;
+        let name = track.name.clone();
+        if removed == 0 {
+            self.notice(format!("Track \"{name}\" needs no simplification"));
+        } else {
+            self.notice(format!(
+                "Simplified Track \"{name}\"; removed {removed} points"
+            ));
+            self.persist();
+        }
+        Some(removed)
     }
 
     pub fn convert_track_to_route(&mut self, index: usize) -> bool {
@@ -156,6 +218,10 @@ impl App {
         self.notice(format!("Converted Track \"{}\" to a new Route", track.name));
         true
     }
+}
+
+fn track_geometry_edit_allowed(index: usize, recording_track: Option<usize>) -> bool {
+    recording_track != Some(index)
 }
 
 pub fn track_stats(track: &Track) -> TrackStats {

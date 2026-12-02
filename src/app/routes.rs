@@ -40,6 +40,28 @@ impl App {
         });
     }
 
+    pub fn start_route_from_mark(&mut self, mark_index: usize) -> bool {
+        if self.route_draft.is_some() {
+            self.notice("Finish or cancel the current Route first");
+            return false;
+        }
+        let Some(mark) = self.cfg.marks.get(mark_index).cloned() else {
+            self.notice("That Mark no longer exists");
+            return false;
+        };
+        let start_position = self.fresh_gps_position();
+        self.forms.route_name.clear();
+        self.forms.route_description.clear();
+        self.route_draft = Some(DraftRoute::new_route_with_mark(start_position, &mark));
+        self.set_tool(Tool::RouteBuild);
+        self.notice(if start_position.is_some() {
+            "Route creation started at the fresh GPS position with the selected Mark; add Waypoints"
+        } else {
+            "Route creation started with the selected Mark; add Waypoints"
+        });
+        true
+    }
+
     pub fn edit_route(&mut self, index: usize) -> bool {
         let Some(route) = self.cfg.routes.get(index).cloned() else {
             self.notice("That Route no longer exists");
@@ -141,11 +163,10 @@ impl App {
         let Some(mark) = self.cfg.marks.get(mark_index) else {
             return false;
         };
-        let waypoint = mark_to_waypoint(mark);
         let Some(draft) = &mut self.route_draft else {
             return false;
         };
-        draft.route.waypoints.push(waypoint);
+        append_mark_as_waypoint(&mut draft.route, mark);
         true
     }
 
@@ -194,17 +215,17 @@ impl App {
     }
 
     pub fn copy_mark_to_route(&mut self, mark_index: usize, route_index: usize) -> bool {
-        let Some(mark) = self.cfg.marks.get(mark_index) else {
+        let Some(mark) = self.cfg.marks.get(mark_index).cloned() else {
             return false;
         };
-        let waypoint = mark_to_waypoint(mark);
         self.cancel_if_route_active(route_index);
         let Some(route) = self.cfg.routes.get_mut(route_index) else {
             return false;
         };
-        route.waypoints.push(waypoint);
+        append_mark_as_waypoint(route, &mark);
         let route_name = route.name.clone();
         self.notice(format!("Copied Mark to Route \"{route_name}\""));
+        self.persist();
         true
     }
 
@@ -363,6 +384,14 @@ fn advance_progress(progress: &mut ActiveRoute, route: &Route, position: LonLat)
     }
 }
 
+impl DraftRoute {
+    pub fn new_route_with_mark(start_position: Option<LonLat>, mark: &Mark) -> Self {
+        let mut draft = Self::new_route(start_position);
+        draft.route.waypoints.push(mark_to_waypoint(mark));
+        draft
+    }
+}
+
 fn mark_to_waypoint(mark: &Mark) -> Waypoint {
     Waypoint {
         name: mark.name.clone(),
@@ -373,6 +402,10 @@ fn mark_to_waypoint(mark: &Mark) -> Waypoint {
         symbol: mark.symbol.clone(),
         category: mark.category.clone(),
     }
+}
+
+fn append_mark_as_waypoint(route: &mut Route, mark: &Mark) {
+    route.waypoints.push(mark_to_waypoint(mark));
 }
 
 pub fn route_length_m(route: &Route) -> f64 {
@@ -401,78 +434,4 @@ pub fn format_eta(distance_m: f64, speed_kn: Option<f32>) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn route(points: &[(f64, f64)]) -> Route {
-        Route {
-            name: "Test".into(),
-            waypoints: points
-                .iter()
-                .map(|(lon, lat)| Waypoint {
-                    lon: *lon,
-                    lat: *lat,
-                    ..Waypoint::default()
-                })
-                .collect(),
-            ..Route::default()
-        }
-    }
-
-    #[test]
-    fn route_length_sums_ordered_legs() {
-        let route = route(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]);
-        let one_leg = distance_m(LonLat::new(0.0, 0.0), LonLat::new(1.0, 0.0));
-        assert!((route_length_m(&route) - 2.0 * one_leg).abs() < 1.0);
-    }
-
-    #[test]
-    fn route_progress_advances_once_per_reached_waypoint_and_completes() {
-        let route = route(&[(0.0, 0.0), (1.0, 0.0)]);
-        let mut progress = ActiveRoute {
-            route_index: 0,
-            waypoint_index: 0,
-            complete: false,
-        };
-        assert_eq!(
-            advance_progress(&mut progress, &route, LonLat::new(0.001, 0.0)),
-            ProgressEvent::Waiting
-        );
-        assert_eq!(
-            advance_progress(&mut progress, &route, LonLat::new(0.0, 0.0)),
-            ProgressEvent::Advanced(1)
-        );
-        assert_eq!(
-            advance_progress(&mut progress, &route, LonLat::new(1.0, 0.0)),
-            ProgressEvent::Completed
-        );
-        assert!(progress.complete);
-    }
-
-    #[test]
-    fn eta_is_unavailable_without_meaningful_speed() {
-        assert_eq!(format_eta(1000.0, None), None);
-        assert_eq!(format_eta(1000.0, Some(0.0)), None);
-        assert!(format_eta(1000.0, Some(5.0)).is_some());
-    }
-
-    #[test]
-    fn copying_mark_to_waypoint_preserves_but_does_not_consume_mark_data() {
-        let mark = Mark {
-            name: "Reef".into(),
-            lon: 176.0,
-            lat: -40.0,
-            description: "Shallow".into(),
-            category: "Hazard".into(),
-            symbol: "cross".into(),
-            time: None,
-        };
-        let waypoint = mark_to_waypoint(&mark);
-        assert_eq!(waypoint.name, mark.name);
-        assert_eq!(waypoint.description, mark.description);
-        assert_eq!((waypoint.lon, waypoint.lat), (mark.lon, mark.lat));
-        assert_eq!(waypoint.category, mark.category);
-        assert_eq!(waypoint.symbol, mark.symbol);
-        assert_eq!(mark.name, "Reef");
-    }
-}
+mod tests;
