@@ -12,7 +12,8 @@ This specification defines the vocabulary and workflows before the Rust
 implementation is expanded.
 
 Implementation checkpoints: Phases 3–5 in commit `bc9b3a6`; Phase 6 in commit
-`cb0aea6`; Phase 7 in commit `940c3d7`; Phase 8 in commit `be22bea`.
+`cb0aea6`; Phase 7 in commit `940c3d7`; Phase 8 in commit `be22bea`; Phase 9 in
+commit `61adfbd`.
 
 ## Domain model
 
