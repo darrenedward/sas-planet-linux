@@ -262,16 +262,19 @@ from clearer grouping or more discoverable controls.
 
 ### On-chart compass — QtVlm compass reference
 
-- Consider an optional compact compass overlay on the map, with a 360-degree
-  bearing ring and a clear numeric/directional readout. SAS.Planet already has
-  a separate compass window; this would be an alternate, glanceable
-  presentation rather than a new sensor capability.
+- User preference: the QtVlm compass is preferred over SAS.Planet's current
+  plain compass. Treat this as a preferred visual direction for a compass
+  redesign, not merely an optional second compass.
+- Consider a compact chart-mounted instrument with a high-contrast 360-degree
+  bearing ring, degree ticks/labels, a central direction pointer, and a clear
+  numeric readout. SAS.Planet already has compass functionality; this is a
+  presentation redesign, not a new sensor capability.
 - Label the displayed value accurately as COG or true heading, identify true
   versus magnetic reference when relevant, and make missing or stale readings
   explicit. Never present COG as vessel heading.
-- Consider simple size/visibility controls and avoid covering important chart
-  content; do not reproduce controls from the reference image unless their
-  behavior is understood and useful.
+- Keep it glanceable and avoid obscuring important chart content. Consider
+  simple size/visibility controls; do not reproduce controls from the reference
+  image unless their behavior is understood and useful.
 
 ### Recording and navigation display — QtVlm Boat reference
 

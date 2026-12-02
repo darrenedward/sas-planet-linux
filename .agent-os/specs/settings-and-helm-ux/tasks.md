@@ -11,8 +11,8 @@
   from polar-, layline-, and GRIB-specific features.
 - [x] Capture QtVlm Instruments concepts and scope readouts/history to
   available SAS.Planet data.
-- [x] Capture the QtVlm on-chart compass as an alternate presentation of
-  available COG/heading data.
+- [x] Capture the QtVlm on-chart compass as the user's preferred redesign
+  direction for SAS.Planet's current compass.
 - [x] Capture QtVlm NMEA connection concepts, especially independent devices,
   per-data source failover, and the input/output safety boundary.
 - [x] Capture the local companion-client concept, including the distinction
