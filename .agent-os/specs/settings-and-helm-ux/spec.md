@@ -206,10 +206,20 @@ observations.
   UDP, GPSD, and file paths, plus CAN input), source registry/arbitration
   methods, and filtering. `NmeaWebSocket` remains a separate H5000/NMEA path,
   not the Companion server.
-- A connected TCP client is recorded and the outbound send path calls an
-  `allowed()` check. Its exact policy is unresolved; the inspected connection
-  path did not establish a password or pairing flow. Do not treat that check
-  as authentication or infer that authentication is absent elsewhere.
+- `TcpServer::sendByteArray()` calls `TcpServer::allowed()` before sending;
+  `BluetoothServer` has the same check. The disassembly shows it consults a
+  per-client key in the `CompanionTrial` map. An empty key passes; a missing
+  non-empty key fails. For a matching record, a third value of `1` bypasses
+  the elapsed-time cap; otherwise the check updates timestamp/elapsed-time
+  values and allows while the accumulated value is at most 3,600,999 ms
+  (approximately one hour). This is a Companion trial allowance, not a
+  password or identity check.
+- The inbound `TcpServer::messageReceived()` path does not call this
+  `allowed()` method. The per-client key's assignment and any separate inbound
+  authentication/pairing policy remain unverified. Do not infer that
+  authentication is absent elsewhere. A focused Ghidra decompilation did not
+  produce a saved checkpoint; the behavior above is reconstructed from the
+  retained disassembly and has not been runtime-tested.
 
 ### AIS target awareness — QtVlm AIS references (future capability only)
 

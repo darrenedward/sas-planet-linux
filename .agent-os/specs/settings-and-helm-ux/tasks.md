@@ -27,8 +27,10 @@
   Data Exchanger, and NMEA paths; record the static evidence and limitations.
 - [x] Verify that the Companion map path sends rendered JPEG image payloads;
   do not describe it as source-tile serving.
-- [ ] Finish the focused Ghidra review and resolve the Companion outbound
-  `allowed()` check's exact policy; do not infer runtime authorization behavior.
+- [x] Resolve the Companion outbound `allowed()` check as a CompanionTrial
+  elapsed-time allowance, not client authentication.
+- [ ] Determine how its per-client trial key is assigned and whether inbound
+  commands have a separate authentication or pairing policy.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.
