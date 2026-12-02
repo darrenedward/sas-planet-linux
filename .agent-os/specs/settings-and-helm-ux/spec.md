@@ -178,6 +178,39 @@ from clearer grouping or more discoverable controls.
   behavior, not implementation-level API compatibility.
 - Reference: [QtVlm Companion documentation](https://download.meltemus.com/qtvlm/companion_documentation_en.pdf).
 
+#### Static review of the installed QtVlm binary
+
+The reviewed Linux ELF is `/home/curryman/Downloads/qtVlm/qtVlm`
+(SHA-256 `e0e55a0802ab3a1ed76a10822a050db34ee224a279ff84055dfcbd9ef01d9414`,
+GNU build ID `0a5a247061b2f23f4d19ebe055ecf234979ba6c7`). These are static
+findings from symbols, strings, and disassembly—not source code or runtime
+observations.
+
+- Keep the Companion TCP/Bluetooth servers, the Data Exchanger, and NMEA device
+  input/output as separate subsystems. The Companion TCP handler recognizes
+  map start/pause/unpause/stop commands; its `changeMap(latitude, longitude,
+  scale)` signal updates the host map view.
+- The Companion map path is more than a view-change command: the `KndMap`
+  image path in `boatReal::slot_updateFromNmea()` builds a JPEG image payload
+  and emits `sendKndImage`. Signal wiring carries image bytes to the TCP and
+  Bluetooth server send paths, which track map requests per client. This is
+  evidence of rendered map-image updates, not raw cached-tile serving. The
+  exact frame format, image dimensions/cadence, and freshness behavior remain
+  unverified.
+- The Data Exchanger is a separate typed file-transfer feature, not live
+  telemetry or continuous workspace synchronization. Its UI/import paths name
+  boats, POIs and POI archives, Routes, Pathways, barriers, GRIBs, Tracks,
+  polars, instrument settings, and anchor data. Binary strings identify UDP and
+  TCP on port 55555 and checks that refuse invalid or oversized payloads.
+- QtVlm has distinct NMEA source and sender classes (including serial, TCP,
+  UDP, GPSD, and file paths, plus CAN input), source registry/arbitration
+  methods, and filtering. `NmeaWebSocket` remains a separate H5000/NMEA path,
+  not the Companion server.
+- A connected TCP client is recorded and the outbound send path calls an
+  `allowed()` check. Its exact policy is unresolved; the inspected connection
+  path did not establish a password or pairing flow. Do not treat that check
+  as authentication or infer that authentication is absent elsewhere.
+
 ### AIS target awareness — QtVlm AIS references (future capability only)
 
 - If AIS input is added, consider filters for target classes/types, range,

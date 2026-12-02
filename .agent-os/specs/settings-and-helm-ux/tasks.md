@@ -23,6 +23,12 @@
   candidates.
 - [x] Capture QtVlm Radar, Charts, and S-63 concepts and separate transferable
   map/cache ideas from hardware-, vector-chart-, and licensing-specific work.
+- [x] Inspect the installed QtVlm binary enough to distinguish Companion,
+  Data Exchanger, and NMEA paths; record the static evidence and limitations.
+- [x] Verify that the Companion map path sends rendered JPEG image payloads;
+  do not describe it as source-tile serving.
+- [ ] Finish the focused Ghidra review and resolve the Companion outbound
+  `allowed()` check's exact policy; do not infer runtime authorization behavior.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.
