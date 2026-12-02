@@ -120,6 +120,24 @@ from clearer grouping or more discoverable controls.
 - Preserve north-up by default if course-up is added. QtVlm's polar/layline
   orientation controls are not directly applicable to the current map.
 
+### Instruments and sensor history — QtVlm Instruments reference
+
+- If a helm-status panel is added, let users choose and arrange a small set of
+  readouts from data SAS.Planet actually has, such as position, COG, SOG, active
+  Route progress, and supported depth/heading readings. Clearly distinguish
+  unavailable sensor values from zero or stale values.
+- Consider basic panel layout controls such as size, placement, lock, and reset;
+  keep the panel consistent with the app theme rather than introducing an
+  unrelated instrument-only theme.
+- Consider optional, local-only trend/history views for supported sensor data,
+  with a selectable time window. Any outlier filtering must affect display
+  only; it must not rewrite raw GPS fixes or recorded Tracks.
+- Treat broad statistics collection as opt-in and explain what is retained.
+  Do not imply or introduce remote telemetry from a setting modeled on this
+  screen.
+- Defer sailing-specific readouts, wind/polar distributions, GRIB pressure
+  graphs, and instruments that require unsupported sensors or weather data.
+
 ### Defer or exclude unless the product gains the capability
 
 - OpenGL/render-backend switches: keep as diagnostics only if real platform
