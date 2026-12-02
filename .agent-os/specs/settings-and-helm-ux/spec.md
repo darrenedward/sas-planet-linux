@@ -1,0 +1,108 @@
+# Settings and helm usability — reference ideas
+
+## Status
+
+Exploratory catalog only. These ideas are drawn from OpenCPN and QtVlm
+configuration screenshots. They are not approved implementation requirements.
+Review the remaining QtVlm references before deciding scope or priorities.
+
+## Product direction
+
+Use other marine applications as sources of interaction ideas, not as a
+checklist to reproduce. Prefer settings that improve SAS.Planet's existing map,
+GPS, Marks, Routes, Tracks, and anchor-watch workflows. Keep controls
+progressively disclosed and avoid settings for capabilities the app does not
+yet provide.
+
+## Existing SAS.Planet settings and capabilities
+
+The current Options dialog has General, Maps, GPS, and Interface tabs. Existing
+preferences include zoom-to-cursor, lower-zoom fallback, status bar, overview
+map, scale legend, compass visibility, night mode, map overlays and opacity,
+GPS follow/centering, and toolbar visibility. GPS connection options are
+available separately.
+
+Avoid cataloging these existing controls as new features. Some may later benefit
+from clearer grouping or more discoverable controls.
+
+## Candidate ideas captured so far
+
+### Display, units, and position formats — OpenCPN references
+
+- Add global display preferences for distance, speed, depth, and temperature
+  units; coordinate formatting; and UTC versus local time.
+- Distinguish true from magnetic bearings only when a reliable magnetic
+  variation source is available, and identify that source.
+- Keep coordinates and measurements in canonical units internally; apply
+  preferences only when displaying or entering values.
+
+### Navigation defaults — OpenCPN references
+
+- Consider a default boat speed for ETA estimates.
+- Consider configurable Route arrival radius, advance-on-arrival behavior, and
+  whether an active Route should be restored at startup.
+- Consider defaults for Mark/Waypoint symbols and Mark visibility by zoom.
+- Treat these as preferences for existing navigation workflows, not as a
+  commitment to add AIS or autopilot behavior.
+
+### Alerts — OpenCPN references
+
+- Add an optional sound for the existing anchor-watch alarm, with a sound
+  selector and test action.
+- Retain the visible alarm and make audio optional; future alarm types should
+  only be added when SAS.Planet supports the corresponding feature.
+
+### Map and source organization — OpenCPN references
+
+- Consider user-defined groups or presets for combinations of map sources and
+  overlays. SAS.Planet already groups sources and supports overlays; saved
+  combinations would be the new capability.
+- Consider improving source-folder refresh and offline-chart organization if
+  users need a clearer equivalent to chart-directory scanning and chart groups.
+- Keep ENC/vector chart styling, tide datasets, and chart-catalog downloads
+  capability-dependent; SAS.Planet currently focuses on raster map sources and
+  tile downloads.
+
+### Connectivity — OpenCPN references
+
+- Consider advanced NMEA data priorities and filtering if users need to combine
+  multiple GPS/sensor inputs.
+- Keep connection controls scoped to supported input/output workflows; do not
+  copy AIS or ship-network settings without those capabilities.
+
+### Appearance and interaction — QtVlm General > Appearance reference
+
+- Consider a system-wide UI scale and, if needed, separate map-label and
+  compass sizing. QtVlm exposes font, label, status-bar, toolbar-icon, and
+  compass sizes independently; SAS.Planet should start with fewer, broader
+  controls to avoid a crowded settings panel.
+- Retain high-contrast chart colors as a candidate for outdoor/helm readability.
+  If users can customize key overlay colors, provide per-setting and global
+  reset actions.
+- Consider optional course-up map orientation when a suitable heading or COG
+  source is available. Use a time/angle threshold or equivalent hysteresis to
+  avoid jitter, and keep north-up as an available mode.
+- Revisit quick dragging only for user-owned, editable Marks. External POI
+  search results and read-only GPX layer objects must remain source-owned and
+  non-editable.
+
+### Defer or exclude unless the product gains the capability
+
+- OpenGL/render-backend switches: keep as diagnostics only if real platform
+  compatibility problems justify them.
+- SHOM buoy sizing, weather histograms, and histogram color themes: specific to
+  QtVlm data/display features not currently present in SAS.Planet.
+- AIS/SART alerts, MMSI management, radar, GRIB/weather, tide/current datasets,
+  ENC symbology, and a general plugin catalog: capability-dependent ideas, not
+  current settings requirements.
+- Language/font-family customization: revisit with a localization or broader
+  accessibility need; prioritize readable scaling and contrast first.
+
+## Design constraints for future work
+
+- Preserve current behavior by default and keep settings backward-compatible.
+- Keep source-owned POIs and read-only GPX layers distinct from editable Marks.
+- Do not imply magnetic accuracy, safe routing, or sensor availability without
+  the required source data.
+- Prefer a small set of understandable controls over copying every setting
+  exposed by reference applications.
