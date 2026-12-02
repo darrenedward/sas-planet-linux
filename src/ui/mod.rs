@@ -4,6 +4,7 @@ pub mod gps_panel;
 pub mod icons;
 pub mod layers_panel;
 pub mod manager_windows;
+pub mod mark_symbol_picker;
 pub mod marks_manager;
 pub mod measurement;
 pub mod menu;

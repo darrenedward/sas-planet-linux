@@ -9,7 +9,6 @@ use eframe::egui::{self, Color32, Pos2, Shape, Stroke};
 
 const TRAIL: Color32 = Color32::from_rgb(0, 170, 255);
 const BOAT: Color32 = Color32::from_rgb(255, 60, 60);
-const MARK: Color32 = Color32::from_rgb(255, 200, 0);
 
 /// Everything drawn above the tile layers.
 pub struct Overlays<'a> {
@@ -163,19 +162,21 @@ pub fn paint_overlays(ui: &egui::Ui, vp: &Viewport, o: &Overlays<'_>) {
     }
     for mark in o.marks {
         let pos = vp.lonlat_to_screen(LonLat::new(mark.lon, mark.lat)) + off;
-        let color = match mark.category.as_str() {
-            "Fishing" => Color32::from_rgb(70, 205, 190),
-            "Hazard" => Color32::from_rgb(245, 80, 70),
-            "Anchorage" => Color32::from_rgb(100, 165, 255),
-            _ => MARK,
-        };
-        paint_mark(
+        crate::map::mark_symbols::paint_mark_symbol(
             painter,
             pos,
-            color,
+            crate::map::mark_symbols::category_color(&mark.category),
             &mark.symbol,
-            o.labels.then_some(mark.name.as_str()),
         );
+        if o.labels {
+            painter.text(
+                pos + egui::vec2(12.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                &mark.name,
+                egui::FontId::proportional(13.0),
+                Color32::WHITE,
+            );
+        }
     }
     if let Some(poi) = o.focused_poi {
         let position = vp.lonlat_to_screen(poi.position) + off;
@@ -241,53 +242,4 @@ fn paint_vessel(painter: &egui::Painter, pos: Pos2, cog_deg: f32) {
         BOAT,
         Stroke::new(1.0, Color32::BLACK),
     ));
-}
-
-fn paint_mark(
-    painter: &egui::Painter,
-    pos: Pos2,
-    color: Color32,
-    symbol: &str,
-    label: Option<&str>,
-) {
-    match symbol {
-        "star" => {
-            let points: Vec<Pos2> = (0..10)
-                .map(|index| {
-                    let radius = if index % 2 == 0 { 7.0 } else { 3.2 };
-                    let angle =
-                        -std::f32::consts::FRAC_PI_2 + index as f32 * std::f32::consts::PI / 5.0;
-                    pos + egui::vec2(angle.cos() * radius, angle.sin() * radius)
-                })
-                .collect();
-            painter.add(Shape::convex_polygon(
-                points,
-                color,
-                Stroke::new(1.0, Color32::BLACK),
-            ));
-        }
-        "cross" => {
-            painter.line_segment(
-                [pos + egui::vec2(-6.0, 0.0), pos + egui::vec2(6.0, 0.0)],
-                Stroke::new(3.0, color),
-            );
-            painter.line_segment(
-                [pos + egui::vec2(0.0, -6.0), pos + egui::vec2(0.0, 6.0)],
-                Stroke::new(3.0, color),
-            );
-        }
-        _ => {
-            painter.circle_filled(pos, 6.0, color);
-            painter.circle_stroke(pos, 6.0, Stroke::new(1.0, Color32::BLACK));
-        }
-    }
-    if let Some(text) = label {
-        painter.text(
-            pos + egui::vec2(9.0, 0.0),
-            egui::Align2::LEFT_CENTER,
-            text,
-            egui::FontId::proportional(13.0),
-            Color32::WHITE,
-        );
-    }
 }

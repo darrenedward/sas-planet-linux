@@ -51,6 +51,10 @@ Current implementation:
 - Supports map right-click creation, coordinate editing, jump-to, direct-to
   navigation, edit/rename, delete, optional descriptions, categories, symbols,
   and independently toggleable labels.
+- The symbol picker includes Pin, Star, Cross, Wreck, Anchorage, Fishing,
+  Diving, Surfing, Mooring, Marina, Fuel, Reef, Lighthouse, and Boat launch.
+  Category and symbol remain independent; unrecognized imported symbol IDs are
+  preserved and displayed with a Pin fallback.
 - Imported GPX waypoints and KML points become Marks; GPX waypoint names,
   descriptions, symbols, categories, and timestamps are retained.
 
@@ -250,6 +254,9 @@ or Routes.
     detour Waypoint in the correct order without changing Marks or Tracks.
 13. Route editing is described as manual; the app does not imply that it
     calculates safe-water, depth-aware, or hazard-avoiding geometry.
+14. Mark categories remain independent from visual symbols; existing and new
+    symbol IDs are retained, and unknown imported IDs display with a safe
+    fallback rather than being rewritten.
 
 ## Non-goals
 

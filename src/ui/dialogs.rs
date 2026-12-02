@@ -170,14 +170,17 @@ fn add_mark(ctx: &egui::Context, app: &mut App) {
                         ui.selectable_value(&mut app.forms.mark_category, category.into(), category);
                     }
                 });
-            egui::ComboBox::from_label("Symbol")
-                .selected_text(&app.forms.mark_symbol)
-                .show_ui(ui, |ui| {
-                    for (symbol, label) in [("pin", "Pin"), ("star", "Star"), ("cross", "Cross")] {
-                        ui.selectable_value(&mut app.forms.mark_symbol, symbol.into(), label);
-                    }
-                });
+            crate::ui::mark_symbol_picker::show(
+                ui,
+                &mut app.forms.mark_symbol,
+                &app.forms.mark_category,
+            );
         });
+        ui.label(
+            RichText::new("Category and symbol are separate Mark properties.")
+                .small()
+                .weak(),
+        );
         ui.horizontal(|ui| {
             if ui.button(if editing { "Save" } else { "Add" }).clicked() {
                 app.save_mark();

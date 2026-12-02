@@ -63,3 +63,13 @@
 - [x] Clarify in the Route builder that a Route is a plan and a Track is
   recorded GPS history.
 - [x] Add route-draft regression tests and document the workflow.
+
+## Phase 7 — Nautical Mark symbols
+
+- [x] Add a symbol catalog for common marine Marks while retaining existing
+  `pin`, `star`, and `cross` IDs.
+- [x] Draw each nautical pictogram on the chart and show labeled previews in the
+  Mark symbol picker.
+- [x] Keep Mark category independent from symbol and preserve unknown imported
+  GPX/config symbol IDs with a safe display fallback.
+- [x] Add catalog/fallback regression tests and document the available symbols.

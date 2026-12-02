@@ -13,7 +13,8 @@ the user explicitly saves it as a Mark. _Avoid_: Mark, Bookmark.
 **Mark**:
 A user-created chart annotation at explicit coordinates, such as a fishing
 spot, rock, reef, or other place the user wants to remember. A Mark may have a
-name, description, category, and symbol. _Avoid_: POI, Bookmark, Placemark.
+name, description, category, and symbol; category classifies the Mark while its
+symbol is a separate visual pictogram. _Avoid_: POI, Bookmark, Placemark.
 
 **Direct-to destination**:
 A temporary navigation target for one destination, created by choosing

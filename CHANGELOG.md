@@ -11,3 +11,6 @@
 - Added fresh-GPS Route starts, map-selected destinations, and drag-to-insert
   detour Waypoints; clarified that Routes are plans, Tracks are recorded
   history, and route legs are not automatically depth/hazard safe.
+- Expanded Mark symbols with nautical pictograms for wrecks, anchorages,
+  fishing, diving, surfing, moorings, marinas, fuel, reefs, lighthouses, and
+  boat launches.

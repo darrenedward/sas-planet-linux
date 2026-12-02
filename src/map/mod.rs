@@ -1,5 +1,6 @@
 pub mod decode;
 pub mod grid;
+pub mod mark_symbols;
 pub mod measurement;
 pub mod overlay;
 pub mod painter;

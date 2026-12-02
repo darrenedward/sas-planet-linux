@@ -39,9 +39,13 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(&mark.name).strong());
                                 ui.label(
-                                    RichText::new(format!("{} · {}", mark.category, mark.symbol))
-                                        .small()
-                                        .weak(),
+                                    RichText::new(format!(
+                                        "{} · {}",
+                                        mark.category,
+                                        crate::map::mark_symbols::display_label(&mark.symbol)
+                                    ))
+                                    .small()
+                                    .weak(),
                                 );
                             });
                             ui.label(

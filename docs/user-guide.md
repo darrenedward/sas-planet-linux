@@ -260,6 +260,10 @@ menu's **Add mark here…** action. A Mark stores explicit coordinates, a name,
 description, category, and symbol; edit the fields before saving.
 Marks are personal annotations such as fishing spots, rocks, or reefs. They are
 not the same as searchable POIs such as fuel docks.
+Choose a visual symbol independently from the category: Pin, Star, Cross,
+Wreck, Anchorage, Fishing, Diving, Surfing, Mooring, Marina, Fuel, Reef,
+Lighthouse, or Boat launch. Older or unrecognized imported symbols are retained
+and shown with a Pin fallback.
 The **Marks Manager** lists saved points and lets you jump to, navigate to, or
 delete them. **Navigate to Mark** sets a temporary direct-to destination; it
 does not change the Mark.
