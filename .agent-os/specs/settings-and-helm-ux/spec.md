@@ -110,6 +110,26 @@ from clearer grouping or more discoverable controls.
   companion-app protocols until hardware support and a concrete user need are
   established.
 
+### AIS target awareness — QtVlm AIS references (future capability only)
+
+- If AIS input is added, consider filters for target classes/types, range,
+  names, target trails and lost-target timeout, plus adjustable target-symbol
+  scale. Keep AIS, ARPA, AtoN, weather stations, and SART categories distinct
+  and show only categories the app actually supports.
+- Consider configurable CPA/TCPA warning thresholds only with validated,
+  current target data. Communicate that alerts are advisory and do not replace
+  lookout or collision-avoidance judgment. Do not suppress alerts based on
+  raster-map land appearance.
+- Consider an MMSI watchlist with an explicit alert. Any action such as adding
+  a Mark must be a separate, user-confirmed choice rather than a silent side
+  effect.
+- Treat broadcasting the user's position over the internet as a separate,
+  sensitive opt-in with clear destination and data disclosure; never enable it
+  by default.
+- Defer AIS-specific reckoning, target extrapolation, ARPA/SART handling, and
+  fleet management until the underlying data and behavior are implemented and
+  safety-reviewed.
+
 ### Appearance and interaction — QtVlm General > Appearance reference
 
 - Consider a system-wide UI scale and, if needed, separate map-label and

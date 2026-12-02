@@ -13,6 +13,8 @@
   available SAS.Planet data.
 - [x] Capture QtVlm NMEA connection concepts, especially independent devices,
   per-data source failover, and the input/output safety boundary.
+- [x] Capture QtVlm AIS concepts as future-only, safety- and privacy-sensitive
+  candidates.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.
