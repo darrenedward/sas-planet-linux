@@ -206,20 +206,31 @@ observations.
   UDP, GPSD, and file paths, plus CAN input), source registry/arbitration
   methods, and filtering. `NmeaWebSocket` remains a separate H5000/NMEA path,
   not the Companion server.
+- The TCP and Bluetooth receive handlers recognize the Companion
+  `#A,HWID*` message. Static disassembly shows the parsed client-provided value
+  being stored in that socket's `ClientConnectionDetails` field used as the
+  per-client key by `allowed()`, and used to look up/update the corresponding
+  `CompanionTrial` record. This is an announced identifier, not proof of
+  identity: validation, uniqueness, and any pairing ceremony were not
+  established. The similarly named Companion trial seed is separate; its
+  accessor reads/writes a persisted setting and is called while switching
+  training situations.
 - `TcpServer::sendByteArray()` calls `TcpServer::allowed()` before sending;
   `BluetoothServer` has the same check. The disassembly shows it consults a
-  per-client key in the `CompanionTrial` map. An empty key passes; a missing
-  non-empty key fails. For a matching record, a third value of `1` bypasses
-  the elapsed-time cap; otherwise the check updates timestamp/elapsed-time
-  values and allows while the accumulated value is at most 3,600,999 ms
-  (approximately one hour). This is a Companion trial allowance, not a
-  password or identity check.
-- The inbound `TcpServer::messageReceived()` path does not call this
-  `allowed()` method. The per-client key's assignment and any separate inbound
-  authentication/pairing policy remain unverified. Do not infer that
-  authentication is absent elsewhere. A focused Ghidra decompilation did not
-  produce a saved checkpoint; the behavior above is reconstructed from the
-  retained disassembly and has not been runtime-tested.
+  `CompanionTrial` record under that per-client key. An empty key bypasses the
+  elapsed-time check; a missing non-empty key fails. For a matching record, a
+  third value of `1` bypasses the elapsed-time cap; otherwise the check updates
+  timestamp/elapsed-time values and allows while the accumulated value is at
+  most 3,600,999 ms (approximately one hour). This is a Companion trial
+  allowance, not a password or identity check.
+- Neither reviewed inbound handler directly calls `allowed()`: TCP
+  `messageReceived()` and Bluetooth `readSocket()` parse the client messages,
+  including host-view/action commands. No separate password or pairing gate
+  was identified in those paths, but this bounded static review cannot rule
+  out checks elsewhere; inbound authorization remains unverified. Do not treat
+  the client-announced HWID as trusted authentication. A focused Ghidra
+  decompilation did not produce a saved checkpoint; these are reconstructed
+  static findings from retained disassembly, not runtime observations.
 
 ### AIS target awareness — QtVlm AIS references (future capability only)
 

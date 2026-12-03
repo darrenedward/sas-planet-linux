@@ -29,8 +29,11 @@
   do not describe it as source-tile serving.
 - [x] Resolve the Companion outbound `allowed()` check as a CompanionTrial
   elapsed-time allowance, not client authentication.
-- [ ] Determine how its per-client trial key is assigned and whether inbound
-  commands have a separate authentication or pairing policy.
+- [x] Trace per-client trial-key assignment from the Companion `#A,HWID*`
+  message and distinguish it from the persisted trial-encoding seed.
+- [ ] Verify whether inbound TCP/Bluetooth commands have authentication or
+  pairing checks outside the reviewed receive handlers; do not infer absence
+  from the bounded static review.
 - [ ] Review remaining QtVlm screenshots and consolidate overlapping ideas.
 - [ ] Prioritize candidates with the user before turning any into
   implementation requirements.
