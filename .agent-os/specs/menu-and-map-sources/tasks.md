@@ -62,4 +62,5 @@
 - [x] Add a regression test for the Aqua Maps coordinate conversion that produced an out-of-range Global Terra X value.
 - [x] Add a separately selectable `Global Terra DEM RGB (test)` overlay using the stable `/dem` redirect endpoint and captured Origin/Referer; do not store its temporary signed redirect URL.
 - [x] Pace Global Terra requests independently from C-MAP requests.
+- [x] Confirm the legacy high-zoom `GetMyPNG.php` route still returns 404 with valid coordinates; keep the raw `/dem` source separate from the styled Aqua Maps branch.
 - [ ] Identify the current stable Planis vector-tile URL/signing path and its style metadata before adding PBF rendering.
