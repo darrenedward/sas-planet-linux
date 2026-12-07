@@ -38,19 +38,21 @@ pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
             low_zoom_url,
             high_zoom_url,
         } => {
+            let provider_tile = tile
+                .ancestor(1)
+                .context("Aqua Maps requires an app tile zoom of at least 1")?;
             if tile.z < 9 {
-                Ok(expand_template(low_zoom_url, tile, ""))
+                // C-Map's WebMercator tiles use XYZ rows.
+                // Keep the caller's zoom for the source's `{z-1}` template,
+                // but use the parent tile's coordinates at that zoom.
+                let provider_tile = TileId::new(tile.z, provider_tile.x, provider_tile.y);
+                Ok(expand_template(low_zoom_url, provider_tile, ""))
             } else {
-                // The Pascal script keeps GetX/GetY at the current level but
-                // requests the provider's previous zoom and inverted Y row.
-                let provider_zoom = tile.z - 1;
-                let max_y = 1_i64 << provider_zoom;
-                let inverted_y = (max_y - i64::from(tile.y) - 1).unsigned_abs() as u32;
-                Ok(expand_template(
-                    high_zoom_url,
-                    TileId::new(provider_zoom, tile.x, inverted_y),
-                    "",
-                ))
+                // Global Terra's raster tiles use TMS rows. Convert the app's
+                // XYZ tile to its parent before flipping the provider row.
+                let provider_tile =
+                    TileId::new(provider_tile.z, provider_tile.x, provider_tile.tms_row());
+                Ok(expand_template(high_zoom_url, provider_tile, ""))
             }
         }
     }
@@ -129,8 +131,10 @@ pub fn template_from_zmp(dir: &Path) -> Result<Option<SourceDef>> {
             group: "Marine maps".into(),
             hotkey: None,
             kind: SourceKind::AquaMaps {
-                low_zoom_url: "https://tiles.c-map.com/wmts/maxnp_noaa/webmercator/{z-1}/{x}/{y}.png".into(),
-                high_zoom_url: "https://www.globalterramaps.com/GetMyPNG.php?z={z}&x={x}&y={y}".into(),
+                low_zoom_url:
+                    "https://tiles.c-map.com/wmts/maxnp_noaa/webmercator/{z-1}/{x}/{y}.png".into(),
+                high_zoom_url: "https://www.globalterramaps.com/GetMyPNG.php?z={z}&x={x}&y={y}"
+                    .into(),
             },
             overlay: false,
             max_zoom: 24,
@@ -400,22 +404,51 @@ mod tests {
 
     #[test]
     fn formats_delphi_map_shortcuts() {
-        assert_eq!(crate::sources::shortcut_label(16462).as_deref(), Some("Ctrl+N"));
-        assert_eq!(crate::sources::shortcut_label(32850).as_deref(), Some("Alt+R"));
+        assert_eq!(
+            crate::sources::shortcut_label(16462).as_deref(),
+            Some("Ctrl+N")
+        );
+        assert_eq!(
+            crate::sources::shortcut_label(32850).as_deref(),
+            Some("Alt+R")
+        );
         assert_eq!(crate::sources::shortcut_label(0), None);
     }
 
     #[test]
     fn builtin_catalogue_includes_global_google_earth_sources() {
         let sources = crate::sources::builtin_sources(Default::default());
-        let earth = sources.iter().find(|source| source.id == "google_earth").unwrap();
+        let earth = sources
+            .iter()
+            .find(|source| source.id == "google_earth")
+            .unwrap();
         assert_eq!(earth.group, "GoogleEarth");
         assert_eq!(earth.max_zoom, 21);
-        assert!(sources.iter().any(|source| source.id == "google_earth_terrain"));
+        assert!(sources
+            .iter()
+            .any(|source| source.id == "google_earth_terrain"));
     }
 
     #[test]
-    fn aqua_maps_preserves_both_pascal_url_branches() {
+    fn globalterra_dem_test_uses_live_endpoint_and_browser_headers() {
+        let sources = crate::sources::builtin_overlays();
+        let dem = sources
+            .iter()
+            .find(|source| source.id == "globalterra_dem_test")
+            .expect("Global Terra DEM is available as an experimental overlay");
+
+        assert!(dem.overlay);
+        assert_eq!(
+            tile_url(dem, TileId::new(10, 1010, 399), &Keys::default()).unwrap(),
+            "https://open-maps.gec-it.com/dem?z=10&x=1010&y=399"
+        );
+        let headers = headers_for(dem, &Keys::default());
+        assert!(headers.contains(&("Origin", "https://www.globalterramaps.com".to_string())));
+        assert!(headers.contains(&("Referer", "https://www.globalterramaps.com/".to_string())));
+    }
+
+    #[test]
+    fn aqua_maps_converts_app_tiles_to_provider_zoom_and_scheme() {
         let def = SourceDef {
             id: "aqua_maps".into(),
             name: "Aqua Maps".into(),
@@ -433,11 +466,15 @@ mod tests {
         };
         assert_eq!(
             tile_url(&def, TileId::new(8, 100, 200), &Keys::default()).unwrap(),
-            "https://low/7/100/200"
+            "https://low/7/50/100"
         );
         assert_eq!(
             tile_url(&def, TileId::new(13, 8105, 5117), &Keys::default()).unwrap(),
-            "https://high?z=12&x=8105&y=1022"
+            "https://high?z=12&x=4052&y=1537"
+        );
+        assert_eq!(
+            tile_url(&def, TileId::new(15, 32416, 12282), &Keys::default()).unwrap(),
+            "https://high?z=14&x=16208&y=10242"
         );
     }
 }

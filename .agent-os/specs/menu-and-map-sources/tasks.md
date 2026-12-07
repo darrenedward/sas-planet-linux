@@ -55,3 +55,11 @@
 - [x] Read an optional MCV token from `SAS_PLANET_NAVIONICS_MCV_TOKEN` and redact it from request errors.
 - [x] Update the MCV test host to the observed `mcv3` subdomain after a tokened tile returned HTTP 200; token value omitted.
 - [ ] Verify a live MCV render using a fresh local token; do not commit or log the token.
+
+## Aqua Maps and Global Terra diagnostics
+
+- [x] Correct Aqua Maps zoom-offset coordinates: C-MAP receives the parent XYZ tile, and Global Terra receives the parent tile with a TMS row.
+- [x] Add a regression test for the Aqua Maps coordinate conversion that produced an out-of-range Global Terra X value.
+- [x] Add a separately selectable `Global Terra DEM RGB (test)` overlay using the stable `/dem` redirect endpoint and captured Origin/Referer; do not store its temporary signed redirect URL.
+- [x] Pace Global Terra requests independently from C-MAP requests.
+- [ ] Identify the current stable Planis vector-tile URL/signing path and its style metadata before adding PBF rendering.

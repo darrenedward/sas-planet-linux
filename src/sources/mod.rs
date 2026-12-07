@@ -1,5 +1,6 @@
 pub mod downloader;
 pub mod google;
+pub mod marine;
 pub mod navionics;
 pub mod navionics_mcv;
 pub mod url;
@@ -15,14 +16,24 @@ use std::sync::Arc;
 pub enum SourceKind {
     /// URL with `{z}` `{x}` `{y}` (0-based XYZ), `{q}` quadkey and `{s}`
     /// subdomain (0–3, derived from the tile).
-    Template { url: String },
-    Navionics { options: NavionicsOptions },
+    Template {
+        url: String,
+    },
+    Navionics {
+        options: NavionicsOptions,
+    },
     NavionicsMcv,
     /// Google satellite: a scraped `v=` version, with an `lyrs=s` fallback.
-    Google { versioned_url: String, fallback_url: String },
+    Google {
+        versioned_url: String,
+        fallback_url: String,
+    },
     /// Aqua Maps' two URL branches from its SAS.Planet definition:
     /// C-Map below zoom 9 and Global Terra Maps above it.
-    AquaMaps { low_zoom_url: String, high_zoom_url: String },
+    AquaMaps {
+        low_zoom_url: String,
+        high_zoom_url: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -105,7 +116,15 @@ impl ModeSwitch {
     }
 }
 
-fn template(id: &str, name: &str, group: &str, url: &str, overlay: bool, max_zoom: u8, credit: &str) -> SourceDef {
+fn template(
+    id: &str,
+    name: &str,
+    group: &str,
+    url: &str,
+    overlay: bool,
+    max_zoom: u8,
+    credit: &str,
+) -> SourceDef {
     SourceDef {
         id: id.into(),
         name: name.into(),
@@ -185,8 +204,15 @@ pub fn shortcut_label(shortcut: u16) -> Option<String> {
 /// The built-in sources, in SAS.Planet's submenu order.
 pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
     let sonar = NavionicsOptions { sonar: true, ..nav };
-    let sonar_layer = NavionicsOptions { sonar: true, transparent: true, ..nav };
-    let layer = NavionicsOptions { transparent: true, ..nav };
+    let sonar_layer = NavionicsOptions {
+        sonar: true,
+        transparent: true,
+        ..nav
+    };
+    let layer = NavionicsOptions {
+        transparent: true,
+        ..nav
+    };
     let mut v = vec![
         navionic("navionics", "Navionics Marine Charts", nav, false),
         navionic("navionics_sonar", "Navionics SonarChart", sonar, false),
@@ -356,12 +382,28 @@ pub fn builtin_overlays() -> Vec<SourceDef> {
             18,
             "OpenSeaMap contributors (CC-BY-SA)",
         ),
+        template(
+            "globalterra_dem_test",
+            "Global Terra DEM RGB (test)",
+            "Global Terra",
+            "https://open-maps.gec-it.com/dem?z={z}&x={x}&y={y}",
+            true,
+            18,
+            "Global Terra Maps",
+        )
+        .with_referer("https://www.globalterramaps.com/")
+        .with_origin("https://www.globalterramaps.com"),
     ]
 }
 
 impl SourceDef {
     fn with_referer(mut self, referer: &str) -> Self {
         self.referer = Some(referer.into());
+        self
+    }
+
+    fn with_origin(mut self, origin: &str) -> Self {
+        self.origin = Some(origin.into());
         self
     }
 }

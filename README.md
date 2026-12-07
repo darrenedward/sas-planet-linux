@@ -1,8 +1,9 @@
 # sas-planet-rs
 
 A Linux chart viewer and tile downloader built from the SAS.Planet map-source
-definitions: Navionics marine charts, satellite imagery (ESRI, Bing, Google,
-Google Earth, Yandex), seamarks, and GPS/NMEA input for use as a chartplotter.
+definitions: Navionics marine charts, Aqua Maps, an experimental Global Terra
+DEM RGB overlay, satellite imagery (ESRI, Bing, Google, Google Earth, Yandex),
+seamarks, and GPS/NMEA input for use as a chartplotter.
 
 Pure Rust (egui/eframe). GPL-3.0-or-later, like the original SAS.Planet.
 
@@ -75,11 +76,15 @@ scripts remain intentionally skipped. The local catalogue currently loads 87
 safe/translated templates and skips the rest. Google Earth imagery/terrain
 entries are available as Google tile endpoints, but the original Google Earth
 GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
+The experimental Global Terra DEM layer is raw elevation imagery, not a styled
+basemap. Planis vector PBF tiles still need their current style and stable tile
+request path before they can be rendered.
 
 Navionics follows the 2026 nightly's flow
 (`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
 with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.
-Navionics and C-MAP/Aqua Maps requests are provider-paced and single-flight;
+Navionics, C-MAP/Aqua Maps, and Global Terra requests are separately
+provider-paced and single-flight;
 HTTP 429/503 responses honor `Retry-After` and use bounded retries. Neither
 Garmin's public Navionics documentation nor the public C-MAP material audited
 for this port publishes a numeric tile quota, so the client does not claim one.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a Global Terra DEM RGB test overlay and corrected Aqua Maps parent-tile
+  coordinate conversion; Planis vector styling remains unsupported pending its
+  current style and tile-request metadata.
 - Added editable Marks and direct-to navigation while removing Saved Views from
   the interface.
 - Added persisted Routes and Tracks with semantic GPX import/export, route
