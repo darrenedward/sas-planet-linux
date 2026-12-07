@@ -42,4 +42,4 @@
 - [x] Compare the cached SeaFloor request with the working installed endpoint; retain `shaded_relief` pending a fresh-request comparison.
 - [x] Add separate, two-connection CMT test profiles for the observed HRB and SeaFloor URL families without replacing the installed sources.
 - [ ] Capture the live tile requests and headers for 4D, 4D Extra, BasicHBR, and SeaFloor; Basic is the active baseline.
-- [ ] Test the CMT profiles in SAS.Planet with a small area; keep or remove them based on fresh request and rendering results.
+- [x] Test the CMT profiles in SAS.Planet; keep both alongside the original profiles. User confirms the SeaFloor CMT profile renders depth and chart details over shaded-relief bathymetry.
