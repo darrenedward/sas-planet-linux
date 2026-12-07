@@ -34,3 +34,10 @@
 - [x] 32. Define the navigation-object vocabulary and create the navigation-objects specification.
 - [x] 33. Distinguish searchable POIs from user-created Marks in the navigation-object model.
 - [x] 34. Decide to remove Saved Views and support direct navigation from Marks.
+
+## C-MAP Chart Explorer endpoint verification
+
+- [x] Locate the installed five C-MAP `.zmp` profiles and record their current URL templates and Referer setting.
+- [x] Review available C-MAP community reports and public terms relevant to tile caching and redistribution.
+- [ ] Capture the live tile requests and headers for 4D, 4D Extra, BasicHBR, and SeaFloor; Basic is the active baseline.
+- [ ] Change only the `.zmp` definitions supported by captured traffic, then verify the resulting requests.
