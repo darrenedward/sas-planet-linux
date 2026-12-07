@@ -191,6 +191,20 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         navionic("navionics_layer", "Navionics Marine Charts (overlay)", layer, true),
         navionic("navionics_sonar_layer", "Navionics SonarChart (overlay)", sonar_layer, true),
         SourceDef {
+            id: "navionics_mcv_test".into(),
+            name: "Navionics MCV (test)".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::Template {
+                url: "https://mcv.marine.garmin.com/api/tile/{z}/{x}/{y}.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true".into(),
+            },
+            overlay: false,
+            max_zoom: 22,
+            referer: Some(navionics::REFERER.into()),
+            origin: Some(navionics::ORIGIN.into()),
+            credit: "Navionics, a Garmin brand (experimental endpoint)".into(),
+        },
+        SourceDef {
             id: "google_sat".into(),
             name: "Satellite (Google maps)".into(),
             group: "Google".into(),

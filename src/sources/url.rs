@@ -330,6 +330,22 @@ mod tests {
     }
 
     #[test]
+    fn navionics_mcv_test_source_uses_captured_tile_request_without_token() {
+        let sources = crate::sources::builtin_sources(Default::default());
+        let def = sources
+            .iter()
+            .find(|source| source.id == "navionics_mcv_test")
+            .expect("experimental MCV source is selectable");
+
+        assert_eq!(def.name, "Navionics MCV (test)");
+        assert!(!def.overlay);
+        assert_eq!(
+            tile_url(def, TileId::new(11, 584, 816), &Keys::default()).unwrap(),
+            "https://mcv.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true"
+        );
+    }
+
+    #[test]
     fn google_uses_version_or_fallback() {
         let sources = crate::sources::builtin_sources(Default::default());
         let g = sources.iter().find(|s| s.id == "google_sat").unwrap();

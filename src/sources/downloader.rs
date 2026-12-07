@@ -425,7 +425,10 @@ fn marine_provider(url: &str) -> Option<MarineProvider> {
         .split(':')
         .next()?
         .to_ascii_lowercase();
-    if host == "navionics.com" || host.ends_with(".navionics.com") {
+    if host == "navionics.com"
+        || host.ends_with(".navionics.com")
+        || host == "mcv.marine.garmin.com"
+    {
         Some(MarineProvider::Navionics)
     } else if host == "c-map.com"
         || host.ends_with(".c-map.com")
@@ -446,6 +449,10 @@ mod tests {
     fn classifies_all_marine_hosts() {
         assert_eq!(
             marine_provider("https://tile3.navionics.com/viewer/api/v1/tile/12/1/2"),
+            Some(MarineProvider::Navionics)
+        );
+        assert_eq!(
+            marine_provider("https://mcv.marine.garmin.com/api/tile/11/584/816.png"),
             Some(MarineProvider::Navionics)
         );
         assert_eq!(

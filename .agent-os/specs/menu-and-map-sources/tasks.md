@@ -43,3 +43,11 @@
 - [x] Add separate, two-connection CMT test profiles for the observed HRB and SeaFloor URL families without replacing the installed sources.
 - [ ] Capture the live tile requests and headers for 4D, 4D Extra, BasicHBR, and SeaFloor; Basic is the active baseline.
 - [x] Test the CMT profiles in SAS.Planet; keep both alongside the original profiles. User confirms the SeaFloor CMT profile renders depth and chart details over shaded-relief bathymetry.
+
+## Navionics Garmin MCV endpoint experiment
+
+- [x] Add a separate selectable `Navionics MCV (test)` source from the captured tile route and chart options, initially omitting its token.
+- [x] Add a URL-construction test for the captured tile coordinates and token-free query.
+- [x] Route MCV requests through the existing Navionics request throttle.
+- [x] Replace the app icon's white/transparent exterior with its existing navy background color.
+- [ ] Test the MCV source in the app; only investigate token handling if the token-free request is rejected.
