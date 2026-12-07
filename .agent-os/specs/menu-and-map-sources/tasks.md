@@ -40,5 +40,6 @@
 - [x] Locate the installed five C-MAP `.zmp` profiles and record their current URL templates and Referer setting.
 - [x] Review available C-MAP community reports and public terms relevant to tile caching and redistribution.
 - [x] Compare the cached SeaFloor request with the working installed endpoint; retain `shaded_relief` pending a fresh-request comparison.
+- [x] Add separate, two-connection CMT test profiles for the observed HRB and SeaFloor URL families without replacing the installed sources.
 - [ ] Capture the live tile requests and headers for 4D, 4D Extra, BasicHBR, and SeaFloor; Basic is the active baseline.
-- [ ] Change only the `.zmp` definitions supported by captured traffic, then verify the resulting requests.
+- [ ] Test the CMT profiles in SAS.Planet with a small area; keep or remove them based on fresh request and rendering results.
