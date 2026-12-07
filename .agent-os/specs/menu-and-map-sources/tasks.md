@@ -39,6 +39,6 @@
 
 - [x] Locate the installed five C-MAP `.zmp` profiles and record their current URL templates and Referer setting.
 - [x] Review available C-MAP community reports and public terms relevant to tile caching and redistribution.
-- [x] Update SeaFloor's `DefURLBase` to the observed `cmt_noaa_hrb_shaded_relief` route; keep headers unchanged pending a fresh-request capture.
+- [x] Compare the cached SeaFloor request with the working installed endpoint; retain `shaded_relief` pending a fresh-request comparison.
 - [ ] Capture the live tile requests and headers for 4D, 4D Extra, BasicHBR, and SeaFloor; Basic is the active baseline.
 - [ ] Change only the `.zmp` definitions supported by captured traffic, then verify the resulting requests.
