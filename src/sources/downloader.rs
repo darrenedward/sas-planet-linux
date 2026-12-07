@@ -436,6 +436,7 @@ fn marine_provider(url: &str) -> Option<MarineProvider> {
     if host == "navionics.com"
         || host.ends_with(".navionics.com")
         || host == "mcv.marine.garmin.com"
+        || host == "mcv3.marine.garmin.com"
     {
         Some(MarineProvider::Navionics)
     } else if host == "c-map.com"
@@ -461,6 +462,10 @@ mod tests {
         );
         assert_eq!(
             marine_provider("https://mcv.marine.garmin.com/api/tile/11/584/816.png"),
+            Some(MarineProvider::Navionics)
+        );
+        assert_eq!(
+            marine_provider("https://mcv3.marine.garmin.com/api/tile/10/231/387.png"),
             Some(MarineProvider::Navionics)
         );
         assert_eq!(

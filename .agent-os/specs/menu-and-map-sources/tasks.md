@@ -53,4 +53,5 @@
 - [x] Record the follow-up Garmin viewer capture: the existing `tile*.navionics.com/viewer/api/v1/tile` route returned HTTP 200 with `image/png` and a four-hour cache; `layer=1`, `sa=true`, `ugc=false`. Authentication values were not recorded.
 - [x] Test the token-free MCV request; HTTP 401 confirms the endpoint requires a token.
 - [x] Read an optional MCV token from `SAS_PLANET_NAVIONICS_MCV_TOKEN` and redact it from request errors.
+- [x] Update the MCV test host to the observed `mcv3` subdomain after a tokened tile returned HTTP 200; token value omitted.
 - [ ] Verify a live MCV render using a fresh local token; do not commit or log the token.

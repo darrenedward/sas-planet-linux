@@ -1,7 +1,7 @@
 use crate::geo::TileId;
 
 pub const TOKEN_ENV: &str = "SAS_PLANET_NAVIONICS_MCV_TOKEN";
-const TILE_BASE: &str = "https://mcv.marine.garmin.com/api/tile";
+const TILE_BASE: &str = "https://mcv3.marine.garmin.com/api/tile";
 
 pub fn tile_url(tile: TileId, token: Option<&str>) -> String {
     let mut url = format!(

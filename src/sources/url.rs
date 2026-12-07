@@ -348,7 +348,7 @@ mod tests {
         assert!(!def.overlay);
         assert_eq!(
             tile_url(def, TileId::new(11, 584, 816), &Keys::default()).unwrap(),
-            "https://mcv.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true"
+            "https://mcv3.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true"
         );
     }
 
@@ -366,7 +366,7 @@ mod tests {
 
         assert_eq!(
             tile_url(def, TileId::new(11, 584, 816), &keys).unwrap(),
-            "https://mcv.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true&token=fresh-test-token"
+            "https://mcv3.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true&token=fresh-test-token"
         );
     }
 
