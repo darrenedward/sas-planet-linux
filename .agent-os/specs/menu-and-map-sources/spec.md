@@ -17,3 +17,15 @@ Match the supplied SAS.Planet 230424.10358 screenshots more closely.
 - Implementing disabled original features merely to fill out the menus.
 - Supporting dynamic Aqua Maps or NVCharts request scripts in this change.
 - Changing the dedicated Navionics token flow.
+
+## C-MAP terms caveat
+
+- C-MAP's [Site Terms](https://xstore.c-map.com/terms-of-use) describe site
+  contents and service-generated data as personal, non-commercial use and
+  restrict copying, distribution, or other exploitation without permission.
+- The [chart-data EULA](https://www.c-map.com/legal/terms-and-conditions-eula/)
+  is a separate license and should not be conflated with the Chart Explorer
+  viewer terms.
+- The reviewed public terms do not establish permission for SAS.Planet batch
+  tile downloads, persistent offline caching, or redistribution. Do not expand
+  or promote those uses without explicit provider permission.
