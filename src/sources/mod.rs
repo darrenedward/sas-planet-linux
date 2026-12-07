@@ -1,6 +1,7 @@
 pub mod downloader;
 pub mod google;
 pub mod navionics;
+pub mod navionics_mcv;
 pub mod url;
 pub mod zmp;
 pub mod zmp_url;
@@ -16,6 +17,7 @@ pub enum SourceKind {
     /// subdomain (0–3, derived from the tile).
     Template { url: String },
     Navionics { options: NavionicsOptions },
+    NavionicsMcv,
     /// Google satellite: a scraped `v=` version, with an `lyrs=s` fallback.
     Google { versioned_url: String, fallback_url: String },
     /// Aqua Maps' two URL branches from its SAS.Planet definition:
@@ -195,9 +197,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
             name: "Navionics MCV (test)".into(),
             group: "Marine maps".into(),
             hotkey: None,
-            kind: SourceKind::Template {
-                url: "https://mcv.marine.garmin.com/api/tile/{z}/{x}/{y}.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true".into(),
-            },
+            kind: SourceKind::NavionicsMcv,
             overlay: false,
             max_zoom: 22,
             referer: Some(navionics::REFERER.into()),

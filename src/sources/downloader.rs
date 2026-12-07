@@ -292,6 +292,7 @@ impl Worker {
         }
         let keys = self.keys(&def);
         let url = tile_url(&def, tile, &keys)?;
+        let safe_url = super::navionics_mcv::redact_token(&url);
         let provider = marine_provider(&url);
         for attempt_number in 0..MAX_RATE_LIMIT_RETRIES {
             let mut request = self.client.get(&url);
@@ -299,8 +300,8 @@ impl Worker {
                 request = request.header(name, value);
             }
             let attempt = self
-                .send_attempt(provider, request, &url)
-                .with_context(|| format!("GET {url}"))?;
+                .send_attempt(provider, request, &safe_url)
+                .with_context(|| format!("GET {safe_url}"))?;
             if (attempt.status == 429 || attempt.status == 503)
                 && attempt_number + 1 < MAX_RATE_LIMIT_RETRIES
             {
@@ -321,10 +322,10 @@ impl Worker {
                 continue;
             }
             if !(200..300).contains(&attempt.status) {
-                return Err(anyhow!("HTTP {} from {url}", attempt.status));
+                return Err(anyhow!("HTTP {} from {safe_url}", attempt.status));
             }
             if attempt.bytes.is_empty() {
-                return Err(anyhow!("empty tile body from {url}"));
+                return Err(anyhow!("empty tile body from {safe_url}"));
             }
             let image = decode_tile(&attempt.bytes)?;
             if mode != DownloadMode::InternetOnly {
@@ -342,11 +343,15 @@ impl Worker {
         url: &str,
     ) -> Result<HttpAttempt> {
         let send = || {
-            let response = request.send().with_context(|| format!("GET {url}"))?;
+            let response = request
+                .send()
+                .map_err(|error| anyhow!("request failed: {}", error.without_url()))
+                .with_context(|| format!("GET {url}"))?;
             let status = response.status().as_u16();
             let retry_after = parse_retry_after(response.headers());
             let bytes = response
                 .bytes()
+                .map_err(|error| anyhow!("reading response body failed: {}", error.without_url()))
                 .with_context(|| format!("reading {url}"))?
                 .to_vec();
             Ok(HttpAttempt {
@@ -376,6 +381,9 @@ impl Worker {
                     Ok(creds) => keys.navionics = Some(creds),
                     Err(e) => log::warn!("navionics tokens: {e:#}"),
                 }
+            }
+            SourceKind::NavionicsMcv => {
+                keys.navionics_mcv_token = super::navionics_mcv::token_from_env();
             }
             SourceKind::Google { .. } => {
                 if let Ok(mut mgr) = self.shared.google.lock() {

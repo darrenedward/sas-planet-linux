@@ -50,4 +50,6 @@
 - [x] Add a URL-construction test for the captured tile coordinates and token-free query.
 - [x] Route MCV requests through the existing Navionics request throttle.
 - [x] Replace the app icon's white/transparent exterior with its existing navy background color.
-- [ ] Test the MCV source in the app; only investigate token handling if the token-free request is rejected.
+- [x] Test the token-free MCV request; HTTP 401 confirms the endpoint requires a token.
+- [x] Read an optional MCV token from `SAS_PLANET_NAVIONICS_MCV_TOKEN` and redact it from request errors.
+- [ ] Verify a live MCV render using a fresh local token; do not commit or log the token.

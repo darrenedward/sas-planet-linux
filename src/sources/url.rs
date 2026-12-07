@@ -1,5 +1,5 @@
 use super::navionics::NavCreds;
-use super::{navionics, zmp_url, SourceDef, SourceKind};
+use super::{navionics, navionics_mcv, zmp_url, SourceDef, SourceKind};
 use crate::geo::TileId;
 use anyhow::{Context, Result};
 use std::collections::HashSet;
@@ -9,6 +9,7 @@ use std::path::Path;
 #[derive(Debug, Clone, Default)]
 pub struct Keys {
     pub navionics: Option<NavCreds>,
+    pub navionics_mcv_token: Option<String>,
     pub google_version: Option<String>,
 }
 
@@ -22,6 +23,10 @@ pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
                 .context("no Navionics tokens available")?;
             Ok(navionics::tile_url(tile, options, creds))
         }
+        SourceKind::NavionicsMcv => Ok(navionics_mcv::tile_url(
+            tile,
+            keys.navionics_mcv_token.as_deref(),
+        )),
         SourceKind::Google {
             versioned_url,
             fallback_url,
@@ -314,6 +319,7 @@ mod tests {
             TileId::new(12, 2400, 1600),
             &Keys {
                 navionics: Some(creds.clone()),
+                navionics_mcv_token: None,
                 google_version: None,
             },
         )
@@ -323,6 +329,7 @@ mod tests {
             def,
             &Keys {
                 navionics: Some(creds),
+                navionics_mcv_token: None,
                 google_version: None,
             },
         );
@@ -346,6 +353,24 @@ mod tests {
     }
 
     #[test]
+    fn navionics_mcv_test_source_uses_runtime_token_when_available() {
+        let sources = crate::sources::builtin_sources(Default::default());
+        let def = sources
+            .iter()
+            .find(|source| source.id == "navionics_mcv_test")
+            .expect("experimental MCV source is selectable");
+        let keys = Keys {
+            navionics_mcv_token: Some("fresh-test-token".into()),
+            ..Keys::default()
+        };
+
+        assert_eq!(
+            tile_url(def, TileId::new(11, 584, 816), &keys).unwrap(),
+            "https://mcv.marine.garmin.com/api/tile/11/584/816.png?units=m&charttype=nav&safetydepth=2&seabedAreas=true&token=fresh-test-token"
+        );
+    }
+
+    #[test]
     fn google_uses_version_or_fallback() {
         let sources = crate::sources::builtin_sources(Default::default());
         let g = sources.iter().find(|s| s.id == "google_sat").unwrap();
@@ -354,6 +379,7 @@ mod tests {
             TileId::new(13, 8105, 5117),
             &Keys {
                 navionics: None,
+                navionics_mcv_token: None,
                 google_version: Some("1017".into()),
             },
         )
