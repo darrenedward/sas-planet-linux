@@ -77,8 +77,13 @@ safe/translated templates and skips the rest. Google Earth imagery/terrain
 entries are available as Google tile endpoints, but the original Google Earth
 GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
 The experimental Global Terra DEM layer is raw elevation imagery, not a styled
-basemap. Planis vector PBF tiles still need their current style and stable tile
-request path before they can be rendered.
+basemap. Terra Map's live viewer exposes Mapbox vector styles: `styleTerra.json`
+uses `https://open-maps.gec-it.com/pbf/terra?z={z}&x={x}&y={y}`, while the Aqua
+style uses `/pbf/aqua`. Both define XYZ Planis tiles at zooms 0–5 and TMS
+composite tiles at zooms 8–14; the stable endpoints redirect to temporary
+DigitalOcean PBF objects. This app currently decodes PNG/JPEG only, so changing
+the URL alone cannot render those styled charts. A sampled high-zoom `/png`
+request returned 404 and is not a verified raster replacement.
 
 Navionics follows the 2026 nightly's flow
 (`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`

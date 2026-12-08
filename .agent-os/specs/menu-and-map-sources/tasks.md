@@ -63,4 +63,8 @@
 - [x] Add a separately selectable `Global Terra DEM RGB (test)` overlay using the stable `/dem` redirect endpoint and captured Origin/Referer; do not store its temporary signed redirect URL.
 - [x] Pace Global Terra requests independently from C-MAP requests.
 - [x] Confirm the legacy high-zoom `GetMyPNG.php` route still returns 404 with valid coordinates; keep the raw `/dem` source separate from the styled Aqua Maps branch.
-- [ ] Identify the current stable Planis vector-tile URL/signing path and its style metadata before adding PBF rendering.
+- [x] Identify the current stable Planis vector-tile URL/signing path and its style metadata before adding PBF rendering.
+  - The supplied Terra Map chart-viewer embeds `globalterramaps.com/MBViewerNew.html?layer=1`, which resolves to `/viewer/?layer=1`.
+  - Terra Map's `styleTerra.json` uses `/pbf/terra`; its Aqua style uses `/pbf/aqua`. Both define XYZ Planis tiles at zooms 0–5 and TMS composite tiles at zooms 8–14.
+  - A sampled `/pbf/terra` request redirected to a temporary DigitalOcean PBF object and returned HTTP 200; the signed redirect URL was not retained. The sampled high-zoom `/png` tile returned 404.
+  - PBF tiles are still not renderable by the app's PNG/JPEG-only decoder; do not replace the failed raster URL with PBF until vector styling/rendering is implemented.
