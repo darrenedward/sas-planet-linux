@@ -54,7 +54,10 @@
   `~/Charts/rebuild_navionics.py` (reuse existing KML import in
   `src/import/` where possible) with unit tests.
 - [ ] 14. Verify one job produces correctly named MBTiles + PMTiles
-  side-by-side in `~/Charts/mbtiles/` and `~/Charts/pmtiles/`.
+  side-by-side in `~/Charts/mbtiles/` and `~/Charts/pmtiles/`, and that
+  in OpenCPN each MBTiles output appears as its own pink/purple Chart Bar
+  piano key at the correct scale position (by maxzoom), with hover
+  coverage highlight matching `bounds` and click toggling visibility.
 
 ## Phase 4 — Depth tinting on export (Sat2Chart `Add_Depths`)
 

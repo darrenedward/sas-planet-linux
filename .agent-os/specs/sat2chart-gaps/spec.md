@@ -33,7 +33,14 @@ with REA CLI (`rea inspect-artifact`, Evidence `ev_580a217c…`).
 
 ## Target pipelines
 
-- OpenCPN (desktop): `.mbtiles` import.
+- OpenCPN (desktop): `.mbtiles` import. In OpenCPN's Chart Bar
+  ("piano keys" above the status bar), each MBTiles set appears as a
+  pink/purple key ordered by the scale of its largest (maxzoom) image;
+  keys are clicked to toggle that set's visibility, hover highlights its
+  coverage, and multiple sets render smallest-to-largest scale above the
+  RNC/ENC quilt. Correct `name`/`bounds`/`minzoom`/`maxzoom` metadata and
+  one file per area+source+zoom-range are therefore acceptance criteria:
+  each output must appear as its own correctly placed piano key.
 - Phone app (iPhone SMB Documents): `.pmtiles` import.
 - Optional/legacy: `.kap`/BSB only if a BSB-only plotter is required.
 
