@@ -3,12 +3,28 @@
 ## Phase 1 — MBTiles packs auto-discovery + persistence (start here)
 
 - [ ] 1. Add a configurable packs directory (defaulting to the existing
-  `~/Charts/mbtiles` convention) and scan `*.mbtiles` at startup.
-- [ ] 2. Infer each discovered pack's `source_id` from its filename
-  (`Title.Source Name.Zmin-Zmax.mbtiles` → matching `SourceDef` name) with
-  MBTiles metadata (`name`/`format`) as fallback; skip and log unknowns.
-- [ ] 3. Deduplicate discovered packs against explicit `[[packs]]` config
-  entries (explicit entries win); log registered pack count and problems.
+  `~/Charts/mbtiles` convention) and scan it at startup for regular files
+  matching `*.mbtiles` (non-recursive; skip `*.mbtiles-wal/-shm/-journal`
+  sidecars and partial/temp files). Open each candidate read-only and
+  validate the schema (`tiles`, or normalised `map`+`images`) plus
+  `metadata` before registering; skip and log anything invalid.
+- [ ] 2. Infer each discovered pack's `source_id` in priority order:
+  explicit `[[packs]]` entry for that canonical path → filename
+  (`Title.Source Name.Zmin-Zmax.mbtiles` → matching `SourceDef` name) →
+  MBTiles metadata (`name`/`format`) fallback; skip and log unknowns.
+- [ ] 3. Deduplicate, in this order (explicit config entries always win):
+  - canonical absolute path (same file reached directly, relatively, or
+    via symlink registers once);
+  - `(device, inode)` from `stat` (hardlinks under different names
+    register once, via the first/explicit path);
+  - log registered pack count, skipped aliases, and problems.
+  Byte-identical copies under different names/inodes are **not** hashed
+  at startup (multi-GB files); an on-demand duplicate finder (streaming
+  SHA-256 over files, reported groups only, never auto-deletes) is a
+  separate later task — see Phase 8 note. Logically identical tiles in
+  differently-written SQLite files are likewise not detected at startup;
+  duplicate packs are harmless because `PackSet::lookup` is
+  first-hit-wins per source.
 - [ ] 4. Persist packs opened via *Open Offline Map* into config on save,
   so manual opens survive restart (today they are session-only).
 - [ ] 5. Tests: temp-dir discovery, source inference, dedupe, TMS tile
@@ -80,3 +96,6 @@
   precedence options), following `Merge_Mbtiles.rex`.
 - [ ] 25. List/inventory chart files in the packs/charts folders
   (name, bounds, zooms, size, format) and edit MBTiles metadata safely.
+  Include an on-demand duplicate finder: streaming SHA-256 groups over
+  `*.mbtiles` files, report-only (never delete/rename automatically),
+  flagging same-content/different-name copies for manual cleanup.
