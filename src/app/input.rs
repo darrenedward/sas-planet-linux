@@ -74,10 +74,22 @@ impl App {
                 }
             }
             Tool::PolygonSelect => {
-                // Click adds a vertex; double-click (or Enter) closes, Esc cancels.
+                // Click adds a vertex; clicking the first vertex (or
+                // double-click / Enter) closes the loop, Esc cancels.
                 if resp.clicked() && !resp.double_clicked() {
-                    if let Some(p) = lonlat {
-                        self.poly_points.push(p);
+                    if let (Some(p), Some(pos)) = (lonlat, pos) {
+                        let closes = self.poly_points.first().is_some_and(|first| {
+                            crate::map::selection::click_closes_polygon(
+                                self.viewport.lonlat_to_screen(*first),
+                                pos,
+                                self.poly_points.len(),
+                            )
+                        });
+                        if closes {
+                            self.finish_polygon();
+                        } else {
+                            self.poly_points.push(p);
+                        }
                     }
                 }
                 if resp.double_clicked() {

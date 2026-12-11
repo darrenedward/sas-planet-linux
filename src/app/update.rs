@@ -123,7 +123,18 @@ impl eframe::App for App {
                         .map(|p| self.viewport.lonlat_to_screen(*p) + origin)
                         .collect();
                     if let Some(m) = self.mouse {
-                        pts.push(self.viewport.lonlat_to_screen(m) + origin);
+                        let mouse_screen = self.viewport.lonlat_to_screen(m);
+                        // Near the first vertex the preview snaps shut, so
+                        // the user can see that clicking there closes.
+                        if crate::map::selection::click_closes_polygon(
+                            self.viewport.lonlat_to_screen(self.poly_points[0]),
+                            mouse_screen,
+                            self.poly_points.len(),
+                        ) {
+                            pts.push(pts[0]);
+                        } else {
+                            pts.push(mouse_screen + origin);
+                        }
                     }
                     crate::map::selection::paint_shape(ui, &pts, false);
                 }

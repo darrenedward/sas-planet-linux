@@ -200,6 +200,14 @@ impl Selection {
     }
 }
 
+/// Screen distance within which clicking the first vertex closes the
+/// in-progress polygon instead of adding another vertex.
+pub const POLYGON_CLOSE_HIT_PX: f32 = 10.0;
+
+pub fn click_closes_polygon(first: Pos2, click: Pos2, point_count: usize) -> bool {
+    point_count >= 3 && first.distance(click) <= POLYGON_CLOSE_HIT_PX
+}
+
 /// Draws a (possibly still open) selection outline with handles.
 pub fn paint_shape(ui: &egui::Ui, points: &[Pos2], closed: bool) {
     if points.is_empty() {
@@ -326,5 +334,17 @@ mod tests {
         assert!(Selection::rect(LonLat::new(1.0, 2.0), LonLat::new(1.0, 2.0)).is_empty());
         assert_eq!(Bounds::around(&[LonLat::new(1.0, 2.0), LonLat::new(-1.0, 4.0)]), Some(Bounds::new(-1.0, 2.0, 1.0, 4.0)));
         assert!(Selection::Polygon(vec![LonLat::new(1.0, 2.0), LonLat::new(2.0, 3.0)]).is_empty());
+    }
+
+    #[test]
+    fn click_near_first_vertex_closes_polygon() {
+        let first = Pos2::new(100.0, 100.0);
+        // Within hit radius and enough vertices: closes.
+        assert!(click_closes_polygon(first, Pos2::new(105.0, 103.0), 3));
+        assert!(click_closes_polygon(first, first, 5));
+        // Too far away: just another vertex.
+        assert!(!click_closes_polygon(first, Pos2::new(130.0, 100.0), 4));
+        // Fewer than 3 vertices can never close into a polygon.
+        assert!(!click_closes_polygon(first, first, 2));
     }
 }
