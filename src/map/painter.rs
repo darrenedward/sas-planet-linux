@@ -79,6 +79,18 @@ impl Painter<'_> {
         match self.packs.lookup(source_id, key.1) {
             Ok(Some(bytes)) => match decode_tile(&bytes) {
                 Ok(image) => {
+                    let image = if matches!(
+                        self.sources[key.0].kind,
+                        SourceKind::CMapHighZoom { .. }
+                    ) {
+                        super::decode::crop_quadrant(
+                            image,
+                            (key.1.x % 2) as usize,
+                            (key.1.y % 2) as usize,
+                        )
+                    } else {
+                        image
+                    };
                     let tex = self.textures.insert(ui.ctx(), key, image);
                     ui.painter().image(tex, rect, full_uv(), tint);
                     true

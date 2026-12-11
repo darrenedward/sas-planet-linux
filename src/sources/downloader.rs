@@ -171,7 +171,7 @@ impl Worker {
         if mode != DownloadMode::InternetOnly {
             if let Some(bytes) = self.cache(&def, idx)?.get_tile(tile)? {
                 let n = bytes.len();
-                return Ok((decode_for_source(&def, &bytes, tile.z)?, false, n));
+                return Ok((decode_for_source(&def, &bytes, tile)?, false, n));
             }
         }
         if mode == DownloadMode::CacheOnly {
@@ -214,7 +214,7 @@ impl Worker {
             if attempt.bytes.is_empty() {
                 return Err(anyhow!("empty tile body from {safe_url}"));
             }
-            let image = decode_for_source(&def, &attempt.bytes, tile.z)?;
+            let image = decode_for_source(&def, &attempt.bytes, tile)?;
             if mode != DownloadMode::InternetOnly {
                 self.cache(&def, idx)?.put_tile(tile, &attempt.bytes)?;
             }
@@ -299,10 +299,21 @@ impl Worker {
     }
 }
 
-fn decode_for_source(def: &SourceDef, bytes: &[u8], zoom: u8) -> Result<ColorImage> {
-    if matches!(def.kind, SourceKind::VectorMap { .. }) {
-        decode_vector_tile(bytes, zoom)
+fn decode_for_source(def: &SourceDef, bytes: &[u8], tile: crate::geo::TileId) -> Result<ColorImage> {
+    let image = if matches!(def.kind, SourceKind::VectorMap { .. }) {
+        decode_vector_tile(bytes, tile.z)?
     } else {
-        decode_tile(bytes)
+        decode_tile(bytes)?
+    };
+    // C-MAP High Zoom serves the parent (z-1) tile image for each child
+    // tile; show only the child's quadrant of it.
+    if matches!(def.kind, SourceKind::CMapHighZoom { .. }) {
+        Ok(crate::map::decode::crop_quadrant(
+            image,
+            (tile.x % 2) as usize,
+            (tile.y % 2) as usize,
+        ))
+    } else {
+        Ok(image)
     }
 }
