@@ -15,7 +15,7 @@ use crate::geo::{LonLat, TileId};
 use std::io::Read;
 use std::time::Duration;
 
-const COORDS: [(f64, f64); 13] = [
+const COORDS: [(f64, f64); 14] = [
     (176.9, -39.5),   // Napier, NZ
     (13.405, 52.52),  // Berlin
     (-122.42, 37.77), // San Francisco
@@ -29,6 +29,7 @@ const COORDS: [(f64, f64); 13] = [
     (23.51, 49.35),   // Drogobych
     (30.52, 50.45),   // Kyiv
     (82.0, 45.0),     // Dzungaria
+    (49.87, 40.41),   // Baku
 ];
 
 fn tile_at(lon: f64, lat: f64, z: u8) -> TileId {
@@ -38,6 +39,27 @@ fn tile_at(lon: f64, lat: f64, z: u8) -> TileId {
         ((w.0 / 256.0) as u32).min(TileId::max_index(z)),
         ((w.1 / 256.0) as u32).min(TileId::max_index(z)),
     )
+}
+
+/// True when sampled pixels across the tile are all the same colour.
+fn is_blank(image: &eframe::egui::ColorImage) -> bool {
+    let [w, h] = image.size;
+    if w == 0 || h == 0 {
+        return true;
+    }
+    let first = image[(0, 0)];
+    let mut y = 0;
+    while y < h {
+        let mut x = 0;
+        while x < w {
+            if image[(x, y)] != first {
+                return false;
+            }
+            x += 16;
+        }
+        y += 16;
+    }
+    true
 }
 
 fn check_source(
@@ -94,10 +116,19 @@ fn check_source(
         } else {
             crate::map::decode::decode_tile(&bytes)
         };
-        return match decoded {
-            Ok(_) => (true, format!("HTTP 200, {} bytes at z{z}", bytes.len())),
-            Err(e) => (false, format!("decode failed: {e:#}")),
-        };
+        match decoded {
+            Ok(image) => {
+                // A blank (single-colour) base-map tile means dead service
+                // or a regional source outside its coverage — not working.
+                // Overlays are exempt: transparent blank tiles are legit.
+                if !def.overlay && is_blank(&image) {
+                    last_detail = format!("blank tile at z{z} ({lon}, {lat})");
+                    continue;
+                }
+                return (true, format!("HTTP 200, {} bytes at z{z}", bytes.len()));
+            }
+            Err(e) => return (false, format!("decode failed: {e:#}")),
+        }
     }
     (false, last_detail)
 }
