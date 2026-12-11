@@ -143,6 +143,146 @@ pub fn needs_download(chart: &CatalogChart, state: &ChartdldrState) -> bool {
     chart.epoch() > state.get(&chart.number.to_lowercase()).copied().unwrap_or(0)
 }
 
+/// One predefined chart source, as listed in OpenCPN chartdownloader
+/// plugin's `chart_sources.xml` (name/type/catalogue URL/target dir).
+#[derive(Debug, Clone)]
+pub struct ChartSourceDef {
+    pub name: String,
+    pub kind: String,
+    pub location: String,
+    /// Subfolder under `BSB_ROOT` this source downloads into ("" = root).
+    pub dest_subdir: String,
+}
+
+/// RNC (KAP) sources from the plugin's `chart_sources.xml`, as fallback
+/// for machines without OpenCPN installed.
+pub fn builtin_chart_sources() -> Vec<ChartSourceDef> {
+    [
+        ("New Zealand RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NZ_RNC_Catalog.xml", ""),
+        ("Argentina RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/AR_RNC_Catalog.xml", "ARGENTINA"),
+        ("Brasil RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml", "BRASIL"),
+        ("Peru RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PE_RNC_Catalog.xml", "PERU"),
+        ("US Pilot Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml", "PILOT_CHARTS"),
+    ]
+    .into_iter()
+    .map(|(name, location, dest_subdir)| ChartSourceDef {
+        name: name.to_string(),
+        kind: "RNC".to_string(),
+        location: location.to_string(),
+        dest_subdir: dest_subdir.to_string(),
+    })
+    .collect()
+}
+
+/// Parse an OpenCPN `chart_sources.xml`, keeping only RNC/KAP sources
+/// (the only kind this downloader can consume).
+pub fn parse_chart_sources(text: &str) -> Vec<ChartSourceDef> {
+    let mut reader = Reader::from_str(text);
+    reader.config_mut().trim_text(true);
+    let mut sources = Vec::new();
+    let mut current: Option<ChartSourceDef> = None;
+    let mut field = String::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if name == "catalog" {
+                    current = Some(ChartSourceDef {
+                        name: String::new(),
+                        kind: String::new(),
+                        location: String::new(),
+                        dest_subdir: String::new(),
+                    });
+                }
+                field = name;
+            }
+            Ok(Event::End(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if name == "catalog" {
+                    if let Some(src) = current.take() {
+                        if src.kind.eq_ignore_ascii_case("RNC") && !src.location.is_empty() {
+                            sources.push(src);
+                        }
+                    }
+                }
+                field.clear();
+            }
+            Ok(Event::Text(e)) => {
+                let value = quick_xml::escape::unescape(e.decode().unwrap_or_default().as_ref())
+                    .unwrap_or_default()
+                    .to_string();
+                if let Some(src) = current.as_mut() {
+                    match field.as_str() {
+                        "name" => src.name = value,
+                        "type" => src.kind = value,
+                        "location" => src.location = value,
+                        "dir" => {
+                            // Plugin dirs look like {USERDATA}/RNC/NZ; keep
+                            // the tail after RNC (NZ maps to the BSB_ROOT
+                            // root, where the NZ set already lives).
+                            let tail = value.rsplit('/').next().unwrap_or("").to_string();
+                            src.dest_subdir = tail;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    sources
+}
+
+/// Chart sources from an installed OpenCPN chartdownloader plugin, if any.
+pub fn system_chart_sources() -> Vec<ChartSourceDef> {
+    let mut candidates = vec![PathBuf::from(
+        "/usr/share/opencpn/plugins/chartdldr_pi/data/chart_sources.xml",
+    )];
+    if let Some(home) = dirs::home_dir() {
+        candidates.push(
+            home.join(".local/share/opencpn/plugins/chartdldr_pi/data/chart_sources.xml"),
+        );
+        candidates.push(
+            home.join(".var/app/org.opencpn.OpenCPN/share/opencpn/plugins/chartdldr_pi/data/chart_sources.xml"),
+        );
+    }
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            let parsed = parse_chart_sources(&text);
+            if !parsed.is_empty() {
+                log::info!("loaded {} chart sources from {}", parsed.len(), path.display());
+                return parsed;
+            }
+        }
+    }
+    Vec::new()
+}
+
+/// Built-in RNC sources merged with any found in an installed OpenCPN
+/// plugin (deduplicated by catalogue URL). The NZ set downloads into the
+/// `BSB_ROOT` root; other sets get their own subfolder.
+pub fn chart_sources() -> Vec<ChartSourceDef> {
+    static CACHE: std::sync::OnceLock<Vec<ChartSourceDef>> = std::sync::OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let mut merged = builtin_chart_sources();
+            for src in system_chart_sources() {
+                if merged.iter().any(|s| s.location == src.location) {
+                    continue;
+                }
+                let mut src = src;
+                if src.dest_subdir == "NZ" {
+                    src.dest_subdir = String::new();
+                }
+                merged.push(src);
+            }
+            merged
+        })
+        .clone()
+}
+
 /// Catalogue XML files sitting in `BSB_ROOT` (e.g. downloaded by OpenCPN).
 pub fn discover_local_catalogs(bsb_root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -376,6 +516,19 @@ mod tests {
         newer.zip_datetime_iso = "2024-03-25T00:00:00Z".into();
         assert!(needs_download(&newer, &back));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parses_opencpn_chart_sources_keeping_only_rnc() {
+        let text = r#"<ChartCatalog><sections><section><name>ChartCatalogs</name><catalogs>
+        <catalog><name>New Zealand RNC Nautical Charts</name><type>RNC</type><location>https://example.invalid/NZ_RNC_Catalog.xml</location><dir>{USERDATA}/RNC/NZ</dir></catalog>
+        <catalog><name>All</name><type>ENC</type><location>https://example.invalid/ENCProdCat.xml</location><dir>{USERDATA}/ENC/US</dir></catalog>
+        </catalogs></section></sections></ChartCatalog>"#;
+        let sources = parse_chart_sources(text);
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].name, "New Zealand RNC Nautical Charts");
+        assert_eq!(sources[0].dest_subdir, "NZ");
+        assert!(builtin_chart_sources().iter().any(|s| s.location.contains("NZ_RNC_Catalog")));
     }
 
     #[test]

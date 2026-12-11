@@ -115,9 +115,33 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     if local.is_empty() {
         ui.label("No catalogue files found in BSB_ROOT yet. Add an online catalogue below, or download charts with OpenCPN first — its catalogue files will appear here.");
     }
-    let state = catalog::read_state(&bsb_root.join("chartdldr_pi.dat"));
     for (_, name, cat) in &local {
-        chart_rows(ui, app, name, cat, &bsb_root, &state);
+        chart_rows(ui, app, name, cat, &bsb_root);
+    }
+    ui.separator();
+    ui.label(RichText::new("Chart sources").strong());
+    ui.label(
+        RichText::new("Predefined by the OpenCPN chartdownloader list (RNC/KAP sets). Fetch a source to see its downloadable charts.")
+            .small()
+            .weak(),
+    );
+    let mut fetch_source: Option<(String, String)> = None;
+    for src in catalog::chart_sources() {
+        let fetched = views.iter().any(|(key, _, _)| key == &src.location);
+        ui.horizontal(|ui| {
+            ui.label(format!("{} ({})", src.name, src.kind));
+            if fetched {
+                ui.label(RichText::new("fetched below").small().weak());
+            } else if ui
+                .add_enabled(app.chart_job.is_none(), egui::Button::new("Fetch"))
+                .clicked()
+            {
+                fetch_source = Some((src.name.clone(), src.location.clone()));
+            }
+        });
+    }
+    if let Some((name, url)) = fetch_source {
+        start_fetch(app, &name, &url);
     }
     ui.separator();
     ui.label(RichText::new("Online catalogues").strong());
@@ -153,9 +177,23 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     if !remote.is_empty() {
         ui.separator();
         ui.label(RichText::new("Fetched catalogues").strong());
-        for (_, name, cat) in &remote {
-            chart_rows(ui, app, name, cat, &bsb_root, &state);
+        for (key, name, cat) in &remote {
+            let dest_root = dest_for_catalog(key, &bsb_root);
+            chart_rows(ui, app, name, cat, &dest_root);
         }
+    }
+}
+
+/// Download folder for a fetched catalogue: the source's own subfolder
+/// under `BSB_ROOT` (the NZ set uses the root, where it already lives).
+fn dest_for_catalog(key: &str, bsb_root: &PathBuf) -> PathBuf {
+    match catalog::chart_sources()
+        .iter()
+        .find(|s| s.location == key)
+        .map(|s| s.dest_subdir.clone())
+    {
+        Some(sub) if !sub.is_empty() => bsb_root.join(sub),
+        _ => bsb_root.clone(),
     }
 }
 
@@ -164,15 +202,15 @@ fn chart_rows(
     app: &mut App,
     name: &str,
     cat: &Catalog,
-    bsb_root: &PathBuf,
-    state: &catalog::ChartdldrState,
+    dest_root: &PathBuf,
 ) {
+    let state = catalog::read_state(&dest_root.join("chartdldr_pi.dat"));
     ui.label(RichText::new(name).strong());
     if cat.charts.len() > 1 {
         ui.label(RichText::new(format!("{} downloadable chart sets", cat.charts.len())).small().weak());
     }
     for chart in &cat.charts {
-        let needs = catalog::needs_download(chart, state);
+        let needs = catalog::needs_download(chart, &state);
         let downloaded_epoch = state.get(&chart.number.to_lowercase()).copied().unwrap_or(0);
         let status = if downloaded_epoch == 0 {
             "Not downloaded".to_string()
@@ -188,7 +226,7 @@ fn chart_rows(
                 egui::Button::new(label),
             )
             .clicked()
-            .then(|| start_download(app, chart.clone(), bsb_root.clone()));
+            .then(|| start_download(app, chart.clone(), dest_root.clone()));
             ui.label(format!(
                 "{} — {} · {}",
                 chart.number,
