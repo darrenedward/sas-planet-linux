@@ -281,6 +281,11 @@ pub fn templates_from_dir(dir: &Path) -> (Vec<SourceDef>, usize) {
     let mut ids = HashSet::new();
     found.retain(|s| ids.insert(s.id.clone()));
     found.retain(|s| !super::is_disabled_source(&s.id));
+    for def in &mut found {
+        if let Some(group) = super::group_override(&def.id) {
+            def.group = group.to_string();
+        }
+    }
     (found, skipped)
 }
 
@@ -431,6 +436,14 @@ mod tests {
             Some("Alt+R")
         );
         assert_eq!(crate::sources::shortcut_label(0), None);
+    }
+
+    #[test]
+    #[test]
+    fn waze_and_gomaps_have_their_own_map_groups() {
+        assert_eq!(super::group_override("waze"), Some("Waze Maps"));
+        assert_eq!(super::group_override("GoMap_map"), Some("GoMaps"));
+        assert_eq!(super::group_override("google_sat"), None);
     }
 
     #[test]

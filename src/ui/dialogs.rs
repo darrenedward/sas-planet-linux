@@ -46,7 +46,7 @@ fn group_rank(group: &str) -> usize {
     const ORDER: &[&str] = &[
         "Google", "Yandex", "Kosmosnimki.ru", "Nokia", "Navteq", "GeoHub",
         "Genplan of Moscow (Yabloko)", "Bing", "Geoportal", "Yahoo!", "Other maps",
-        "Historic", "Tourism", "Marine maps", "Water maps", "Space", "Local Maps",
+        "Historic", "Tourism", "Marine maps", "Waze Maps", "GoMaps", "Water maps", "Space", "Local Maps",
         "OSM", "Genshtab", "ESRI", "Fly maps", "GoogleEarth", "Rosreestr", "Here",
         "ITO Map (OSM)", "Hillshade", "Mapbox", "Mobile coverage area",
     ];

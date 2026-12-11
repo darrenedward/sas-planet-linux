@@ -72,6 +72,21 @@ pub fn user_agent() -> &'static str {
     UA
 }
 
+/// Builder-maintained group overrides for the Maps list: these sources
+/// get their own top-level directory instead of the generic group their
+/// `.zmp` definition declares (Local maps / Other maps).
+pub const GROUP_OVERRIDES: &[(&str, &str)] = &[
+    ("waze", "Waze Maps"),
+    ("GoMap_map", "GoMaps"),
+];
+
+pub fn group_override(id: &str) -> Option<&'static str> {
+    GROUP_OVERRIDES
+        .iter()
+        .find(|(source_id, _)| *source_id == id)
+        .map(|(_, group)| *group)
+}
+
 pub use disabled::is_disabled_source;
 
 /// SAS.Planet's Source menu: Cache / Internet / Internet && Cache.
