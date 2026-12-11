@@ -47,7 +47,7 @@ pub fn first_run_window(ctx: &egui::Context, app: &mut App) {
                 "I understand and accept the above",
             );
             if ui
-                .add_enabled(app.forms.first_run_ack, crate::ui::primary_button("Continue"))
+                .add_enabled(app.forms.first_run_ack, crate::ui::primary_button("Continue", ui.visuals().dark_mode))
                 .clicked()
             {
                 finish(app);
