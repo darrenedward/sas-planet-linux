@@ -147,16 +147,29 @@ pub use crate::catalog_sources::{chart_sources, DISABLED_CHART_SOURCES};
 #[cfg(test)]
 pub use crate::catalog_sources::{builtin_chart_sources, parse_chart_sources};
 
-/// Catalogue XML files sitting in `BSB_ROOT` (e.g. downloaded by OpenCPN).
+/// Catalogue XML files sitting in `BSB_ROOT` or one level below it
+/// (per-source subfolders), e.g. downloaded by OpenCPN or saved by this
+/// app's fetcher.
 pub fn discover_local_catalogs(bsb_root: &Path) -> Vec<PathBuf> {
+    fn scan(dir: &Path, found: &mut Vec<PathBuf>) {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                let lower = name.to_lowercase();
+                if path.is_file() && lower.ends_with(".xml") && lower.contains("catalog") {
+                    found.push(path);
+                }
+            }
+        }
+    }
     let mut found = Vec::new();
+    scan(bsb_root, &mut found);
     if let Ok(entries) = std::fs::read_dir(bsb_root) {
         for entry in entries.flatten() {
             let path = entry.path();
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            let lower = name.to_lowercase();
-            if path.is_file() && lower.ends_with(".xml") && lower.contains("catalog") {
-                found.push(path);
+            if path.is_dir() {
+                scan(&path, &mut found);
             }
         }
     }
@@ -166,6 +179,13 @@ pub fn discover_local_catalogs(bsb_root: &Path) -> Vec<PathBuf> {
 
 /// Fetch and parse a remote catalogue.
 pub fn fetch_catalog(url: &str) -> Result<Catalog> {
+    Ok(fetch_catalog_raw(url)?.0)
+}
+
+/// Fetch a remote catalogue, returning both the parsed form and the raw
+/// XML (so callers can save it next to the downloaded charts, like
+/// OpenCPN's plugin does, keeping the local copy fresh).
+pub fn fetch_catalog_raw(url: &str) -> Result<(Catalog, String)> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(crate::sources::user_agent())
         .build()?;
@@ -176,7 +196,29 @@ pub fn fetch_catalog(url: &str) -> Result<Catalog> {
         .with_context(|| format!("fetching catalogue {url}"))?
         .text()
         .with_context(|| format!("reading catalogue {url}"))?;
-    parse_catalog(&text)
+    let catalog = parse_catalog(&text)?;
+    Ok((catalog, text))
+}
+
+/// Save a fetched catalogue XML under `dest_root` using the URL's file
+/// name (sanitised), returning the written path.
+pub fn save_catalog_file(dest_root: &Path, url: &str, raw: &str) -> Result<PathBuf> {
+    std::fs::create_dir_all(dest_root)?;
+    let name = url
+        .rsplit('/')
+        .next()
+        .unwrap_or("catalog.xml")
+        .split('?')
+        .next()
+        .unwrap_or("catalog.xml");
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' { c } else { '_' })
+        .collect();
+    let file_name = if safe.ends_with(".xml") && safe.len() > 4 { safe } else { "catalog.xml".to_string() };
+    let path = dest_root.join(file_name);
+    std::fs::write(&path, raw).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
 }
 
 #[derive(Debug, Default)]
@@ -423,6 +465,19 @@ mod tests {
             );
             eprintln!("OK {}: {} charts, first zip reachable", src.name, catalog.charts.len());
         }
+    }
+
+    #[test]
+    fn save_catalog_file_sanitises_name() {
+        let dir = std::env::temp_dir().join("sas-planet-catalog-save-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = save_catalog_file(&dir, "https://example.invalid/a/NZ_RNC_Catalog.xml?x=1", "<x/>").unwrap();
+        assert_eq!(path.file_name().unwrap(), "NZ_RNC_Catalog.xml");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "<x/>");
+        let path = save_catalog_file(&dir, "https://example.invalid/../evil", "<x/>").unwrap();
+        assert_eq!(path.parent().unwrap(), dir.as_path());
+        assert!(path.file_name().unwrap().to_string_lossy().ends_with(".xml"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

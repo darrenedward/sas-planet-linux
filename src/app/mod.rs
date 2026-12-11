@@ -104,6 +104,8 @@ pub struct Forms {
     pub catalog_name_input: String,
     pub catalog_url_input: String,
     pub catalog_rescan: bool,
+    /// 0 = Charts (installed), 1 = Download (browse sources).
+    pub chart_downloader_tab: usize,
     pub import_path: String,
     pub import_routes_only: bool,
     pub import_as_layer: bool,

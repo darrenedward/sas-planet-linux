@@ -121,22 +121,64 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     );
     job_progress(ui, app);
 
-    section(ui, "Catalogues in BSB_ROOT");
+    // Charts tab = installed sets + updates; Download tab = browse and
+    // fetch new chart sets from online sources.
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.selectable_label(app.forms.chart_downloader_tab == 0, RichText::new("Charts").strong().size(16.0))
+            .clicked()
+            .then(|| app.forms.chart_downloader_tab = 0);
+        ui.add_space(12.0);
+        ui.selectable_label(app.forms.chart_downloader_tab == 1, RichText::new("Download").strong().size(16.0))
+            .clicked()
+            .then(|| app.forms.chart_downloader_tab = 1);
+    });
+    ui.separator();
+
     let views: Vec<(String, String, Catalog)> = app.catalog_views.clone();
+    if app.forms.chart_downloader_tab == 0 {
+        charts_tab(ui, app, &bsb_root, &views);
+    } else {
+        download_tab(ui, app, &bsb_root, &views);
+    }
+}
+
+fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
+    ui.horizontal(|ui| {
+        if ui
+            .add_enabled(app.chart_job.is_none(), egui::Button::new("Check for updates"))
+            .clicked()
+        {
+            let bsb_root = bsb_root.clone();
+            crate::ui::chart_jobs::start_check_all(app, bsb_root);
+        }
+        ui.label(
+            RichText::new("Compares your downloaded chart dates with the publishers' latest catalogues.")
+                .small()
+                .weak(),
+        );
+    });
+    section(ui, "Installed catalogues in BSB_ROOT");
     let local: Vec<_> = views.iter().filter(|(key, _, _)| !key.starts_with("http")).collect();
     if local.is_empty() {
-        ui.label("No catalogue files found in BSB_ROOT yet. Add an online catalogue below, or download charts with OpenCPN first — its catalogue files will appear here.");
+        ui.label("No chart catalogues found in BSB_ROOT yet. Switch to the Download tab to fetch charts from a publisher.");
     }
-    for (_, name, cat) in &local {
-        chart_rows(ui, app, name, cat, &bsb_root);
+    for (key, name, cat) in &local {
+        let dest = PathBuf::from(key)
+            .parent()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| bsb_root.clone());
+        chart_rows(ui, app, name, cat, &dest);
     }
+}
 
+fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     section(ui, "Chart sources");
     ui.label(
-        RichText::new("Predefined by the OpenCPN chartdownloader list (RNC/KAP sets). Fetch a source to see its downloadable charts.")
+        RichText::new("Predefined by the OpenCPN chartdownloader list (RNC/KAP sets). Fetch a source to see its downloadable charts — fetched catalogues are saved into BSB_ROOT and appear in the Charts tab.")
             .weak(),
     );
-    let mut fetch_source: Option<(String, String)> = None;
+    let mut fetch_source: Option<(String, String, PathBuf)> = None;
     for src in catalog::chart_sources() {
         let fetched = views.iter().any(|(key, _, _)| key == &src.location);
         let job_busy = app.chart_job.is_some();
@@ -145,12 +187,16 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
             if fetched {
                 ui.label(RichText::new("fetched below").small().weak());
             } else if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
-                fetch_source = Some((src.name.clone(), src.location.clone()));
+                fetch_source = Some((
+                    src.name.clone(),
+                    src.location.clone(),
+                    bsb_root.join(&src.dest_subdir),
+                ));
             }
         });
     }
-    if let Some((name, url)) = fetch_source {
-        start_fetch(app, &name, &url);
+    if let Some((name, url, dest)) = fetch_source {
+        start_fetch(app, &name, &url, dest);
     }
     ui.add_space(4.0);
     ui.label(RichText::new("Unavailable for now:").weak());
@@ -160,15 +206,16 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
 
     section(ui, "Online catalogues");
     let mut remove_idx: Option<usize> = None;
-    let mut fetch_entry: Option<(String, String)> = None;
+    let mut fetch_entry: Option<(String, String, PathBuf)> = None;
     for (i, entry) in app.cfg.chart_catalogs.iter().enumerate() {
         let job_busy = app.chart_job.is_some();
+        let dest = dest_for_catalog(&entry.url, bsb_root);
         ui.vertical(|ui| {
             ui.label(RichText::new(&entry.name).strong());
             ui.label(RichText::new(&entry.url).small().weak());
             ui.horizontal(|ui| {
                 if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
-                    fetch_entry = Some((entry.name.clone(), entry.url.clone()));
+                    fetch_entry = Some((entry.name.clone(), entry.url.clone(), dest.clone()));
                 }
                 if ui.button("Remove").clicked() {
                     remove_idx = Some(i);
@@ -177,8 +224,8 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         });
         ui.add_space(4.0);
     }
-    if let Some((name, url)) = fetch_entry {
-        start_fetch(app, &name, &url);
+    if let Some((name, url, dest)) = fetch_entry {
+        start_fetch(app, &name, &url, dest);
     }
     if let Some(i) = remove_idx {
         app.cfg.chart_catalogs.remove(i);
@@ -202,18 +249,11 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         }
     });
 
-    // Fetched catalogues that duplicate a local BSB_ROOT catalogue (same
-    // title) are shown once, in the local section above.
-    let local_titles: std::collections::HashSet<&str> =
-        local.iter().map(|(_, name, _)| name.as_str()).collect();
-    let remote: Vec<_> = views
-        .iter()
-        .filter(|(key, name, _)| key.starts_with("http") && !local_titles.contains(name.as_str()))
-        .collect();
+    let remote: Vec<_> = views.iter().filter(|(key, _, _)| key.starts_with("http")).collect();
     if !remote.is_empty() {
         section(ui, "Fetched catalogues");
         for (key, name, cat) in &remote {
-            let dest_root = dest_for_catalog(key, &bsb_root);
+            let dest_root = dest_for_catalog(key, bsb_root);
             chart_rows(ui, app, name, cat, &dest_root);
         }
     }

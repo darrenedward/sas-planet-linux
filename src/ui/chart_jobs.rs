@@ -28,6 +28,9 @@ pub fn poll_job(app: &mut App) {
         let name = if cat.title.is_empty() { key.clone() } else { cat.title.clone() };
         app.catalog_views.retain(|(k, _, _)| k != &key);
         app.catalog_views.push((key, name, cat));
+        // The fetch saved the catalogue into BSB_ROOT; rescan so the
+        // Charts tab shows the fresh local copy too.
+        app.forms.catalog_rescan = true;
         app.notice(format!("{label} loaded"));
     } else {
         app.notice(format!("{label} finished"));
@@ -69,7 +72,7 @@ pub fn rebuild_local_catalogs(app: &mut App) {
     app.catalog_views = views;
 }
 
-pub fn start_fetch(app: &mut App, name: &str, url: &str) {
+pub fn start_fetch(app: &mut App, name: &str, url: &str, dest_root: PathBuf) {
     let job = Arc::new(Mutex::new(ChartJobState::new(&format!("Fetching {name}"))));
     app.chart_job = Some(job.clone());
     let url = url.to_string();
@@ -78,14 +81,62 @@ pub fn start_fetch(app: &mut App, name: &str, url: &str) {
             let mut guard = job.lock().unwrap();
             guard.text = "Contacting catalogue…".into();
         }
-        let result = catalog::fetch_catalog(&url);
+        let result = catalog::fetch_catalog_raw(&url).and_then(|(cat, raw)| {
+            catalog::save_catalog_file(&dest_root, &url, &raw)?;
+            Ok(cat)
+        });
         let mut guard = job.lock().unwrap();
         match result {
             Ok(cat) => {
-                guard.text = "Catalogue loaded".into();
+                guard.text = "Catalogue loaded and saved".into();
                 guard.catalog = Some((url, cat));
             }
             Err(e) => guard.error = Some(format!("{e:#}")),
+        }
+        guard.done = true;
+    });
+}
+
+/// Refetch every predefined chart source, saving each catalogue into
+/// `BSB_ROOT` so the Charts tab statuses reflect the latest editions.
+pub fn start_check_all(app: &mut App, bsb_root: PathBuf) {
+    let job = Arc::new(Mutex::new(ChartJobState::new("Checking for updates")));
+    app.chart_job = Some(job.clone());
+    let cancel = job.lock().unwrap().cancel.clone();
+    std::thread::spawn(move || {
+        let sources = catalog::chart_sources();
+        let total = sources.len();
+        let mut failures: Vec<String> = Vec::new();
+        for (i, src) in sources.iter().enumerate() {
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                let mut guard = job.lock().unwrap();
+                guard.error = Some("update check cancelled".to_string());
+                guard.done = true;
+                return;
+            }
+            {
+                let mut guard = job.lock().unwrap();
+                guard.text = format!("Checking {} ({}/{total})…", src.name, i + 1);
+                guard.fraction = Some(i as f32 / total.max(1) as f32);
+            }
+            let dest = bsb_root.join(&src.dest_subdir);
+            match catalog::fetch_catalog_raw(&src.location)
+                .and_then(|(_cat, raw)| catalog::save_catalog_file(&dest, &src.location, &raw))
+            {
+                Ok(_) => {}
+                Err(e) => failures.push(format!("{}: {e:#}", src.name)),
+            }
+        }
+        let mut guard = job.lock().unwrap();
+        guard.fraction = None;
+        if failures.is_empty() {
+            guard.text = format!("All {total} catalogues up to date");
+        } else {
+            guard.text = format!(
+                "Checked {total} catalogues, {} failed",
+                failures.len()
+            );
+            guard.error = Some(failures.join("; "));
         }
         guard.done = true;
     });
