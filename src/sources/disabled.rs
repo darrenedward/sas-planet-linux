@@ -82,9 +82,6 @@ pub const DISABLED_SOURCES: &[(&str, &str)] = &[
     ("nadoloni_com", "tile endpoint returns 410 Gone (live audit 2026-12)"),
     // expired embedded token (401)
     ("yandextracks", "expired embedded token (401) (live audit 2026-12)"),
-    // Regional base map: works in Azerbaijan, blank tiles everywhere
-    // else. Needs per-source coverage handling before re-enabling.
-    ("GoMap_map", "regional base map (Azerbaijan only); blank tiles outside coverage — coverage handling needed"),
     // Service discontinued; returns a blank tile everywhere.
     ("Pano", "service discontinued; returns blank tiles everywhere (live audit 2026-12)"),
 ];

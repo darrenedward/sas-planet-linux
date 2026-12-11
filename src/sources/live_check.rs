@@ -69,7 +69,13 @@ fn check_source(
 ) -> (bool, String) {
     let z = def.max_zoom.min(10).max(1);
     let mut last_detail = String::new();
-    for &(lon, lat) in &COORDS {
+    // Regional sources are probed in their coverage area first.
+    let mut probes: Vec<(f64, f64)> = Vec::with_capacity(COORDS.len() + 1);
+    if let Some(cov) = super::coverage::coverage_for(&def.id) {
+        probes.push(((cov.west + cov.east) / 2.0, (cov.south + cov.north) / 2.0));
+    }
+    probes.extend(COORDS);
+    for &(lon, lat) in &probes {
         let tile = tile_at(lon, lat, z);
         let url = match super::url::tile_url(def, tile, keys) {
             Ok(u) => u,

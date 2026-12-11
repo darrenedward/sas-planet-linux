@@ -48,6 +48,14 @@ impl Painter<'_> {
         };
         let tiles = self.vp.visible_tiles(z, 64);
         for tile in tiles {
+            // Regional base maps have no tiles outside their coverage:
+            // skip the request instead of painting their blank tile.
+            if let Some(cov) = crate::sources::coverage::coverage_for(&source_def.id) {
+                if !crate::sources::coverage::tile_intersects(&cov, tile) {
+                    stats.missing += 1;
+                    continue;
+                }
+            }
             let key: TileKey = (source, tile);
             let rect = self.vp.tile_rect(tile).translate(self.origin.to_vec2());
             if let Some(tex) = self.textures.get(&key) {

@@ -1,3 +1,4 @@
+pub mod coverage;
 pub mod disabled;
 pub mod downloader;
 pub mod google;

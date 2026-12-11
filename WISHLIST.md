@@ -19,14 +19,15 @@
     definition no longer works; needs a fresh token source or retirement.
   Also fixed from the same audit: the Global Terra DEM test source only
   serves tiles at zoom <= 5, so its `max_zoom` was corrected from 18 to 5.
-- [ ] **Regional base-map sources need coverage handling:** Some sources
-  only work in their home region and return blank tiles elsewhere
-  (e.g. GoMap.az — Azerbaijan only, currently disabled). Add per-source
-  coverage bounds (from `.zmp` parameters where available, otherwise a
-  builder-maintained table) so the painter, the live audit, and the
-  source list can treat them correctly instead of showing blank charts.
-  Regional *overlay* sources (e.g. MTS coverage) are fine as-is — blank
-  outside their region is the correct rendering for an overlay.
+- [ ] **Regional base-map coverage, generalised:** GoMap.az (Azerbaijan
+  only) now has builder-maintained coverage bounds in
+  `src/sources/coverage.rs` — the painter skips tiles outside them and
+  the live audit probes inside them. Remaining work: derive coverage
+  for other regional sources automatically (from `.zmp` parameters
+  where available, otherwise extend the builder table) and apply the
+  same skip/probe behaviour. Regional *overlay* sources (e.g. MTS
+  coverage) are fine as-is — blank outside their region is the correct
+  rendering for an overlay.
 
 - [ ] **Official-chart catalogue coverage (builder-maintained):** The
   downloader ships only catalogues verified to serve zip-of-KAP downloads
