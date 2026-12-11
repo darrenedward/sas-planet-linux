@@ -1,11 +1,43 @@
-# sas-planet-rs
+<p align="center">
+  <img src="assets/icon.png" alt="SAS Planet Linux icon" width="128">
+</p>
 
-A Linux chart viewer and tile downloader built from the SAS.Planet map-source
-definitions: Navionics marine charts, Aqua Maps, an experimental Global Terra
-DEM RGB overlay, satellite imagery (ESRI, Bing, Google, Google Earth, Yandex),
-seamarks, and GPS/NMEA input for use as a chartplotter.
+<h1 align="center">SAS Planet Linux</h1>
 
-Pure Rust (egui/eframe). GPL-3.0-or-later, like the original SAS.Planet.
+<p align="center">
+  A Linux chart viewer and tile downloader inspired by SAS.Planet,<br>
+  rewritten from scratch in pure Rust with <a href="https://github.com/emsekhon/egui">egui</a>.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/license/darrenedward/sas-planet-linux" alt="License: GPL-3.0-or-later">
+  <img src="https://img.shields.io/badge/platform-Linux-blue" alt="Platform: Linux">
+  <img src="https://img.shields.io/badge/built%20with-Rust-dea584?logo=rust" alt="Built with Rust">
+  <img src="https://img.shields.io/badge/GUI-egui%20%2F%20eframe-lightgrey" alt="GUI: egui / eframe">
+</p>
+
+SAS Planet Linux is an unofficial, community port of the SAS.Planet workflow to
+Linux. It is a chartplotter-style application for viewing maps and charts,
+working with offline chart packs, downloading map tiles for selected areas,
+and connecting a GPS receiver for live navigation.
+
+It is **not affiliated with SASGIS** or the original SAS.Planet project
+([upstream](https://github.com/sasgis/sas.planet.src)).
+
+## Features
+
+- Multiple online map sources and overlays, plus offline chart packs
+  (MBTiles read/write, OpenCPN-style export naming/metadata)
+- Selection Manager: rectangular and polygon selections, visible-area and
+  by-coordinates selections, tile download with progress/cancel, and export
+  of the selection as an offline chart pack
+- GPS/NMEA input for chartplotter use: USB serial receivers, UDP NMEA, and a
+  built-in GPS simulator
+- Marks, routes, tracks and POIs, with GPX/GeoJSON import/export
+- SAS.Planet-style menu bar and toolbars, overview map, scale legend, Go-to,
+  night mode, and full-screen mode
+- Experimental vector chart sources (simplified rendering — see
+  [Known parity gaps](#known-parity-gaps))
 
 For step-by-step usage, see the [Rust user guide](docs/user-guide.md).
 
@@ -13,91 +45,84 @@ For step-by-step usage, see the [Rust user guide](docs/user-guide.md).
 
 ```bash
 cargo run --release                       # uses ~/.config/sas-planet/config.toml
-cargo run --release -- --base bing_hybrid --zoom 13 --center 176.21,-40.92
 cargo run --release -- --gps-sim          # simulated NMEA receiver off Castle Point
 cargo test
 ```
+
+You will need a Rust toolchain; on some distributions you may also need the
+usual X11/Wayland development libraries required by egui/eframe.
 
 ## How it fits together
 
 ```
 src/geo        Web Mercator tile math (lon/lat ↔ pixels ↔ tiles, TMS rows, quadkeys)
-src/storage    MBTiles reader/writer (your offline Navionics packs, per-source caches)
-src/sources    Tile sources: Navionics (Garmin marine API tokens + bearer), Google/Google Earth version scrape,
-               Bing quadkeys, ESRI/Yandex/OpenSeaMap templates, safe deterministic SAS.Planet .zmp template loading
-src/sources/downloader   worker threads: cache → paced network → cache, download modes
-src/map        viewport (pan/zoom), GPU texture LRU, tile painting with lower-zoom fallback,
-               GPS trail / vessel / placemark overlays
-src/gps        USB serial auto-detect + baud probe, NMEA 0183 parsing, UDP NMEA, simulator,
-               NMEA logging
-src/ui         SAS.Planet-style menu bar (from the Delphi TBXMainMenu tree), toolbar,
-               left zoom bar, overview map, scale legend, status bar, GPS panel, dialogs
-src/app        application state, input, config persistence
+src/storage    MBTiles reader/writer (offline chart packs, per-source caches)
+src/sources    Map sources and tile-download worker threads
+src/map        Viewport (pan/zoom), GPU texture cache, tile painting with
+               lower-zoom fallback, GPS trail / vessel / placemark overlays
+src/gps        USB serial auto-detect + baud probe, NMEA 0183 parsing, UDP NMEA,
+               simulator, NMEA logging
+src/ui         SAS.Planet-style menu bar, toolbar, zoom bar, overview map,
+               scale legend, status bar, GPS panel, dialogs
+src/app        Application state, input, config persistence
 ```
 
 ## The SAS.Planet workflow: Selection Manager
 
-1. **Operations ▸ Selection Manager ▸ Rectangular Selection** (`Alt+R`), then drag a box on the chart. **Visible Area** (`Ctrl+Shift+Z`) selects what is on screen; **By Coordinates** takes W/S/E/N. Use **Navigate Map** in the same menu to return to ordinary map panning.
-2. In the **Selection Manager** window pick the zoom range (defaults to the current zoom) and press **Download selection**. Tiles are fetched from the current map source into the per-source cache in `~/.cache/sas-planet/<source>.mbtiles`, with progress, failure count and Cancel.
-3. Type a title (e.g. `Cook Strait`), check the folder (`~/Charts`), press **Export selection**. The result is `~/Charts/<Title>.<Source>.Z<min>-Z<max>.mbtiles` with OpenCPN-style metadata (`bounds`, `minzoom`/`maxzoom`, `format`, `scheme=tms`, `center`, attribution) — the same naming your existing charts use.
+1. **Operations ▸ Selection Manager ▸ Rectangular Selection** (`Alt+R`), then
+   drag a box on the chart. **Visible Area** (`Ctrl+Shift+Z`) selects what is
+   on screen; **By Coordinates** takes W/S/E/N. Use **Navigate Map** in the
+   same menu to return to ordinary map panning.
+2. In the **Selection Manager** window pick the zoom range (defaults to the
+   current zoom) and press **Download selection**. Tiles are fetched into the
+   per-source cache in `~/.cache/sas-planet/<source>.mbtiles`, with progress,
+   failure count and Cancel.
+3. Type a title (e.g. `Cook Strait`), check the folder (`~/Charts`), press
+   **Export selection** to create an offline chart pack in that folder.
 
-`~/Charts` is therefore an *output* folder. To look at an existing chart, use **Operations ▸ Open Offline Map...**; nothing there is read automatically.
-Set `general.maps_dir` to a SAS.Planet `Maps` folder to add safe deterministic `.zmp`
-sources, including nested Google Earth definitions, to the Maps/Layers submenus. Scripted sources that require callbacks,
-conditionals, or dynamic geographic calculations are skipped rather than exposed as
-broken URLs.
+`~/Charts` is an *output* folder. To look at an existing chart, use
+**Operations ▸ Open Offline Map...**; nothing there is read automatically.
 
 ## Keys and mice
 
-Drag to pan · wheel to zoom (around the pointer) · `+`/`-`/PgUp/PgDn zoom · arrows pan ·
-`Home` fits the offline charts · `F11` full screen · `Ctrl+I` night mode · `Ctrl+G` Go to ·
-`Ctrl+Alt+G` connect/disconnect GPS · `Ctrl+Alt+T` GPS track · `Ctrl+F5/F6/F7` Source
-mode (Cache / Internet / Internet && Cache).
+Drag to pan · wheel to zoom (around the pointer) · `+`/`-`/PgUp/PgDn zoom ·
+arrows pan · `Home` fits the offline charts · `F11` full screen ·
+`Ctrl+I` night mode · `Ctrl+G` Go to · `Ctrl+Alt+G` connect/disconnect GPS ·
+`Ctrl+Alt+T` GPS track · `Ctrl+F5/F6/F7` Source mode
+(Cache / Internet / Internet && Cache).
 
 ## Configuration
 
-`~/.config/sas-planet/config.toml`: cache dir, export folder, start view, Navionics depth
-units / safety depth / ActiveCaptain overlay, GPS device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet are cached as one MBTiles
-file per source in the cache dir.
+`~/.config/sas-planet/config.toml`: cache dir, export folder, start view, GPS
+device/baud/UDP, and every View-menu toggle. Tiles downloaded from the internet
+are cached as one MBTiles file per source in the cache dir. If you already
+have a SAS.Planet `Maps` folder, set `general.maps_dir` to it to pick up
+additional map definitions.
 
 ## Known parity gaps
 
-Polygon selection and MBTiles export are implemented. The remaining Selection Manager
-providers (Stitch, Generate, Delete, Copy, and Marks), Pascal's other export formats,
-polyline selection, selection-file import, cache-management mutations,
-cached-tile map controls, projection selection, map/version cycling,
-animated/inertial movement, navigation,
-sun/moon calculators, and search controls are not yet ported. Existing toolbar
-groups can be shown or hidden from **View ▸ Toolbars**.
+Polygon selection and MBTiles export are implemented. Still to port from the
+original: the remaining Selection Manager providers (Stitch, Generate, Delete,
+Copy, and Marks), the original's other export formats, polyline selection,
+selection-file import, cache-management mutations, cached-tile map controls,
+projection selection, map/version cycling, animated/inertial movement,
+navigation extras, sun/moon calculators, and search controls.
 
-The `.zmp` loader exposes deterministic URL templates plus a dedicated Aqua Maps
-adapter for its two known URL branches; callback, random, and other dynamic
-scripts remain intentionally skipped. The local catalogue currently loads 87
-safe/translated templates and skips the rest. Google Earth imagery/terrain
-entries are available as Google tile endpoints, but the original Google Earth
-GeoCacher/Mars/Moon/Sky/KML workflows are not ported.
-The experimental Global Terra DEM layer is raw elevation imagery, not a styled
-basemap. Terra Map's live viewer exposes Mapbox vector styles: `styleTerra.json`
-uses `https://open-maps.gec-it.com/pbf/terra?z={z}&x={x}&y={y}`, while the Aqua
-style uses `/pbf/aqua`. Both define XYZ Planis tiles at zooms 0–5 and TMS
-composite tiles at zooms 8–14; the stable endpoints redirect to temporary
-DigitalOcean PBF objects. Choose **Maps → Marine maps → Aqua Maps (Vector data
-test)** or **Global Terra (Vector data test)** to try the experimental renderer.
-It uses vector attributes for chart colors and labels, including named features,
-buoy/light colors, restrictions, and sounding values when supplied. It does not
-yet reproduce all 481 browser style, symbol, and label rules. The original Aqua
-Maps raster source remains unchanged. A sampled high-zoom `/png` request
-returned 404 and is not a raster replacement.
+Some map sources are experimental. In particular, the included vector chart
+sources use a simplified renderer: they do not yet reproduce the full styling
+of the original viewers, so chart appearance and labelling are approximate.
+Existing toolbar groups can be shown or hidden from **View ▸ Toolbars**.
 
-Navionics follows the 2026 nightly's flow
-(`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
-with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.
-The original Aqua Maps source remains unchanged. An additional experimental
-`C-MAP High Zoom (test)` source uses C-MAP's PNG endpoint with the parent tile
-in XYZ order, so it can be compared against the original Global Terra branch
-without replacing it.
-Navionics, C-MAP/Aqua Maps, and Global Terra requests are separately
-provider-paced and single-flight;
-HTTP 429/503 responses honor `Retry-After` and use bounded retries. Neither
-Garmin's public Navionics documentation nor the public C-MAP material audited
-for this port publishes a numeric tile quota, so the client does not claim one.
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for how to
+build, test, and submit changes, and for what to include in bug reports and
+pull requests.
+
+Ways to help, without writing code: report bugs, request features, improve the
+documentation, and test builds and offline chart packs on different
+distributions/hardware.
+
+## License
+
+GPL-3.0-or-later, like the original SAS.Planet. See [LICENSE](LICENSE).
