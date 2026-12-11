@@ -135,16 +135,37 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     job_progress(ui, app);
 
     // Charts tab = installed sets + updates; Download tab = browse and
-    // fetch new chart sets from online sources.
+    // fetch new chart sets from online sources. Rendered as text tabs
+    // with an accent underline, not buttons.
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.selectable_label(app.forms.chart_downloader_tab == 0, RichText::new("Charts").strong().size(16.0))
-            .clicked()
-            .then(|| app.forms.chart_downloader_tab = 0);
-        ui.add_space(12.0);
-        ui.selectable_label(app.forms.chart_downloader_tab == 1, RichText::new("Download").strong().size(16.0))
-            .clicked()
-            .then(|| app.forms.chart_downloader_tab = 1);
+        for (idx, title) in [(0, "Charts"), (1, "Download")] {
+            let selected = app.forms.chart_downloader_tab == idx;
+            let color = if selected {
+                crate::ui::ACCENT_BRIGHT
+            } else {
+                egui::Color32::from_rgb(165, 160, 152)
+            };
+            let resp = ui.add(
+                egui::Label::new(RichText::new(title).strong().size(16.0).color(color))
+                    .sense(egui::Sense::click()),
+            );
+            if resp.clicked() {
+                app.forms.chart_downloader_tab = idx;
+            }
+            if selected {
+                let r = resp.rect;
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_max(
+                        egui::pos2(r.left(), r.bottom() + 3.0),
+                        egui::pos2(r.right(), r.bottom() + 6.0),
+                    ),
+                    1.0,
+                    crate::ui::ACCENT,
+                );
+            }
+            ui.add_space(14.0);
+        }
     });
     ui.separator();
 
