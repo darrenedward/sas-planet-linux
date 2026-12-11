@@ -23,39 +23,44 @@ pub mod tracks_manager;
 
 use eframe::egui;
 
-/// Marine teal accent used across the UI (primary actions, selection,
-/// headings) so the app reads as a chartplotter, not a grey form.
-pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0, 116, 140);
-pub const ACCENT_BRIGHT: egui::Color32 = egui::Color32::from_rgb(64, 180, 205);
+/// Warm amber accent used across the UI (primary actions, selection,
+/// headings) over layered charcoal surfaces.
+pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(217, 119, 38);
+pub const ACCENT_BRIGHT: egui::Color32 = egui::Color32::from_rgb(245, 166, 62);
 
 /// A filled primary action button (Download / Update / Continue / …).
 pub fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
     egui::Button::new(egui::RichText::new(text.into()).color(egui::Color32::WHITE)).fill(ACCENT)
 }
 
-/// SAS.Planet runs a light Windows theme; mirror it unless night mode is on.
+/// Dark charcoal palette with amber accent (the app's default theme):
+/// layered warm-charcoal surfaces — deepest background, panels, raised
+/// cards. Night mode drops to a dimmer, red-tinted variant for helm use.
 pub fn apply_style(ctx: &egui::Context, night: bool) {
-    let mut visuals = if night {
-        let mut v = egui::Visuals::dark();
-        v.window_fill = egui::Color32::from_rgb(18, 32, 42);
-        v.panel_fill = egui::Color32::from_rgb(24, 42, 54);
-        v.selection.bg_fill = ACCENT_BRIGHT;
-        v.hyperlink_color = ACCENT_BRIGHT;
-        v.widgets.hovered.bg_fill = egui::Color32::from_rgb(30, 70, 85);
-        v.widgets.active.bg_fill = ACCENT;
-        v
+    let mut visuals = egui::Visuals::dark();
+    if night {
+        visuals.window_fill = egui::Color32::from_rgb(16, 15, 14);
+        visuals.panel_fill = egui::Color32::from_rgb(10, 12, 14);
+        visuals.faint_bg_color = egui::Color32::from_rgb(24, 20, 18);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(8, 8, 8);
+        visuals.window_stroke.color = egui::Color32::from_rgb(52, 40, 36);
+        visuals.selection.bg_fill = egui::Color32::from_rgb(150, 70, 48);
+        visuals.hyperlink_color = egui::Color32::from_rgb(217, 142, 95);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(28, 24, 22);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(44, 34, 30);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(130, 62, 42);
     } else {
-        let mut v = egui::Visuals::light();
-        v.window_fill = egui::Color32::from_rgb(243, 244, 242);
-        v.panel_fill = egui::Color32::from_rgb(227, 232, 230);
-        v.window_stroke.color = egui::Color32::from_rgb(140, 160, 160);
-        v.selection.bg_fill = ACCENT;
-        v.hyperlink_color = ACCENT;
-        v.widgets.hovered.bg_fill = egui::Color32::from_rgb(185, 222, 230);
-        v.widgets.active.bg_fill = egui::Color32::from_rgb(140, 200, 214);
-        v.widgets.inactive.bg_fill = egui::Color32::from_rgb(250, 250, 248);
-        v
-    };
+        visuals.window_fill = egui::Color32::from_rgb(35, 33, 30);
+        visuals.panel_fill = egui::Color32::from_rgb(24, 23, 21);
+        visuals.faint_bg_color = egui::Color32::from_rgb(44, 41, 37);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(18, 17, 15);
+        visuals.window_stroke.color = egui::Color32::from_rgb(74, 66, 58);
+        visuals.selection.bg_fill = ACCENT;
+        visuals.hyperlink_color = ACCENT_BRIGHT;
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(44, 41, 37);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(64, 52, 38);
+        visuals.widgets.active.bg_fill = ACCENT;
+    }
     visuals.selection.stroke.color = egui::Color32::WHITE;
     ctx.set_visuals(visuals);
     let mut style = (*ctx.style()).clone();

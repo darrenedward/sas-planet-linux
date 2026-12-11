@@ -25,7 +25,7 @@ pub fn chart_downloader_window(ctx: &egui::Context, app: &mut App) {
         .default_size([720.0, 560.0])
         .max_width(760.0)
         .show(ctx, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.spacing_mut().item_spacing.y = 10.0;
             egui::ScrollArea::vertical().show(ui, |ui| {
                 if app.cfg.library_dir().is_none() {
                     folder_setup(ui, app);
@@ -91,7 +91,7 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
 }
 
 fn section(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(10.0);
+    ui.add_space(16.0);
     let color = if ui.visuals().dark_mode {
         crate::ui::ACCENT_BRIGHT
     } else {
@@ -106,24 +106,32 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
     let bsb_root = library.join("BSB_ROOT");
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Charts folder").strong());
-        if ui.button("Change…").clicked() {
-            app.forms.charts_dir_input = library.to_string_lossy().to_string();
-            app.cfg.general.library_dir = None;
-            let _ = app.cfg.save();
-            app.catalog_cache_key = None;
-        }
-    });
-    ui.label(library.display().to_string());
-    ui.label(
-        RichText::new(format!(
-            "Downloads go to {} (shared with OpenCPN).",
-            bsb_root.display()
-        ))
-        .small()
-        .weak(),
-    );
+    let mut change_clicked = false;
+    egui::Frame::group(ui.style())
+        .inner_margin(egui::Margin::same(12))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Charts folder").strong());
+                if ui.button("Change…").clicked() {
+                    change_clicked = true;
+                }
+            });
+            ui.label(library.display().to_string());
+            ui.label(
+                RichText::new(format!(
+                    "Downloads go to {} (shared with OpenCPN).",
+                    bsb_root.display()
+                ))
+                .small()
+                .weak(),
+            );
+        });
+    if change_clicked {
+        app.forms.charts_dir_input = library.to_string_lossy().to_string();
+        app.cfg.general.library_dir = None;
+        let _ = app.cfg.save();
+        app.catalog_cache_key = None;
+    }
     job_progress(ui, app);
 
     // Charts tab = installed sets + updates; Download tab = browse and
@@ -187,18 +195,22 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
     for src in catalog::chart_sources() {
         let fetched = views.iter().any(|(key, _, _)| key == &src.location);
         let job_busy = app.chart_job.is_some();
-        ui.horizontal(|ui| {
-            ui.label(format!("{} ({})", src.name, src.kind));
-            if fetched {
-                ui.label(RichText::new("fetched below").small().weak());
-            } else if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
-                fetch_source = Some((
-                    src.name.clone(),
-                    src.location.clone(),
-                    bsb_root.join(&src.dest_subdir),
-                ));
-            }
-        });
+        egui::Frame::group(ui.style())
+            .inner_margin(egui::Margin::symmetric(10, 6))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{} ({})", src.name, src.kind));
+                    if fetched {
+                        ui.label(RichText::new("fetched below").small().weak());
+                    } else if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
+                        fetch_source = Some((
+                            src.name.clone(),
+                            src.location.clone(),
+                            bsb_root.join(&src.dest_subdir),
+                        ));
+                    }
+                });
+            });
     }
     if let Some((name, url, dest)) = fetch_source {
         start_fetch(app, &name, &url, dest);
@@ -215,18 +227,22 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
     for (i, entry) in app.cfg.chart_catalogs.iter().enumerate() {
         let job_busy = app.chart_job.is_some();
         let dest = dest_for_catalog(&entry.url, bsb_root);
-        ui.vertical(|ui| {
-            ui.label(RichText::new(&entry.name).strong());
-            ui.label(RichText::new(&entry.url).small().weak());
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
-                    fetch_entry = Some((entry.name.clone(), entry.url.clone(), dest.clone()));
-                }
-                if ui.button("Remove").clicked() {
-                    remove_idx = Some(i);
-                }
+        egui::Frame::group(ui.style())
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(&entry.name).strong());
+                    ui.label(RichText::new(&entry.url).small().weak());
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
+                            fetch_entry = Some((entry.name.clone(), entry.url.clone(), dest.clone()));
+                        }
+                        if ui.button("Remove").clicked() {
+                            remove_idx = Some(i);
+                        }
+                    });
+                });
             });
-        });
         ui.add_space(4.0);
     }
     if let Some((name, url, dest)) = fetch_entry {
@@ -297,17 +313,21 @@ fn chart_rows(
         };
         let job_busy = app.chart_job.is_some();
         let mut clicked = false;
-        ui.label(RichText::new(title).strong());
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(status_text).small().color(status_color));
-            if needs {
-                let label = if downloaded_epoch == 0 { "Download" } else { "Update" };
-                if ui.add_enabled(!job_busy, crate::ui::primary_button(label)).clicked() {
-                    clicked = true;
-                }
-            }
-        });
-        ui.separator();
+        egui::Frame::group(ui.style())
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.label(RichText::new(title).strong());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(status_text).small().color(status_color));
+                    if needs {
+                        let label = if downloaded_epoch == 0 { "Download" } else { "Update" };
+                        if ui.add_enabled(!job_busy, crate::ui::primary_button(label)).clicked() {
+                            clicked = true;
+                        }
+                    }
+                });
+            });
+        ui.add_space(4.0);
         if clicked {
             start_download(app, chart.clone(), dest_root.clone());
         }
