@@ -97,80 +97,156 @@ pub fn start_fetch(app: &mut App, name: &str, url: &str, dest_root: PathBuf) {
     });
 }
 
-/// Refetch every predefined chart source, saving each catalogue into
-/// `BSB_ROOT` so the Charts tab statuses reflect the latest editions.
-pub fn start_check_all(app: &mut App, bsb_root: PathBuf) {
-    let job = Arc::new(Mutex::new(ChartJobState::new("Checking for updates")));
+/// Download a list of charts sequentially (single Download/Update
+/// buttons and per-catalogue "Update all" both go through here).
+pub fn start_download_many(
+    app: &mut App,
+    label: String,
+    items: Vec<(CatalogChart, PathBuf)>,
+) {
+    let job = Arc::new(Mutex::new(ChartJobState::new(&label)));
     app.chart_job = Some(job.clone());
     let cancel = job.lock().unwrap().cancel.clone();
     std::thread::spawn(move || {
-        let sources = catalog::chart_sources();
-        let total = sources.len();
+        let total = items.len().max(1);
         let mut failures: Vec<String> = Vec::new();
-        for (i, src) in sources.iter().enumerate() {
+        for (i, (chart, dest)) in items.iter().enumerate() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-                let mut guard = job.lock().unwrap();
-                guard.error = Some("update check cancelled".to_string());
-                guard.done = true;
-                return;
+                failures.push("cancelled".to_string());
+                break;
             }
-            {
-                let mut guard = job.lock().unwrap();
-                guard.text = format!("Checking {} ({}/{total})…", src.name, i + 1);
-                guard.fraction = Some(i as f32 / total.max(1) as f32);
-            }
-            let dest = bsb_root.join(&src.dest_subdir);
-            match catalog::fetch_catalog_raw(&src.location)
-                .and_then(|(_cat, raw)| catalog::save_catalog_file(&dest, &src.location, &raw))
-            {
+            let progress_job = job.clone();
+            let base = i as f32 / total as f32;
+            let progress = move |bytes: u64, total_bytes: Option<u64>| {
+                let mut guard = progress_job.lock().unwrap();
+                guard.text = format!(
+                    "{} ({}/{total}): {:.1} MB saved",
+                    chart.number,
+                    i + 1,
+                    bytes as f64 / 1e6
+                );
+                let inner = total_bytes
+                    .filter(|t| *t > 0)
+                    .map(|t| bytes as f32 / t as f32)
+                    .unwrap_or(0.0);
+                guard.fraction = Some(base + inner / total as f32);
+            };
+            match catalog::download_chart(chart, dest, &cancel, &progress) {
                 Ok(_) => {}
-                Err(e) => failures.push(format!("{}: {e:#}", src.name)),
+                Err(e) => failures.push(format!("{}: {e:#}", chart.number)),
             }
         }
         let mut guard = job.lock().unwrap();
         guard.fraction = None;
         if failures.is_empty() {
-            guard.text = format!("All {total} catalogues up to date");
+            guard.text = format!("Done: {} chart sets updated", items.len());
         } else {
-            guard.text = format!(
-                "Checked {total} catalogues, {} failed",
-                failures.len()
-            );
+            guard.text = format!("Finished with {} failure(s)", failures.len());
             guard.error = Some(failures.join("; "));
         }
         guard.done = true;
     });
 }
 
-pub fn start_download(app: &mut App, chart: CatalogChart, bsb_root: PathBuf) {
-    let job = Arc::new(Mutex::new(ChartJobState::new(&format!(
-        "Downloading {}",
-        chart.number
-    ))));
+pub fn start_download(app: &mut App, chart: CatalogChart, dest_root: PathBuf) {
+    let label = format!("Downloading {}", chart.number);
+    start_download_many(app, label, vec![(chart, dest_root)]);
+}
+
+/// Fetch and save every predefined catalogue into `BSB_ROOT`.
+/// Returns per-source failures; stops early when cancelled.
+fn fetch_all_sources(
+    job: &Arc<Mutex<ChartJobState>>,
+    cancel: &std::sync::atomic::AtomicBool,
+    bsb_root: &PathBuf,
+) -> Vec<String> {
+    let sources = catalog::chart_sources();
+    let total = sources.len();
+    let mut failures = Vec::new();
+    for (i, src) in sources.iter().enumerate() {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            failures.push("cancelled".to_string());
+            break;
+        }
+        {
+            let mut guard = job.lock().unwrap();
+            guard.text = format!("Checking {} ({}/{total})…", src.name, i + 1);
+            guard.fraction = Some(i as f32 / total.max(1) as f32);
+        }
+        let dest = bsb_root.join(&src.dest_subdir);
+        match catalog::fetch_catalog_raw(&src.location)
+            .and_then(|(_cat, raw)| catalog::save_catalog_file(&dest, &src.location, &raw))
+        {
+            Ok(_) => {}
+            Err(e) => failures.push(format!("{}: {e:#}", src.name)),
+        }
+    }
+    failures
+}
+
+/// "Update maps": refetch all catalogues, then download newer editions
+/// of every chart that is already installed (state file present).
+pub fn start_update_all(app: &mut App, bsb_root: PathBuf) {
+    let job = Arc::new(Mutex::new(ChartJobState::new("Updating maps")));
     app.chart_job = Some(job.clone());
     let cancel = job.lock().unwrap().cancel.clone();
     std::thread::spawn(move || {
-        let progress_job = job.clone();
-        let progress = move |bytes: u64, total: Option<u64>| {
-            let mut guard = progress_job.lock().unwrap();
-            guard.text = match total {
-                Some(t) if t > 0 => format!("{:.1} MB saved", bytes as f64 / 1e6),
-                _ => format!("{:.1} MB saved", bytes as f64 / 1e6),
-            };
-            guard.fraction = total.filter(|t| *t > 0).map(|t| bytes as f32 / t as f32);
-        };
-        let result = catalog::download_chart(&chart, &bsb_root, &cancel, &progress);
-        let mut guard = job.lock().unwrap();
-        match result {
-            Ok(outcome) => {
-                guard.text = format!(
-                    "Done: {} files extracted, {} skipped",
-                    outcome.extracted, outcome.skipped
-                );
-            }
-            Err(e) => guard.error = Some(format!("{e:#}")),
+        let mut failures = fetch_all_sources(&job, &cancel, &bsb_root);
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            failures.push("cancelled".to_string());
         }
+        // Collect installed charts with newer editions from local catalogues.
+        let mut items: Vec<(CatalogChart, PathBuf)> = Vec::new();
+        for path in catalog::discover_local_catalogs(&bsb_root) {
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let Ok(cat) = catalog::parse_catalog(&text) else { continue };
+            let Some(dest) = path.parent().map(PathBuf::from) else { continue };
+            let state = catalog::read_state(&dest.join("chartdldr_pi.dat"));
+            for chart in cat.charts {
+                let downloaded = state.get(&chart.number.to_lowercase()).copied().unwrap_or(0);
+                if downloaded > 0 && catalog::needs_download(&chart, &state) {
+                    items.push((chart, dest.clone()));
+                }
+            }
+        }
+        let total = items.len().max(1);
+        for (i, (chart, dest)) in items.iter().enumerate() {
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                failures.push("cancelled".to_string());
+                break;
+            }
+            let progress_job = job.clone();
+            let base = i as f32 / total as f32;
+            let progress = move |bytes: u64, total_bytes: Option<u64>| {
+                let mut guard = progress_job.lock().unwrap();
+                guard.text = format!(
+                    "Updating {} ({}/{total}): {:.1} MB saved",
+                    chart.number,
+                    i + 1,
+                    bytes as f64 / 1e6
+                );
+                let inner = total_bytes
+                    .filter(|t| *t > 0)
+                    .map(|t| bytes as f32 / t as f32)
+                    .unwrap_or(0.0);
+                guard.fraction = Some(base + inner / total as f32);
+            };
+            if let Err(e) = catalog::download_chart(chart, dest, &cancel, &progress) {
+                failures.push(format!("{}: {e:#}", chart.number));
+            }
+        }
+        let mut guard = job.lock().unwrap();
         guard.fraction = None;
+        if failures.is_empty() {
+            guard.text = if items.is_empty() {
+                "All installed charts are up to date".to_string()
+            } else {
+                format!("Done: {} chart sets updated", items.len())
+            };
+        } else {
+            guard.text = format!("Finished with {} failure(s)", failures.len());
+            guard.error = Some(failures.join("; "));
+        }
         guard.done = true;
     });
 }

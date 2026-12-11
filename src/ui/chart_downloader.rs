@@ -114,46 +114,10 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         return;
     };
     let bsb_root = library.join("BSB_ROOT");
-    let mut change_clicked = false;
-    egui::Frame::group(ui.style())
-        .inner_margin(egui::Margin::same(12))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Charts folder").strong());
-                if ui
-                    .add(crate::ui::icons::IconButtonProxy::new(
-                        crate::ui::icons::Icon::Folder,
-                        "Browse…",
-                        false,
-                        0.0,
-                    ))
-                    .clicked()
-                {
-                    change_clicked = true;
-                }
-            });
-            ui.label(library.display().to_string());
-            ui.label(
-                RichText::new(format!(
-                    "Downloads go to {} (shared with OpenCPN).",
-                    bsb_root.display()
-                ))
-                .small()
-                .weak(),
-            );
-        });
-    if change_clicked {
-        app.forms.charts_dir_input = library.to_string_lossy().to_string();
-        app.cfg.general.library_dir = None;
-        let _ = app.cfg.save();
-        app.catalog_cache_key = None;
-    }
-    job_progress(ui, app);
 
-    // Charts tab = installed sets + updates; Download tab = browse and
-    // fetch new chart sets from online sources. Rendered as text tabs
-    // with an accent underline, not buttons.
-    ui.add_space(6.0);
+    // Tabs at the very top: Charts = installed sets + updates;
+    // Download = browse and fetch new chart sets from online sources.
+    // Rendered as text tabs with an accent underline, not buttons.
     ui.horizontal(|ui| {
         for (idx, title) in [(0, "Charts"), (1, "Download")] {
             let selected = app.forms.chart_downloader_tab == idx;
@@ -184,6 +148,40 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         }
     });
     ui.separator();
+
+    // Chart directory on a single line: label, path, Browse button.
+    let mut change_clicked = false;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Chart Directory:").strong());
+        ui.label(RichText::new(library.display().to_string()).monospace());
+        if ui
+            .add(crate::ui::icons::IconButtonProxy::new(
+                crate::ui::icons::Icon::Folder,
+                "Browse…",
+                false,
+                0.0,
+            ))
+            .clicked()
+        {
+            change_clicked = true;
+        }
+    });
+    if change_clicked {
+        app.forms.charts_dir_input = library.to_string_lossy().to_string();
+        app.cfg.general.library_dir = None;
+        let _ = app.cfg.save();
+        app.catalog_cache_key = None;
+    }
+    ui.label(
+        RichText::new(format!(
+            "Downloads go to {} (shared with OpenCPN).",
+            bsb_root.display()
+        ))
+        .small()
+        .weak(),
+    );
+    job_progress(ui, app);
+
     ui.horizontal(|ui| {
         ui.label("Filter");
         ui.add(
@@ -220,10 +218,10 @@ fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(St
             .clicked()
         {
             let bsb_root = bsb_root.clone();
-            crate::ui::chart_jobs::start_check_all(app, bsb_root);
+            crate::ui::chart_jobs::start_update_all(app, bsb_root);
         }
         ui.label(
-            RichText::new("Compares your downloaded chart dates with the publishers' latest catalogues.")
+            RichText::new("Checks publishers' latest catalogues and downloads updates for installed charts.")
                 .small()
                 .weak(),
         );
@@ -396,7 +394,33 @@ fn chart_rows(
     } else {
         header.open(Some(true))
     };
+    let update_items: Vec<(CatalogChart, PathBuf)> = matching
+        .iter()
+        .filter(|c| {
+            state.get(&c.number.to_lowercase()).copied().unwrap_or(0) > 0
+                && catalog::needs_download(c, &state)
+        })
+        .map(|c| ((*c).clone(), dest_root.clone()))
+        .collect();
+    let mut update_clicked = false;
     header.show(ui, |ui| {
+        if installed_only && !update_items.is_empty() {
+            if ui
+                .add(
+                    crate::ui::icons::IconButtonProxy::new(
+                        crate::ui::icons::Icon::Refresh,
+                        format!("Update all ({} updates)", update_items.len()),
+                        false,
+                        0.0,
+                    )
+                    .enabled(app.chart_job.is_none()),
+                )
+                .clicked()
+            {
+                update_clicked = true;
+            }
+            ui.add_space(4.0);
+        }
         let shown_total = matching.len();
         for chart in matching.into_iter().take(100) {
             let needs = catalog::needs_download(chart, &state);
@@ -457,6 +481,13 @@ fn chart_rows(
             );
         }
     });
+    if update_clicked {
+        crate::ui::chart_jobs::start_download_many(
+            app,
+            format!("Updating {name}"),
+            update_items,
+        );
+    }
     shown
 }
 
