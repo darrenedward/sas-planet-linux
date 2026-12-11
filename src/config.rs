@@ -33,6 +33,9 @@ pub struct General {
     pub center: (f64, f64),
     pub zoom: f32,
     pub base_source: String,
+    /// False until the first-run wizard has been completed (map choice
+    /// + disclaimer acknowledged). No provider tiles are shown before.
+    pub first_run_done: bool,
     pub workers: usize,
     /// Optional folder of SAS.Planet `.zmp` map sources to load as templates.
     pub maps_dir: Option<String>,
@@ -52,7 +55,8 @@ impl Default for General {
             cache_dir: "~/.cache/sas-planet".into(),
             center: (176.22, -40.913),
             zoom: 11.0,
-            base_source: "navionics".into(),
+            base_source: "esri_imagery".into(),
+            first_run_done: false,
             workers: 3,
             maps_dir: None,
             export_dir: "~/Charts".into(),

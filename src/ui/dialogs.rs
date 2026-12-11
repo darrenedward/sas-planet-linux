@@ -65,6 +65,7 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     interchange::export_gpx(ctx, app);
     open_offline(ctx, app);
     crate::ui::chart_downloader::chart_downloader_window(ctx, app);
+    crate::ui::first_run::first_run_window(ctx, app);
 }
 
 fn go_to(ctx: &egui::Context, app: &mut App) {

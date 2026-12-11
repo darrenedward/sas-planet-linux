@@ -58,11 +58,15 @@ impl eframe::App for App {
                     mode,
                     origin: rect.min,
                 };
-                self.stats = painter.paint_layer(ui, base, tint);
-                let overlay_tint =
-                    egui::Color32::from_white_alpha((opacity.clamp(0.0, 1.0) * 255.0) as u8);
-                for overlay in overlays {
-                    painter.paint_layer(ui, overlay, overlay_tint);
+                // First run: show no provider tiles until the user has
+                // chosen a starting map in the wizard.
+                if !self.first_run_pending {
+                    self.stats = painter.paint_layer(ui, base, tint);
+                    let overlay_tint =
+                        egui::Color32::from_white_alpha((opacity.clamp(0.0, 1.0) * 255.0) as u8);
+                    for overlay in overlays {
+                        painter.paint_layer(ui, overlay, overlay_tint);
+                    }
                 }
                 crate::map::grid::paint(
                     ui,

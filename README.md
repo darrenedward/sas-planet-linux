@@ -126,6 +126,20 @@ Ways to help, without writing code: report bugs, request features, improve the
 documentation, and test builds and offline chart packs on different
 distributions/hardware.
 
+## Map data disclaimer
+
+SAS Planet Linux is software only. Map and chart data displayed or
+downloaded through it belongs to its respective publishers and is subject
+to each provider's terms of use. The authors and distributors make no
+warranty of any kind regarding the accuracy, completeness, or fitness of
+any map or chart data, and accept no responsibility or liability for its
+use. Nothing shown here is a substitute for official hydrographic charts
+and publications, and **no map or chart in this app should be relied on
+for navigation**. Choosing and using any particular source — including
+commercial chart data and official hydrographic downloads — is entirely
+the user's choice and responsibility. On first startup a wizard asks you
+to choose a starting map and acknowledge this before anything is shown.
+
 ## License
 
 GPL-3.0-or-later, like the original SAS.Planet. See [LICENSE](LICENSE).

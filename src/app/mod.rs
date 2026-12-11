@@ -41,6 +41,7 @@ pub struct PackInfo {
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Windows {
+    pub first_run_wizard: bool,
     pub go_to: bool,
     pub anchor_watch: bool,
     pub about: bool,
@@ -109,6 +110,8 @@ pub struct Forms {
     pub catalog_rescan: bool,
     /// 0 = Charts (installed), 1 = Download (browse sources).
     pub chart_downloader_tab: usize,
+    pub first_run_choice: usize,
+    pub first_run_ack: bool,
     pub import_path: String,
     pub import_routes_only: bool,
     pub import_as_layer: bool,
@@ -216,6 +219,8 @@ pub struct App {
     pub export: Option<ExportState>,
     pub export_result: Option<Result<PathBuf, String>>,
     pub chart_job: Option<std::sync::Arc<std::sync::Mutex<ChartJobState>>>,
+    /// True until the first-run wizard is completed: no map tiles paint.
+    pub first_run_pending: bool,
     /// Parsed catalogues: `(key, display name, catalogue)` where key is a
     /// local file path or a remote URL, for `catalog_cache_key` invalidation.
     pub catalog_views: Vec<(String, String, crate::catalog::Catalog)>,
@@ -346,6 +351,7 @@ impl App {
                 ));
             }
         }
+        let first_run_pending = !cfg.general.first_run_done;
         Ok(Self {
             cfg,
             sources,
@@ -366,7 +372,11 @@ impl App {
             mouse: None,
             stats: PaintStats::default(),
             cache_dir,
-            win: Windows::default(),
+            win: Windows {
+                first_run_wizard: first_run_pending,
+                ..Default::default()
+            },
+            first_run_pending,
             forms,
             navigation: navigation::State::default(),
             route_draft: None,
