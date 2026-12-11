@@ -1,1 +1,26 @@
 /target
+
+# Local tooling / design prototypes (not part of the app)
+.lavish/
+
+# Secrets and local configuration — tokens come from the environment
+# (e.g. SAS_PLANET_NAVIONICS_MCV_TOKEN), never from committed files
+.env
+.env.*
+!.env.example
+/config.toml
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs and generated/user data (chart packs are large user files, not source)
+*.log
+/*.sqlite
+/*.sqlite3
+/*.sqlite-journal
+*.mbtiles
