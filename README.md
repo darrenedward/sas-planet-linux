@@ -81,13 +81,21 @@ basemap. Terra Map's live viewer exposes Mapbox vector styles: `styleTerra.json`
 uses `https://open-maps.gec-it.com/pbf/terra?z={z}&x={x}&y={y}`, while the Aqua
 style uses `/pbf/aqua`. Both define XYZ Planis tiles at zooms 0–5 and TMS
 composite tiles at zooms 8–14; the stable endpoints redirect to temporary
-DigitalOcean PBF objects. This app currently decodes PNG/JPEG only, so changing
-the URL alone cannot render those styled charts. A sampled high-zoom `/png`
-request returned 404 and is not a verified raster replacement.
+DigitalOcean PBF objects. Choose **Maps → Marine maps → Aqua Maps (Vector data
+test)** or **Global Terra (Vector data test)** to try the experimental renderer.
+It uses vector attributes for chart colors and labels, including named features,
+buoy/light colors, restrictions, and sounding values when supplied. It does not
+yet reproduce all 481 browser style, symbol, and label rules. The original Aqua
+Maps raster source remains unchanged. A sampled high-zoom `/png` request
+returned 404 and is not a raster replacement.
 
 Navionics follows the 2026 nightly's flow
 (`maps.garmin.com/marine/api/getNavionicsTokens` → `tile{s}.navionics.com/viewer/api/v1/tile`
 with `Authorization: Bearer`), ported one-to-one in `src/sources/navionics.rs`.
+The original Aqua Maps source remains unchanged. An additional experimental
+`C-MAP High Zoom (test)` source uses C-MAP's PNG endpoint with the parent tile
+in XYZ order, so it can be compared against the original Global Terra branch
+without replacing it.
 Navionics, C-MAP/Aqua Maps, and Global Terra requests are separately
 provider-paced and single-flight;
 HTTP 429/503 responses honor `Retry-After` and use bounded retries. Neither

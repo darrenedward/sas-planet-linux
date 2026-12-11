@@ -6,6 +6,7 @@ pub mod overlay;
 pub mod painter;
 pub mod selection;
 pub mod textures;
+pub mod vector;
 pub mod viewport;
 
 /// Colour behind tiles that have not arrived yet.

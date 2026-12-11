@@ -4,7 +4,9 @@
 
 - Added a Global Terra DEM RGB test overlay and corrected Aqua Maps parent-tile
   coordinate conversion. Identified the viewer's Aqua/Terra PBF endpoints and
-  style metadata; vector rendering remains unsupported by the PNG/JPEG decoder.
+  style metadata, and added selectable experimental vector chart sources with
+  attribute-based chart colors and labels; the original Aqua source remains
+  unchanged.
 - Added editable Marks and direct-to navigation while removing Saved Views from
   the interface.
 - Added persisted Routes and Tracks with semantic GPX import/export, route

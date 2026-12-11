@@ -2,7 +2,7 @@ use super::decode::decode_tile;
 use super::textures::{TextureCache, TileKey};
 use super::viewport::Viewport;
 use crate::app::loader::Loader;
-use crate::sources::SourceDef;
+use crate::sources::{SourceDef, SourceKind};
 use crate::storage::PackSet;
 use eframe::egui::{pos2, Color32, Pos2, Rect, Ui};
 use std::collections::HashSet;
@@ -40,8 +40,12 @@ pub struct Painter<'a> {
 impl Painter<'_> {
     pub fn paint_layer(&mut self, ui: &mut Ui, source: usize, tint: Color32) -> PaintStats {
         let mut stats = PaintStats::default();
-        let max_zoom = self.sources[source].max_zoom;
-        let z = self.vp.level().min(max_zoom);
+        let source_def = &self.sources[source];
+        let requested_zoom = self.vp.level();
+        let z = match (&source_def.kind, requested_zoom) {
+            (SourceKind::VectorMap { .. }, 6 | 7) => 5,
+            _ => requested_zoom.min(source_def.max_zoom),
+        };
         let tiles = self.vp.visible_tiles(z, 64);
         for tile in tiles {
             let key: TileKey = (source, tile);
@@ -80,7 +84,13 @@ impl Painter<'_> {
                     true
                 }
                 Err(e) => {
-                    log::warn!("pack tile {} z{} {}/{}: {e:#}", source_id, key.1.z, key.1.x, key.1.y);
+                    log::warn!(
+                        "pack tile {} z{} {}/{}: {e:#}",
+                        source_id,
+                        key.1.z,
+                        key.1.x,
+                        key.1.y
+                    );
                     self.not_in_packs.insert(key);
                     false
                 }
@@ -101,8 +111,12 @@ impl Painter<'_> {
     /// shows a blurred chart instead of a hole while tiles load.
     fn paint_ancestor(&mut self, ui: &Ui, key: TileKey, rect: Rect, tint: Color32) -> bool {
         for levels in 1..=4u8 {
-            let Some(ancestor) = key.1.ancestor(levels) else { break };
-            let Some(tex) = self.textures.get(&(key.0, ancestor)) else { continue };
+            let Some(ancestor) = key.1.ancestor(levels) else {
+                break;
+            };
+            let Some(tex) = self.textures.get(&(key.0, ancestor)) else {
+                continue;
+            };
             let n = 1u32 << levels;
             let fx = (key.1.x - ancestor.x * n) as f32 / n as f32;
             let fy = (key.1.y - ancestor.y * n) as f32 / n as f32;

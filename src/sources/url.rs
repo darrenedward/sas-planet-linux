@@ -55,6 +55,23 @@ pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
                 Ok(expand_template(high_zoom_url, provider_tile, ""))
             }
         }
+        SourceKind::CMapHighZoom { url } => {
+            let provider_tile = tile
+                .ancestor(1)
+                .context("C-MAP high zoom requires an app tile zoom of at least 1")?;
+            Ok(expand_template(url, provider_tile, ""))
+        }
+        SourceKind::VectorMap {
+            low_zoom_url,
+            high_zoom_url,
+        } => {
+            if tile.z <= 5 {
+                Ok(expand_template(low_zoom_url, tile, ""))
+            } else {
+                let provider_tile = TileId::new(tile.z, tile.x, tile.tms_row());
+                Ok(expand_template(high_zoom_url, provider_tile, ""))
+            }
+        }
     }
 }
 
@@ -445,6 +462,49 @@ mod tests {
         let headers = headers_for(dem, &Keys::default());
         assert!(headers.contains(&("Origin", "https://www.globalterramaps.com".to_string())));
         assert!(headers.contains(&("Referer", "https://www.globalterramaps.com/".to_string())));
+    }
+
+    #[test]
+    fn cmap_high_zoom_test_uses_parent_xyz_url_and_referer() {
+        let sources = crate::sources::builtin_sources(Default::default());
+        let cmap = sources
+            .iter()
+            .find(|source| source.id == "cmap_high_zoom_test")
+            .expect("experimental C-MAP high-zoom source is selectable");
+
+        assert_eq!(cmap.max_zoom, 20);
+        assert_eq!(
+            tile_url(cmap, TileId::new(13, 8105, 5117), &Keys::default()).unwrap(),
+            "https://tiles.c-map.com/wmts/maxnp_noaa/webmercator/12/4052/2558.png"
+        );
+        let headers = headers_for(cmap, &Keys::default());
+        assert!(headers.contains(&("Referer", "https://www.c-map.com/chartexplorer".to_string())));
+    }
+
+    #[test]
+    fn pbf_sources_use_planis_xyz_then_composite_tms_rows() {
+        let sources = crate::sources::builtin_sources(Default::default());
+        let aqua = sources
+            .iter()
+            .find(|source| source.id == "aqua_maps_pbf_test")
+            .expect("experimental Aqua PBF source is selectable");
+        let terra = sources
+            .iter()
+            .find(|source| source.id == "globalterra_pbf_test")
+            .expect("experimental Global Terra PBF source is selectable");
+
+        assert_eq!(
+            tile_url(aqua, TileId::new(5, 10, 11), &Keys::default()).unwrap(),
+            "https://open-maps.gec-it.com/pbf/aqua?z=5&x=10&y=11"
+        );
+        assert_eq!(
+            tile_url(aqua, TileId::new(12, 4036, 2499), &Keys::default()).unwrap(),
+            "https://open-maps.gec-it.com/pbf/aqua?z=12&x=4036&y=1596"
+        );
+        assert_eq!(
+            tile_url(terra, TileId::new(12, 4036, 2499), &Keys::default()).unwrap(),
+            "https://open-maps.gec-it.com/pbf/terra?z=12&x=4036&y=1596"
+        );
     }
 
     #[test]

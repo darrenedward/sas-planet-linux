@@ -7,6 +7,7 @@ use super::url::{headers_for, tile_url, Keys};
 use super::{DownloadMode, ModeSwitch, SourceDef, SourceKind};
 use crate::geo::TileId;
 use crate::map::decode::decode_tile;
+use crate::map::vector::decode_vector_tile;
 use crate::storage::mbtiles::Mbtiles;
 use anyhow::{anyhow, Context, Result};
 use crossbeam_channel::{Receiver, Sender};
@@ -170,7 +171,7 @@ impl Worker {
         if mode != DownloadMode::InternetOnly {
             if let Some(bytes) = self.cache(&def, idx)?.get_tile(tile)? {
                 let n = bytes.len();
-                return Ok((decode_tile(&bytes)?, false, n));
+                return Ok((decode_for_source(&def, &bytes, tile.z)?, false, n));
             }
         }
         if mode == DownloadMode::CacheOnly {
@@ -213,7 +214,7 @@ impl Worker {
             if attempt.bytes.is_empty() {
                 return Err(anyhow!("empty tile body from {safe_url}"));
             }
-            let image = decode_tile(&attempt.bytes)?;
+            let image = decode_for_source(&def, &attempt.bytes, tile.z)?;
             if mode != DownloadMode::InternetOnly {
                 self.cache(&def, idx)?.put_tile(tile, &attempt.bytes)?;
             }
@@ -276,7 +277,10 @@ impl Worker {
                     keys.google_version = mgr.get();
                 }
             }
-            SourceKind::Template { .. } | SourceKind::AquaMaps { .. } => {}
+            SourceKind::Template { .. }
+            | SourceKind::AquaMaps { .. }
+            | SourceKind::CMapHighZoom { .. }
+            | SourceKind::VectorMap { .. } => {}
         }
         keys
     }
@@ -292,5 +296,13 @@ impl Worker {
             self.caches.insert(idx, db);
         }
         Ok(&self.caches[&idx])
+    }
+}
+
+fn decode_for_source(def: &SourceDef, bytes: &[u8], zoom: u8) -> Result<ColorImage> {
+    if matches!(def.kind, SourceKind::VectorMap { .. }) {
+        decode_vector_tile(bytes, zoom)
+    } else {
+        decode_tile(bytes)
     }
 }

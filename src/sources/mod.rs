@@ -34,6 +34,16 @@ pub enum SourceKind {
         low_zoom_url: String,
         high_zoom_url: String,
     },
+    /// Experimental C-MAP high-zoom branch using a parent XYZ tile.
+    CMapHighZoom {
+        url: String,
+    },
+    /// Mapbox Vector Tile source with a global XYZ branch and a high-zoom TMS
+    /// branch, as used by the current Aqua/Terra viewers.
+    VectorMap {
+        low_zoom_url: String,
+        high_zoom_url: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -229,6 +239,50 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
             referer: Some(navionics::REFERER.into()),
             origin: Some(navionics::ORIGIN.into()),
             credit: "Navionics, a Garmin brand (experimental endpoint)".into(),
+        },
+        SourceDef {
+            id: "cmap_high_zoom_test".into(),
+            name: "C-MAP High Zoom (test)".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::CMapHighZoom {
+                url: "https://tiles.c-map.com/wmts/maxnp_noaa/webmercator/{z}/{x}/{y}.png".into(),
+            },
+            overlay: false,
+            max_zoom: 20,
+            referer: Some("https://www.c-map.com/chartexplorer".into()),
+            origin: None,
+            credit: "C-MAP / NOAA (experimental high-zoom source)".into(),
+        },
+        SourceDef {
+            id: "aqua_maps_pbf_test".into(),
+            name: "Aqua Maps (Vector data test)".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::VectorMap {
+                low_zoom_url: "https://open-maps.gec-it.com/pbf/aqua?z={z}&x={x}&y={y}".into(),
+                high_zoom_url: "https://open-maps.gec-it.com/pbf/aqua?z={z}&x={x}&y={y}".into(),
+            },
+            overlay: false,
+            max_zoom: 14,
+            referer: Some("https://www.globalterramaps.com/".into()),
+            origin: Some("https://www.globalterramaps.com".into()),
+            credit: "Aqua Maps / Global Terra Maps (experimental PBF renderer)".into(),
+        },
+        SourceDef {
+            id: "globalterra_pbf_test".into(),
+            name: "Global Terra (Vector data test)".into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: SourceKind::VectorMap {
+                low_zoom_url: "https://open-maps.gec-it.com/pbf/terra?z={z}&x={x}&y={y}".into(),
+                high_zoom_url: "https://open-maps.gec-it.com/pbf/terra?z={z}&x={x}&y={y}".into(),
+            },
+            overlay: false,
+            max_zoom: 14,
+            referer: Some("https://www.globalterramaps.com/".into()),
+            origin: Some("https://www.globalterramaps.com".into()),
+            credit: "Global Terra Maps (experimental PBF renderer)".into(),
         },
         SourceDef {
             id: "google_sat".into(),
