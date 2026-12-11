@@ -352,7 +352,8 @@ fn chart_rows(
         header.open(Some(true))
     };
     header.show(ui, |ui| {
-    for chart in matching {
+    let shown_total = matching.len();
+    for chart in matching.into_iter().take(100) {
         let needs = catalog::needs_download(chart, &state);
         let downloaded_epoch = state.get(&chart.number.to_lowercase()).copied().unwrap_or(0);
         let (status_text, status_color) = if downloaded_epoch == 0 {
@@ -389,6 +390,15 @@ fn chart_rows(
         }
     }
     ui.add_space(4.0);
+    if shown_total > 100 {
+        ui.label(
+            RichText::new(format!(
+                "Showing first 100 of {shown_total} matching charts — use the Filter box to narrow down."
+            ))
+            .small()
+            .weak(),
+        );
+    }
     });
     shown
 }

@@ -58,7 +58,8 @@ pub fn parse_catalog(text: &str) -> Result<Catalog> {
                 let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
                 if name == "Header" {
                     in_header = true;
-                } else if name == "chart" {
+                } else if name == "chart" || name == "cell" {
+                    // <cell> is the NOAA ENC product-catalog entry shape.
                     current = Some(CatalogChart::default());
                 }
                 field = name;
@@ -67,7 +68,7 @@ pub fn parse_catalog(text: &str) -> Result<Catalog> {
                 let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
                 if name == "Header" {
                     in_header = false;
-                } else if name == "chart" {
+                } else if name == "chart" || name == "cell" {
                     if let Some(chart) = current.take() {
                         if !chart.number.is_empty() && !chart.zip_url.is_empty() {
                             catalog.charts.push(chart);
@@ -88,8 +89,8 @@ pub fn parse_catalog(text: &str) -> Result<Catalog> {
                     }
                 } else if let Some(chart) = current.as_mut() {
                     match field.as_str() {
-                        "number" => chart.number = value,
-                        "title" => chart.title = value,
+                        "number" | "name" => chart.number = value,
+                        "title" | "lname" => chart.title = value,
                         "format" => chart.format = value,
                         "zipfile_location" => chart.zip_url = value,
                         "zipfile_datetime_iso8601" => chart.zip_datetime_iso = value,
@@ -242,6 +243,42 @@ pub fn download_chart(
     let tmp_zip = bsb_root.join(format!(".chartdl-{}.zip.tmp", chart.number.to_lowercase()));
     let mut outcome = DownloadOutcome::default();
     let result = (|| {
+        // Direct .mbtiles downloads (e.g. NOAA MBTiles catalogue) are a
+        // single file, not a zip: stream them straight to their name.
+        let url_path = chart.zip_url.split('?').next().unwrap_or("");
+        if url_path.to_lowercase().ends_with(".mbtiles") {
+            let client = reqwest::blocking::Client::builder()
+                .user_agent(crate::sources::user_agent())
+                .build()?;
+            let mut response = client
+                .get(&chart.zip_url)
+                .send()
+                .and_then(|r| r.error_for_status())
+                .with_context(|| format!("downloading {}", chart.zip_url))?;
+            let total = response.content_length();
+            let raw_name = url_path.rsplit('/').next().unwrap_or("chart.mbtiles");
+            let safe: String = raw_name
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' { c } else { '_' })
+                .collect();
+            let dest = bsb_root.join(if safe.to_lowercase().ends_with(".mbtiles") { safe } else { "chart.mbtiles".to_string() });
+            let mut file = std::fs::File::create(&dest)?;
+            let mut buf = [0u8; 64 * 1024];
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    bail!("download cancelled");
+                }
+                let n = response.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                file.write_all(&buf[..n])?;
+                outcome.bytes += n as u64;
+                progress(outcome.bytes, total);
+            }
+            outcome.extracted = 1;
+            return Ok(());
+        }
         let client = reqwest::blocking::Client::builder()
             .user_agent(crate::sources::user_agent())
             .build()?;
@@ -307,7 +344,7 @@ fn is_chart_file(path: &Path) -> bool {
             .and_then(|e| e.to_str())
             .map(str::to_lowercase)
             .as_deref(),
-        Some("kap" | "bsb" | "xml" | "dat" | "txt" | "pdf")
+        Some("kap" | "bsb" | "xml" | "dat" | "txt" | "pdf" | "000" | "031" | "mbtiles")
     )
 }
 
@@ -429,12 +466,15 @@ mod tests {
         let text = r#"<ChartCatalog><sections><section><name>ChartCatalogs</name><catalogs>
         <catalog><name>New Zealand RNC Nautical Charts</name><type>RNC</type><location>https://example.invalid/NZ_RNC_Catalog.xml</location><dir>{USERDATA}/RNC/NZ</dir></catalog>
         <catalog><name>All</name><type>ENC</type><location>https://example.invalid/ENCProdCat.xml</location><dir>{USERDATA}/ENC/US</dir></catalog>
+        <catalog><name>All GSHHG basemaps</name><type>GSHHG</type><location>https://example.invalid/GSHHG_Catalog.xml</location><dir>{USERDATA}/GSHHG</dir></catalog>
         </catalogs></section></sections></ChartCatalog>"#;
         let sources = parse_chart_sources(text);
-        assert_eq!(sources.len(), 1);
+        assert_eq!(sources.len(), 2);
         assert_eq!(sources[0].name, "New Zealand RNC Nautical Charts");
         assert_eq!(sources[0].dest_subdir, "NZ");
+        assert_eq!(sources[1].kind, "ENC");
         assert!(builtin_chart_sources().iter().any(|s| s.location.contains("NZ_RNC_Catalog")));
+        assert!(builtin_chart_sources().iter().any(|s| s.kind == "ENC"));
     }
 
     /// Builder release check (manual, needs network): every enabled

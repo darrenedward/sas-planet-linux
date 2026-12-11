@@ -40,8 +40,10 @@
     extraction to the downloader.
   - Peru RNC ships `.rar` archives — decide on RAR support (extraction
     library licensing/practicality) or find a zip source.
-  - Inland ENC catalogues (e.g. Brasil) are S-57 vector charts — needs
-    ENC rendering in the app before enabling.
+  - Inland ENC catalogues (e.g. Brasil) are not offered yet. Coastal
+    ENC catalogues (USA All + Coast Guard districts) ARE downloadable
+    into the shared chart folder for OpenCPN; rendering ENC (S-57) in
+    this app is the remaining work to display them here.
   - Argentina RNC is currently served from a web.archive.org snapshot —
     monitor for a restored direct source.
 

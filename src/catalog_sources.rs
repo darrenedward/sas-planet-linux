@@ -43,6 +43,16 @@ pub const DISABLED_CHART_SOURCES: &[(&str, &str, &str)] = &[
         "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_IENC_Catalog.xml",
         "S-57 ENC charts, not KAP; needs ENC support in the app",
     ),
+    (
+        "All GSHHG basemaps",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/GSHHG_Catalog.xml",
+        "catalogue ships .tar.xz shapefiles; downloader needs tar/xz support",
+    ),
+    (
+        "All OSM basemaps",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/OSMSHP_Catalog.xml",
+        "catalogue ships .tar.xz shapefiles; downloader needs tar/xz support",
+    ),
 ];
 
 fn is_disabled(location: &str) -> bool {
@@ -59,26 +69,42 @@ pub fn builtin_chart_sources() -> Vec<ChartSourceDef> {
     // ("Brasil RNC Nautical Charts", BR_RNC_Catalog.xml) — .tar.xz archives
     // ("Peru RNC Nautical Charts", PE_RNC_Catalog.xml) — .rar archives
     // ("US Pilot Charts", PILOT_Catalog.xml) — .tar.xz archives
-    // ("Brasil Inland ENC Charts", BR_IENC_Catalog.xml) — ENC, not KAP
+    // ("Brasil Inland ENC Charts", BR_IENC_Catalog.xml) — inland ENC
+    // ("All GSHHG basemaps" / "All OSM basemaps") — .tar.xz shapefiles
+    // Verified live 2026-12: RNC zips of KAP, NOAA ENC <cell> catalogues
+    // (zip of S-57 .000 cells), NOAA/GEBCO MBTiles catalogues.
     [
-        ("New Zealand RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NZ_RNC_Catalog.xml", ""),
-        ("Argentina RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/AR_RNC_Catalog.xml", "ARGENTINA"),
-        ("Belgium OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-be/OSM-raster-be-catalog.xml", "BE_OSMRASTER"),
-        ("Germany OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-de/OSM-raster-de-catalog.xml", "DE_OSMRASTER"),
-        ("The Netherlands OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-nl/OSM-raster-nl-catalog.xml", "NL_OSMRASTER"),
+        ("New Zealand RNC Nautical Charts", "RNC", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NZ_RNC_Catalog.xml", ""),
+        ("Argentina RNC Nautical Charts", "RNC", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/AR_RNC_Catalog.xml", "ARGENTINA"),
+        ("Belgium OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-be/OSM-raster-be-catalog.xml", "BE_OSMRASTER"),
+        ("Germany OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-de/OSM-raster-de-catalog.xml", "DE_OSMRASTER"),
+        ("The Netherlands OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-nl/OSM-raster-nl-catalog.xml", "NL_OSMRASTER"),
+        ("USA ENC Charts (All)", "ENC", "https://www.charts.noaa.gov/ENCs/ENCProdCat.xml", "ENC/US"),
+        ("USA ENC 01 CGD (New England)", "ENC", "https://www.charts.noaa.gov/ENCs/01CGD_ENCProdCat.xml", "ENC/US_CGD01"),
+        ("USA ENC 05 CGD", "ENC", "https://www.charts.noaa.gov/ENCs/05CGD_ENCProdCat.xml", "ENC/US_CGD05"),
+        ("USA ENC 07 CGD (Southeast)", "ENC", "https://www.charts.noaa.gov/ENCs/07CGD_ENCProdCat.xml", "ENC/US_CGD07"),
+        ("USA ENC 08 CGD (Gulf/Inland)", "ENC", "https://www.charts.noaa.gov/ENCs/08CGD_ENCProdCat.xml", "ENC/US_CGD08"),
+        ("USA ENC 09 CGD (Great Lakes)", "ENC", "https://www.charts.noaa.gov/ENCs/09CGD_ENCProdCat.xml", "ENC/US_CGD09"),
+        ("USA ENC 11 CGD (California)", "ENC", "https://www.charts.noaa.gov/ENCs/11CGD_ENCProdCat.xml", "ENC/US_CGD11"),
+        ("USA ENC 13 CGD (Pacific NW)", "ENC", "https://www.charts.noaa.gov/ENCs/13CGD_ENCProdCat.xml", "ENC/US_CGD13"),
+        ("USA ENC 14 CGD (Hawaii/Pacific)", "ENC", "https://www.charts.noaa.gov/ENCs/14CGD_ENCProdCat.xml", "ENC/US_CGD14"),
+        ("USA ENC 17 CGD (Alaska)", "ENC", "https://www.charts.noaa.gov/ENCs/17CGD_ENCProdCat.xml", "ENC/US_CGD17"),
+        ("NOAA MBTiles", "MBTiles", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NOAA_MBTiles_Catalog.xml", "NOAA"),
+        ("GEBCO shaded relief MBTiles", "MBTiles", "https://raw.githubusercontent.com/chartcatalogs/catalogs/refs/heads/master/GEBCO_MBTiles_Catalog.xml", "GEBCO"),
     ]
     .into_iter()
-    .map(|(name, location, dest_subdir)| ChartSourceDef {
+    .map(|(name, kind, location, dest_subdir)| ChartSourceDef {
         name: name.to_string(),
-        kind: "RNC".to_string(),
+        kind: kind.to_string(),
         location: location.to_string(),
         dest_subdir: dest_subdir.to_string(),
     })
     .collect()
 }
 
-/// Parse an OpenCPN `chart_sources.xml`, keeping only RNC/KAP sources
-/// (the only kind this downloader can consume).
+/// Parse an OpenCPN `chart_sources.xml`, keeping the kinds this
+/// downloader can consume: RNC (KAP zips), ENC (NOAA <cell> catalogues
+/// of S-57 zips), and MBTiles catalogues.
 pub fn parse_chart_sources(text: &str) -> Vec<ChartSourceDef> {
     let mut reader = Reader::from_str(text);
     reader.config_mut().trim_text(true);
@@ -103,11 +129,14 @@ pub fn parse_chart_sources(text: &str) -> Vec<ChartSourceDef> {
                 let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
                 if name == "catalog" {
                     if let Some(src) = current.take() {
-                        // Inland ENC catalogues are S-57 vector charts, not
-                        // KAP zips — never offer them to this downloader.
+                        // Inland ENC is not offered yet (see WISHLIST.md);
+                        // coastal ENC downloads to the shared folder are.
                         let inland_enc = src.name.contains("Inland ENC")
                             || src.location.contains("_IENC_");
-                        if src.kind.eq_ignore_ascii_case("RNC")
+                        let supported = src.kind.eq_ignore_ascii_case("RNC")
+                            || src.kind.eq_ignore_ascii_case("ENC")
+                            || src.kind.eq_ignore_ascii_case("MBTiles");
+                        if supported
                             && !src.location.is_empty()
                             && !inland_enc
                             && !is_disabled(&src.location)
@@ -171,9 +200,11 @@ pub fn system_chart_sources() -> Vec<ChartSourceDef> {
     Vec::new()
 }
 
-/// Built-in RNC sources merged with any found in an installed OpenCPN
+/// Built-in sources merged with any found in an installed OpenCPN
 /// plugin (deduplicated by catalogue URL). The NZ set downloads into the
-/// `BSB_ROOT` root; other sets get their own subfolder.
+/// `BSB_ROOT` root; other sets get their own subfolder. Redundant ENC
+/// subsets from the plugin list (per-state and per-region catalogues)
+/// are skipped — the All/CGD-district catalogues cover the same cells.
 pub fn chart_sources() -> Vec<ChartSourceDef> {
     static CACHE: std::sync::OnceLock<Vec<ChartSourceDef>> = std::sync::OnceLock::new();
     CACHE
@@ -183,9 +214,18 @@ pub fn chart_sources() -> Vec<ChartSourceDef> {
                 if merged.iter().any(|s| s.location == src.location) {
                     continue;
                 }
+                if src.kind.eq_ignore_ascii_case("ENC") {
+                    let is_all = src.name == "All";
+                    let is_cgd = src.name[..2.min(src.name.len())].chars().all(|c| c.is_ascii_digit());
+                    if !is_all && !is_cgd {
+                        continue;
+                    }
+                }
                 let mut src = src;
                 if src.dest_subdir == "NZ" {
                     src.dest_subdir = String::new();
+                } else if src.kind.eq_ignore_ascii_case("ENC") && !src.dest_subdir.is_empty() {
+                    src.dest_subdir = format!("ENC/{}", src.dest_subdir);
                 }
                 merged.push(src);
             }
