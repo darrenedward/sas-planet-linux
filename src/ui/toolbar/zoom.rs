@@ -8,23 +8,23 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
     let (rail_fill, rail_stroke, control_fill, control_stroke, control_text, track, handle) =
         if night {
             (
-                egui::Color32::from_rgb(28, 36, 50),
-                egui::Color32::from_rgb(80, 96, 120),
-                egui::Color32::from_rgb(32, 50, 72),
-                egui::Color32::from_rgb(108, 162, 224),
-                egui::Color32::from_rgb(231, 241, 255),
-                egui::Color32::from_rgb(65, 82, 105),
-                egui::Color32::from_rgb(132, 184, 242),
+                egui::Color32::from_rgb(16, 15, 14),
+                egui::Color32::from_rgb(52, 40, 36),
+                egui::Color32::from_rgb(28, 24, 22),
+                egui::Color32::from_rgb(150, 90, 64),
+                egui::Color32::from_rgb(231, 220, 210),
+                egui::Color32::from_rgb(44, 36, 32),
+                egui::Color32::from_rgb(160, 80, 52),
             )
         } else {
             (
-                egui::Color32::from_rgb(237, 241, 246),
-                egui::Color32::from_rgb(125, 140, 158),
-                egui::Color32::WHITE,
-                egui::Color32::from_rgb(50, 75, 105),
-                egui::Color32::from_rgb(12, 30, 52),
-                egui::Color32::from_rgb(190, 202, 216),
-                egui::Color32::from_rgb(35, 78, 120),
+                egui::Color32::from_rgb(24, 23, 21),
+                egui::Color32::from_rgb(74, 66, 58),
+                egui::Color32::from_rgb(44, 41, 37),
+                egui::Color32::from_rgb(150, 110, 70),
+                egui::Color32::from_rgb(235, 230, 220),
+                egui::Color32::from_rgb(64, 58, 50),
+                crate::ui::ACCENT,
             )
         };
     egui::SidePanel::left("zoom-rail")
