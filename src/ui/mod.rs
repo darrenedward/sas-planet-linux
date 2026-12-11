@@ -35,9 +35,10 @@ pub fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
     egui::Button::new(egui::RichText::new(text.into()).color(egui::Color32::WHITE)).fill(ACCENT)
 }
 
-/// Light warm theme for the day (layered warm-grey surfaces: off-white
-/// windows, tinted panels, tan cards, bright-white form fields, amber
-/// accent). Night mode drops to a dimmer, red-tinted dark variant.
+/// Light theme for the day built on a layered grey palette — Cultured
+/// #F8F8F8 windows, Gainsboro #DCDADB panels, American Silver #D1D1D1
+/// cards, Argent #C1BFC0 borders — with bright-white form fields and an
+/// amber accent. Night mode drops to a dimmer, red-tinted dark variant.
 pub fn apply_style(ctx: &egui::Context, night: bool) {
     let mut visuals = egui::Visuals::dark();
     if night {
@@ -53,16 +54,16 @@ pub fn apply_style(ctx: &egui::Context, night: bool) {
         visuals.widgets.active.bg_fill = egui::Color32::from_rgb(130, 62, 42);
     } else {
         visuals = egui::Visuals::light();
-        visuals.window_fill = egui::Color32::from_rgb(245, 244, 240);
-        visuals.panel_fill = egui::Color32::from_rgb(232, 230, 224);
-        visuals.faint_bg_color = egui::Color32::from_rgb(238, 234, 226);
-        visuals.extreme_bg_color = egui::Color32::from_rgb(255, 255, 252);
-        visuals.code_bg_color = egui::Color32::from_rgb(252, 251, 247);
-        visuals.window_stroke.color = egui::Color32::from_rgb(170, 160, 145);
+        visuals.window_fill = egui::Color32::from_rgb(248, 248, 248); // Cultured
+        visuals.panel_fill = egui::Color32::from_rgb(220, 218, 219); // Gainsboro
+        visuals.faint_bg_color = egui::Color32::from_rgb(209, 209, 209); // American Silver
+        visuals.extreme_bg_color = egui::Color32::WHITE;
+        visuals.code_bg_color = egui::Color32::WHITE;
+        visuals.window_stroke.color = egui::Color32::from_rgb(193, 191, 192); // Argent
         visuals.selection.bg_fill = ACCENT;
         visuals.hyperlink_color = ACCENT_DARK;
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(250, 249, 245);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(235, 220, 190);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(248, 248, 248);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(209, 209, 209);
         visuals.widgets.active.bg_fill = egui::Color32::from_rgb(217, 150, 70);
     }
     visuals.selection.stroke.color = egui::Color32::WHITE;

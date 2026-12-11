@@ -18,12 +18,12 @@ pub fn zoom_bar(ctx: &egui::Context, app: &mut App) {
             )
         } else {
             (
-                egui::Color32::from_rgb(232, 230, 224),
-                egui::Color32::from_rgb(170, 160, 145),
+                egui::Color32::from_rgb(220, 218, 219),
+                egui::Color32::from_rgb(193, 191, 192),
                 egui::Color32::WHITE,
                 egui::Color32::from_rgb(165, 90, 25),
                 egui::Color32::from_rgb(35, 32, 28),
-                egui::Color32::from_rgb(200, 195, 185),
+                egui::Color32::from_rgb(193, 191, 192),
                 crate::ui::ACCENT,
             )
         };

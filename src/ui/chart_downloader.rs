@@ -339,14 +339,19 @@ fn chart_rows(
         return 0;
     }
     let shown = matching.len();
-    ui.label(RichText::new(name).strong().size(15.0));
-    if cat.charts.len() > 1 {
-        ui.label(
-            RichText::new(format!("{} downloadable chart sets", cat.charts.len()))
-                .small()
-                .weak(),
-        );
-    }
+    let header_title = if cat.charts.len() > 1 {
+        format!("{name} \u{00b7} {} chart sets", cat.charts.len())
+    } else {
+        name.to_string()
+    };
+    let mut header = egui::CollapsingHeader::new(RichText::new(header_title).strong().size(15.0))
+        .id_salt(format!("catalogue-{dest_root:?}-{name}"));
+    header = if filter.trim().is_empty() {
+        header.default_open(false)
+    } else {
+        header.open(Some(true))
+    };
+    header.show(ui, |ui| {
     for chart in matching {
         let needs = catalog::needs_download(chart, &state);
         let downloaded_epoch = state.get(&chart.number.to_lowercase()).copied().unwrap_or(0);
@@ -384,6 +389,7 @@ fn chart_rows(
         }
     }
     ui.add_space(4.0);
+    });
     shown
 }
 
