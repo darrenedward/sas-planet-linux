@@ -95,7 +95,7 @@ fn section(ui: &mut egui::Ui, title: &str) {
     let color = if ui.visuals().dark_mode {
         crate::ui::ACCENT_BRIGHT
     } else {
-        crate::ui::ACCENT
+        crate::ui::ACCENT_DARK
     };
     ui.label(RichText::new(title).strong().size(16.0).color(color));
     ui.separator();

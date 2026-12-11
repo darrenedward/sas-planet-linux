@@ -26,7 +26,7 @@ pub fn first_run_window(ctx: &egui::Context, app: &mut App) {
                 RichText::new("Choose your starting map")
                     .strong()
                     .size(18.0)
-                    .color(crate::ui::ACCENT),
+                    .color(crate::ui::ACCENT_DARK),
             );
             ui.label("Nothing is shown from any provider until you choose — and you can change the map any time later in the Maps menu.");
             let has_packs = !app.cfg.packs.is_empty();

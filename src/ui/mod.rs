@@ -27,15 +27,17 @@ use eframe::egui;
 /// headings) over layered charcoal surfaces.
 pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(217, 119, 38);
 pub const ACCENT_BRIGHT: egui::Color32 = egui::Color32::from_rgb(245, 166, 62);
+/// Darker amber for text/headings on light backgrounds.
+pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(165, 90, 25);
 
 /// A filled primary action button (Download / Update / Continue / …).
 pub fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
     egui::Button::new(egui::RichText::new(text.into()).color(egui::Color32::WHITE)).fill(ACCENT)
 }
 
-/// Dark charcoal palette with amber accent (the app's default theme):
-/// layered warm-charcoal surfaces — deepest background, panels, raised
-/// cards. Night mode drops to a dimmer, red-tinted variant for helm use.
+/// Light warm theme for the day (layered warm-grey surfaces: off-white
+/// windows, tinted panels, tan cards, bright-white form fields, amber
+/// accent). Night mode drops to a dimmer, red-tinted dark variant.
 pub fn apply_style(ctx: &egui::Context, night: bool) {
     let mut visuals = egui::Visuals::dark();
     if night {
@@ -50,16 +52,18 @@ pub fn apply_style(ctx: &egui::Context, night: bool) {
         visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(44, 34, 30);
         visuals.widgets.active.bg_fill = egui::Color32::from_rgb(130, 62, 42);
     } else {
-        visuals.window_fill = egui::Color32::from_rgb(35, 33, 30);
-        visuals.panel_fill = egui::Color32::from_rgb(24, 23, 21);
-        visuals.faint_bg_color = egui::Color32::from_rgb(44, 41, 37);
-        visuals.extreme_bg_color = egui::Color32::from_rgb(18, 17, 15);
-        visuals.window_stroke.color = egui::Color32::from_rgb(74, 66, 58);
+        visuals = egui::Visuals::light();
+        visuals.window_fill = egui::Color32::from_rgb(245, 244, 240);
+        visuals.panel_fill = egui::Color32::from_rgb(232, 230, 224);
+        visuals.faint_bg_color = egui::Color32::from_rgb(238, 234, 226);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(255, 255, 252);
+        visuals.code_bg_color = egui::Color32::from_rgb(252, 251, 247);
+        visuals.window_stroke.color = egui::Color32::from_rgb(170, 160, 145);
         visuals.selection.bg_fill = ACCENT;
-        visuals.hyperlink_color = ACCENT_BRIGHT;
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(44, 41, 37);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(64, 52, 38);
-        visuals.widgets.active.bg_fill = ACCENT;
+        visuals.hyperlink_color = ACCENT_DARK;
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(250, 249, 245);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(235, 220, 190);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(217, 150, 70);
     }
     visuals.selection.stroke.color = egui::Color32::WHITE;
     ctx.set_visuals(visuals);
