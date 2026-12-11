@@ -46,8 +46,8 @@ impl Painter<'_> {
             (SourceKind::VectorMap { .. }, 6 | 7) => 5,
             _ => requested_zoom.min(source_def.max_zoom),
         };
-        let tiles = self.vp.visible_tiles(z, 64);
-        for tile in tiles {
+        let tiles = self.vp.visible_tile_cells(z, 64);
+        for (tile, wrap_k) in tiles {
             // Regional base maps have no tiles outside their coverage:
             // skip the request instead of painting their blank tile.
             if let Some(cov) = crate::sources::coverage::coverage_for(&source_def.id) {
@@ -57,7 +57,10 @@ impl Painter<'_> {
                 }
             }
             let key: TileKey = (source, tile);
-            let rect = self.vp.tile_rect(tile).translate(self.origin.to_vec2());
+            let rect = self
+                .vp
+                .tile_rect_wrapped(tile, wrap_k)
+                .translate(self.origin.to_vec2());
             if let Some(tex) = self.textures.get(&key) {
                 ui.painter().image(tex, rect, full_uv(), tint);
                 stats.drawn += 1;
