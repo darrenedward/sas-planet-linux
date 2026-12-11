@@ -66,7 +66,7 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
             .small()
             .weak(),
     );
-    if ui.button("Use this folder").clicked() {
+    if ui.add(crate::ui::primary_button("Use this folder")).clicked() {
         let input = app.forms.charts_dir_input.trim().to_string();
         if input.is_empty() {
             app.notice("Type a charts folder first (for example ~/Charts)");
@@ -92,7 +92,12 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
 
 fn section(ui: &mut egui::Ui, title: &str) {
     ui.add_space(10.0);
-    ui.label(RichText::new(title).strong().size(16.0));
+    let color = if ui.visuals().dark_mode {
+        crate::ui::ACCENT_BRIGHT
+    } else {
+        crate::ui::ACCENT
+    };
+    ui.label(RichText::new(title).strong().size(16.0).color(color));
     ui.separator();
 }
 
@@ -146,7 +151,7 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
 fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(app.chart_job.is_none(), egui::Button::new("Check for updates"))
+            .add_enabled(app.chart_job.is_none(), crate::ui::primary_button("Check for updates"))
             .clicked()
         {
             let bsb_root = bsb_root.clone();
@@ -297,7 +302,7 @@ fn chart_rows(
             ui.label(RichText::new(status_text).small().color(status_color));
             if needs {
                 let label = if downloaded_epoch == 0 { "Download" } else { "Update" };
-                if ui.add_enabled(!job_busy, egui::Button::new(label)).clicked() {
+                if ui.add_enabled(!job_busy, crate::ui::primary_button(label)).clicked() {
                     clicked = true;
                 }
             }

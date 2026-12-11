@@ -23,21 +23,39 @@ pub mod tracks_manager;
 
 use eframe::egui;
 
+/// Marine teal accent used across the UI (primary actions, selection,
+/// headings) so the app reads as a chartplotter, not a grey form.
+pub const ACCENT: egui::Color32 = egui::Color32::from_rgb(0, 116, 140);
+pub const ACCENT_BRIGHT: egui::Color32 = egui::Color32::from_rgb(64, 180, 205);
+
+/// A filled primary action button (Download / Update / Continue / …).
+pub fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
+    egui::Button::new(egui::RichText::new(text.into()).color(egui::Color32::WHITE)).fill(ACCENT)
+}
+
 /// SAS.Planet runs a light Windows theme; mirror it unless night mode is on.
 pub fn apply_style(ctx: &egui::Context, night: bool) {
     let mut visuals = if night {
         let mut v = egui::Visuals::dark();
-        v.window_fill = egui::Color32::from_rgb(20, 28, 40);
-        v.panel_fill = egui::Color32::from_rgb(28, 36, 50);
+        v.window_fill = egui::Color32::from_rgb(18, 32, 42);
+        v.panel_fill = egui::Color32::from_rgb(24, 42, 54);
+        v.selection.bg_fill = ACCENT_BRIGHT;
+        v.hyperlink_color = ACCENT_BRIGHT;
+        v.widgets.hovered.bg_fill = egui::Color32::from_rgb(30, 70, 85);
+        v.widgets.active.bg_fill = ACCENT;
         v
     } else {
         let mut v = egui::Visuals::light();
-        v.window_fill = egui::Color32::from_rgb(240, 240, 240);
-        v.panel_fill = egui::Color32::from_rgb(225, 225, 225);
-        v.window_stroke.color = egui::Color32::from_rgb(160, 160, 160);
+        v.window_fill = egui::Color32::from_rgb(243, 244, 242);
+        v.panel_fill = egui::Color32::from_rgb(227, 232, 230);
+        v.window_stroke.color = egui::Color32::from_rgb(140, 160, 160);
+        v.selection.bg_fill = ACCENT;
+        v.hyperlink_color = ACCENT;
+        v.widgets.hovered.bg_fill = egui::Color32::from_rgb(185, 222, 230);
+        v.widgets.active.bg_fill = egui::Color32::from_rgb(140, 200, 214);
+        v.widgets.inactive.bg_fill = egui::Color32::from_rgb(250, 250, 248);
         v
     };
-    visuals.selection.bg_fill = egui::Color32::from_rgb(51, 153, 255);
     visuals.selection.stroke.color = egui::Color32::WHITE;
     ctx.set_visuals(visuals);
     let mut style = (*ctx.style()).clone();

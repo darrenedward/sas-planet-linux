@@ -22,7 +22,13 @@ pub fn first_run_window(ctx: &egui::Context, app: &mut App) {
         .resizable(false)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
-            ui.label("Choose your starting map. Nothing is shown from any provider until you choose — and you can change the map any time later in the Maps menu.");
+            ui.label(
+                RichText::new("Choose your starting map")
+                    .strong()
+                    .size(18.0)
+                    .color(crate::ui::ACCENT),
+            );
+            ui.label("Nothing is shown from any provider until you choose — and you can change the map any time later in the Maps menu.");
             let has_packs = !app.cfg.packs.is_empty();
             ui.radio_value(&mut app.forms.first_run_choice, 0, "Free global satellite basemap (ESRI World Imagery)");
             ui.radio_value(&mut app.forms.first_run_choice, 1, "Free global street basemap (Bing Maps)");
@@ -41,7 +47,7 @@ pub fn first_run_window(ctx: &egui::Context, app: &mut App) {
                 "I understand and accept the above",
             );
             if ui
-                .add_enabled(app.forms.first_run_ack, egui::Button::new("Continue"))
+                .add_enabled(app.forms.first_run_ack, crate::ui::primary_button("Continue"))
                 .clicked()
             {
                 finish(app);
