@@ -12,9 +12,13 @@ use crate::map::selection::Bounds;
 /// Coverage bounds (west, south, east, north) for known regional sources.
 pub fn coverage_for(source_id: &str) -> Option<Bounds> {
     match source_id {
-        // GoMap.az island/coastal Azerbaijan coverage (whole country
-        // plus Caspian margin), padded slightly beyond land borders.
-        "GoMap_map" => Some(Bounds::new(44.5, 38.4, 50.6, 41.9)),
+        // GoMap.az is Azerbaijan's portal, but its tile service also
+        // serves real tiles across the South Caucasus and Turkey
+        // (grid-probed 2026-12: Tbilisi, Yerevan, Istanbul return real
+        // tiles; Tehran/Moscow/Napier return the blank placeholder).
+        // Bounds are the probed footprint, padded; blank tiles inside
+        // the rectangle (e.g. Caspian Sea) are harmless.
+        "GoMap_map" => Some(Bounds::new(26.0, 37.0, 54.0, 47.5)),
         _ => None,
     }
 }
@@ -40,6 +44,9 @@ mod tests {
     fn gomap_coverage_includes_baku_excludes_napier() {
         let cov = coverage_for("GoMap_map").unwrap();
         assert!(tile_intersects(&cov, tile_at(49.87, 40.41, 10))); // Baku
+        assert!(tile_intersects(&cov, tile_at(44.83, 41.72, 10))); // Tbilisi
+        assert!(tile_intersects(&cov, tile_at(28.97, 41.01, 10))); // Istanbul
+        assert!(!tile_intersects(&cov, tile_at(51.42, 35.69, 10))); // Tehran
         assert!(!tile_intersects(&cov, tile_at(176.9, -39.5, 10))); // Napier
         assert!(coverage_for("navionics").is_none());
     }
