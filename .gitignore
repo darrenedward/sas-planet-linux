@@ -3,6 +3,9 @@
 # Local tooling / design prototypes (not part of the app)
 .lavish/
 
+# Local agent workflow specs — kept on disk, never published
+.agent-os/
+
 # Secrets and local configuration — tokens come from the environment
 # (e.g. SAS_PLANET_NAVIONICS_MCV_TOKEN), never from committed files
 .env
