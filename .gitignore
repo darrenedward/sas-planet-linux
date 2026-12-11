@@ -20,7 +20,16 @@
 
 # Logs and generated/user data (chart packs are large user files, not source)
 *.log
-/*.sqlite
-/*.sqlite3
-/*.sqlite-journal
 *.mbtiles
+
+# Maps and chart data — never published (runtime maps live in the user's
+# SAS.Planet Maps folder / chart packs, outside this repo)
+*.zmp
+Maps/
+maps/
+
+# Databases (e.g. MBTiles/SQLite caches such as the renderer's cache DB)
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db
