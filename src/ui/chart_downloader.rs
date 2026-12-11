@@ -143,6 +143,10 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     if let Some((name, url)) = fetch_source {
         start_fetch(app, &name, &url);
     }
+    ui.label(RichText::new("Unavailable for now:").small().weak());
+    for (name, _, reason) in catalog::DISABLED_CHART_SOURCES {
+        ui.label(RichText::new(format!("{name} — {reason}")).small().weak());
+    }
     ui.separator();
     ui.label(RichText::new("Online catalogues").strong());
     let mut remove_idx: Option<usize> = None;

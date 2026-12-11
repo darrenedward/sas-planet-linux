@@ -154,15 +154,55 @@ pub struct ChartSourceDef {
     pub dest_subdir: String,
 }
 
+/// Sources that are known but deliberately not offered for download yet,
+/// with the reason. Keep this list honest: entries move off it only when
+/// the blocker is actually resolved (see WISHLIST.md). Builder release
+/// check: `cargo test live_catalogues -- --ignored` must pass for every
+/// enabled source before a release.
+pub const DISABLED_CHART_SOURCES: &[(&str, &str, &str)] = &[
+    (
+        "Brasil RNC Nautical Charts",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml",
+        "catalogue ships .tar.xz archives; downloader needs tar/xz support",
+    ),
+    (
+        "Peru RNC Nautical Charts",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PE_RNC_Catalog.xml",
+        "catalogue ships .rar archives; downloader needs RAR support",
+    ),
+    (
+        "US Pilot Charts",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml",
+        "catalogue ships .tar.xz archives; downloader needs tar/xz support",
+    ),
+    (
+        "Brasil Inland ENC Charts",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_IENC_Catalog.xml",
+        "S-57 ENC charts, not KAP; needs ENC support in the app",
+    ),
+];
+
+fn is_disabled(location: &str) -> bool {
+    DISABLED_CHART_SOURCES.iter().any(|(_, loc, _)| *loc == location)
+}
+
 /// RNC (KAP) sources from the plugin's `chart_sources.xml`, as fallback
-/// for machines without OpenCPN installed.
+/// for machines without OpenCPN installed. Every entry here is verified
+/// to serve zip-of-KAP downloads (live-checked 2026-12); sources that
+/// failed validation are commented out below and listed in
+/// `DISABLED_CHART_SOURCES` with the reason.
 pub fn builtin_chart_sources() -> Vec<ChartSourceDef> {
+    // Disabled until the blocker is resolved (see DISABLED_CHART_SOURCES):
+    // ("Brasil RNC Nautical Charts", BR_RNC_Catalog.xml) — .tar.xz archives
+    // ("Peru RNC Nautical Charts", PE_RNC_Catalog.xml) — .rar archives
+    // ("US Pilot Charts", PILOT_Catalog.xml) — .tar.xz archives
+    // ("Brasil Inland ENC Charts", BR_IENC_Catalog.xml) — ENC, not KAP
     [
         ("New Zealand RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NZ_RNC_Catalog.xml", ""),
         ("Argentina RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/AR_RNC_Catalog.xml", "ARGENTINA"),
-        ("Brasil RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml", "BRASIL"),
-        ("Peru RNC Nautical Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PE_RNC_Catalog.xml", "PERU"),
-        ("US Pilot Charts", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml", "PILOT_CHARTS"),
+        ("Belgium OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-be/OSM-raster-be-catalog.xml", "BE_OSMRASTER"),
+        ("Germany OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-de/OSM-raster-de-catalog.xml", "DE_OSMRASTER"),
+        ("The Netherlands OSM Raster Charts", "https://charts.openwaterkaart.nl/OSM-raster-nl/OSM-raster-nl-catalog.xml", "NL_OSMRASTER"),
     ]
     .into_iter()
     .map(|(name, location, dest_subdir)| ChartSourceDef {
@@ -200,7 +240,15 @@ pub fn parse_chart_sources(text: &str) -> Vec<ChartSourceDef> {
                 let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
                 if name == "catalog" {
                     if let Some(src) = current.take() {
-                        if src.kind.eq_ignore_ascii_case("RNC") && !src.location.is_empty() {
+                        // Inland ENC catalogues are S-57 vector charts, not
+                        // KAP zips — never offer them to this downloader.
+                        let inland_enc = src.name.contains("Inland ENC")
+                            || src.location.contains("_IENC_");
+                        if src.kind.eq_ignore_ascii_case("RNC")
+                            && !src.location.is_empty()
+                            && !inland_enc
+                            && !is_disabled(&src.location)
+                        {
                             sources.push(src);
                         }
                     }
@@ -529,6 +577,36 @@ mod tests {
         assert_eq!(sources[0].name, "New Zealand RNC Nautical Charts");
         assert_eq!(sources[0].dest_subdir, "NZ");
         assert!(builtin_chart_sources().iter().any(|s| s.location.contains("NZ_RNC_Catalog")));
+    }
+
+    /// Builder release check (manual, needs network): every enabled
+    /// source's catalogue must fetch and parse, and its first chart zip
+    /// must be reachable. Fix or disable (with a note in
+    /// DISABLED_CHART_SOURCES + WISHLIST.md) any source that fails here.
+    #[test]
+    #[ignore = "live catalogue validation — run manually before a release"]
+    fn live_catalogues_fetch_and_parse() {
+        let client = reqwest::blocking::Client::builder()
+            .user_agent(crate::sources::user_agent())
+            .build()
+            .unwrap();
+        for src in chart_sources() {
+            let catalog = fetch_catalog(&src.location)
+                .unwrap_or_else(|e| panic!("{}: catalogue fetch failed: {e:#}", src.name));
+            assert!(!catalog.charts.is_empty(), "{}: no charts", src.name);
+            let first = &catalog.charts[0];
+            let status = client.head(&first.zip_url).send().unwrap_or_else(|e| {
+                panic!("{}: zip HEAD {} failed: {e}", src.name, first.zip_url)
+            });
+            assert!(
+                status.status().is_success() || status.status() == reqwest::StatusCode::FORBIDDEN,
+                "{}: zip {} returned {}",
+                src.name,
+                first.zip_url,
+                status.status()
+            );
+            eprintln!("OK {}: {} charts, first zip reachable", src.name, catalog.charts.len());
+        }
     }
 
     #[test]

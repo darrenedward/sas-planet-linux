@@ -73,6 +73,22 @@ Please include:
 Feature requests: describe the problem you want to solve, how the original
 SAS.Planet handles it (if applicable), and any workaround you currently use.
 
+## Maintainers: chart catalogue release check
+
+The built-in official-chart catalogues (`src/catalog.rs`) are data the
+project must keep correct: users should be able to pick a source and have
+the download simply work. Before each release, run the live validation:
+
+```bash
+cargo test live_catalogues -- --ignored
+```
+
+It fetches every enabled catalogue and checks its first chart zip is
+reachable. If a source fails, fix its entry; if it cannot be fixed yet,
+disable it in `DISABLED_CHART_SOURCES` with the reason and add a note to
+`WISHLIST.md` describing the work needed. Never ship a source that fails
+validation as if it were downloadable.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the
