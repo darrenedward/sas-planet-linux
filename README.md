@@ -108,7 +108,10 @@ selection-file import, cache-management mutations, cached-tile map controls,
 projection selection, map/version cycling, animated/inertial movement,
 navigation extras, sun/moon calculators, and search controls.
 
-Some map sources are experimental. In particular, the included vector chart
+Some map sources from the original catalogue are temporarily disabled:
+a live audit found their tile services no longer respond, and they are
+being repaired one by one (see [WISHLIST.md](WISHLIST.md)). Other map
+sources are experimental. In particular, the included vector chart
 sources use a simplified renderer: they do not yet reproduce the full styling
 of the original viewers, so chart appearance and labelling are approximate.
 Existing toolbar groups can be shown or hidden from **View ▸ Toolbars**.

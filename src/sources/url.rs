@@ -280,6 +280,7 @@ pub fn templates_from_dir(dir: &Path) -> (Vec<SourceDef>, usize) {
     found.sort_by_key(|s| (s.group.to_lowercase(), s.name.to_lowercase(), s.id.clone()));
     let mut ids = HashSet::new();
     found.retain(|s| ids.insert(s.id.clone()));
+    found.retain(|s| !super::is_disabled_source(&s.id));
     (found, skipped)
 }
 

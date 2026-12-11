@@ -1,5 +1,6 @@
 mod app;
 mod catalog;
+mod catalog_sources;
 mod config;
 mod geo;
 mod gps;

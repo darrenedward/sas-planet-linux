@@ -1,5 +1,25 @@
 # Wishlist
 
+- [ ] **Map source repairs (live-audited 2026-12):** 67 of 112 sources
+  (built-in + `.zmp` catalogue) failed a live tile check and are disabled
+  in `src/sources/disabled.rs` until repaired. Re-run the audit any time
+  with `cargo test live_sources -- --ignored --nocapture` (set
+  `SAS_PLANET_MAPS_DIR` to include `.zmp` sources); re-enable a source
+  only when it passes. Failure groups to work through:
+  - Tile host unreachable (44 sources) — hosts appear defunct; research
+    replacement endpoints or retire the sources.
+  - HTTP 404 (11) — endpoints moved or retired; find current URLs.
+  - HTTP 403 (3) — likely bot protection; investigate required headers.
+  - HTTP 410 Gone (3) — services retired; retire or find successors.
+  - HTTP 500 (2) and a redirect loop (1) — server-side breakage; monitor
+    or find replacements.
+  - Non-image responses (2) — endpoints return an error page instead of
+    a tile (possibly scripted-source translation issues); investigate.
+  - Expired embedded token (1) — Yandex tracks token from the original
+    definition no longer works; needs a fresh token source or retirement.
+  Also fixed from the same audit: the Global Terra DEM test source only
+  serves tiles at zoom <= 5, so its `max_zoom` was corrected from 18 to 5.
+
 - [ ] **Official-chart catalogue coverage (builder-maintained):** The
   downloader ships only catalogues verified to serve zip-of-KAP downloads
   (NZ, Argentina, Belgium/Germany/Netherlands OSM raster). Before every

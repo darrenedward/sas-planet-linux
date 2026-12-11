@@ -1,5 +1,8 @@
+pub mod disabled;
 pub mod downloader;
 pub mod google;
+#[cfg(test)]
+mod live_check;
 pub mod marine;
 pub mod navionics;
 pub mod navionics_mcv;
@@ -67,6 +70,8 @@ const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, lik
 pub fn user_agent() -> &'static str {
     UA
 }
+
+pub use disabled::is_disabled_source;
 
 /// SAS.Planet's Source menu: Cache / Internet / Internet && Cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -403,6 +408,7 @@ pub fn builtin_sources(nav: NavionicsOptions) -> Vec<SourceDef> {
         ),
     ];
     v.extend(builtin_overlays());
+    v.retain(|s| !is_disabled_source(&s.id));
     v
 }
 
@@ -442,7 +448,9 @@ pub fn builtin_overlays() -> Vec<SourceDef> {
             "Global Terra",
             "https://open-maps.gec-it.com/dem?z={z}&x={x}&y={y}",
             true,
-            18,
+            // Verified live: DEM tiles exist only at low zooms (z<=5);
+            // z>=6 returns 404.
+            5,
             "Global Terra Maps",
         )
         .with_referer("https://www.globalterramaps.com/")
