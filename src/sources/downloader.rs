@@ -168,6 +168,12 @@ impl Worker {
     fn fetch(&mut self, idx: usize, tile: TileId) -> Result<(ColorImage, bool, usize)> {
         let def = self.shared.sources[idx].clone();
         let mode = self.shared.mode.get();
+        if mode == DownloadMode::LocalOnly {
+            // Local packs are consulted by the painter before any
+            // request is made; reaching the downloader means no pack
+            // tile exists, and neither cache nor internet may be used.
+            return Err(anyhow!("not in local packs (Source menu is set to Local only)"));
+        }
         if mode != DownloadMode::InternetOnly {
             if let Some(bytes) = self.cache(&def, idx)?.get_tile(tile)? {
                 let n = bytes.len();

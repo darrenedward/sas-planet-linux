@@ -231,6 +231,9 @@ impl App {
                 self.open_mark_at(position);
             }
         }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F5)) {
+            self.set_download_mode(crate::sources::DownloadMode::LocalOnly);
+        }
         for (key, mode) in [
             (egui::Key::F5, crate::sources::DownloadMode::CacheOnly),
             (egui::Key::F6, crate::sources::DownloadMode::InternetOnly),
@@ -244,6 +247,7 @@ impl App {
             }
         }
         for (key, mode) in [
+            (egui::Key::L, crate::sources::DownloadMode::LocalOnly),
             (egui::Key::C, crate::sources::DownloadMode::CacheOnly),
             (egui::Key::I, crate::sources::DownloadMode::InternetOnly),
             (egui::Key::B, crate::sources::DownloadMode::CacheAndInternet),

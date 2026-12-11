@@ -2,7 +2,7 @@ use super::decode::decode_tile;
 use super::textures::{TextureCache, TileKey};
 use super::viewport::Viewport;
 use crate::app::loader::Loader;
-use crate::sources::{SourceDef, SourceKind};
+use crate::sources::{DownloadMode, SourceDef, SourceKind};
 use crate::storage::PackSet;
 use eframe::egui::{pos2, Color32, Pos2, Rect, Ui};
 use std::collections::HashSet;
@@ -33,6 +33,8 @@ pub struct Painter<'a> {
     pub lower_zoom_fallback: bool,
     /// Ask for missing tiles (off while painting the overview).
     pub request_missing: bool,
+    /// Source-menu mode: Internet-only bypasses local packs entirely.
+    pub mode: DownloadMode,
     /// Screen position of the viewport's top-left corner (panels offset it).
     pub origin: Pos2,
 }
@@ -66,7 +68,7 @@ impl Painter<'_> {
                 stats.drawn += 1;
                 continue;
             }
-            if self.load_from_pack(ui, key, rect, tint) {
+            if self.mode != DownloadMode::InternetOnly && self.load_from_pack(ui, key, rect, tint) {
                 stats.drawn += 1;
                 continue;
             }

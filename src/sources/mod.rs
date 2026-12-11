@@ -89,9 +89,14 @@ pub fn group_override(id: &str) -> Option<&'static str> {
 
 pub use disabled::is_disabled_source;
 
-/// SAS.Planet's Source menu: Cache / Internet / Internet && Cache.
+/// Source menu: Local (imported packs only) | Cache (packs + download
+/// cache) | Internet (live only) | Internet & Cache (packs → cache →
+/// internet, filling gaps online). SAS.Planet's original three modes,
+/// with Local split out so imported packs are distinguishable from the
+/// app's own download cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DownloadMode {
+    LocalOnly,
     CacheOnly,
     InternetOnly,
     #[default]
@@ -101,6 +106,7 @@ pub enum DownloadMode {
 impl DownloadMode {
     pub fn from_id(id: &str) -> Self {
         match id {
+            "local" => DownloadMode::LocalOnly,
             "cache" => DownloadMode::CacheOnly,
             "internet" => DownloadMode::InternetOnly,
             _ => DownloadMode::CacheAndInternet,
@@ -109,6 +115,7 @@ impl DownloadMode {
 
     pub fn id(&self) -> &'static str {
         match self {
+            DownloadMode::LocalOnly => "local",
             DownloadMode::CacheOnly => "cache",
             DownloadMode::InternetOnly => "internet",
             DownloadMode::CacheAndInternet => "cache_internet",
@@ -117,6 +124,7 @@ impl DownloadMode {
 
     pub fn label(&self) -> &'static str {
         match self {
+            DownloadMode::LocalOnly => "Local",
             DownloadMode::CacheOnly => "Cache",
             DownloadMode::InternetOnly => "Internet",
             DownloadMode::CacheAndInternet => "Internet & Cache",
@@ -133,6 +141,7 @@ impl ModeSwitch {
         match self.0.load(Ordering::Relaxed) {
             1 => DownloadMode::CacheOnly,
             2 => DownloadMode::InternetOnly,
+            3 => DownloadMode::LocalOnly,
             _ => DownloadMode::CacheAndInternet,
         }
     }
@@ -141,6 +150,7 @@ impl ModeSwitch {
         let v = match mode {
             DownloadMode::CacheOnly => 1,
             DownloadMode::InternetOnly => 2,
+            DownloadMode::LocalOnly => 3,
             DownloadMode::CacheAndInternet => 0,
         };
         self.0.store(v, Ordering::Relaxed);

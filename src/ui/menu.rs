@@ -273,6 +273,7 @@ fn source(ui: &mut Ui, app: &mut App) {
     egui::menu::menu_button(ui, "Source", |ui| {
         let current = DownloadMode::from_id(&app.cfg.ui.download_mode);
         for (id, label) in [
+            ("local", "Local\tAlt+L"),
             ("cache", "Cache\tAlt+C"),
             ("internet", "Internet\tAlt+I"),
             ("cache_internet", "Internet & Cache\tAlt+B"),

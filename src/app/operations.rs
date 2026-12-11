@@ -4,6 +4,32 @@ use crate::sources::DownloadMode;
 use crate::storage::export::ExportRequest;
 use std::time::Duration;
 
+/// Suggest the chart type (source id) for an MBTiles file from its name,
+/// e.g. `Napier.Navionics Marine Charts.Z10-Z24.mbtiles` -> `navionics`.
+/// Matches whole dot-separated segments against source names/ids, then
+/// falls back to a substring search (longest matching name wins).
+pub fn suggest_offline_source(sources: &[SourceDef], path: &std::path::Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?;
+    fn name_of(s: &SourceDef) -> &str {
+        s.name.split(" (").next().unwrap_or(&s.name).trim()
+    }
+    for segment in stem.split('.') {
+        let segment = segment.trim();
+        if let Some(s) = sources
+            .iter()
+            .find(|s| segment.eq_ignore_ascii_case(&s.id) || segment.eq_ignore_ascii_case(name_of(s)))
+        {
+            return Some(s.id.clone());
+        }
+    }
+    let lower = stem.to_lowercase();
+    sources
+        .iter()
+        .filter(|s| lower.contains(&name_of(s).to_lowercase()))
+        .max_by_key(|s| name_of(s).len())
+        .map(|s| s.id.clone())
+}
+
 impl App {
     pub fn notice(&mut self, msg: impl Into<String>) {
         self.notice = Some((msg.into(), Instant::now()));
@@ -199,8 +225,29 @@ impl App {
         self.set_selection(sel);
     }
 
-    pub fn open_offline_map(&mut self, path: &str, source_id: &str) {
+    /// Import an offline MBTiles pack under a chart type (source).
+    /// Saved to config so it is still there next start. When that source
+    /// is selected as the base map, tiles inside the pack's coverage are
+    /// painted from this file instead of the internet.
+    pub fn open_offline_map(&mut self, path: &str, source_id: &str) -> bool {
         let path = crate::config::expand_tilde(path);
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        if ext == "kap" || ext == "bsb" {
+            self.notice(
+                "KAP charts are official raster charts, not MBTiles packs. \
+                 Download them with Operations > Download Official Charts, \
+                 then use the Charts tab — rendering them in the app is the next step.",
+            );
+            return false;
+        }
+        if ext == "pmtiles" {
+            self.notice("PMTiles import is not supported yet; convert the file to MBTiles first.");
+            return false;
+        }
         match self.packs.add(source_id, &path) {
             Ok(()) => {
                 let label = path
@@ -210,9 +257,33 @@ impl App {
                     .to_owned();
                 self.pack_infos.push(PackInfo { label, zoom: None });
                 self.not_in_packs.clear();
-                self.notice(format!("Opened {} as {}", path.display(), source_id));
+                // Persist so the import survives a restart.
+                let stored = path.to_string_lossy().to_string();
+                if !self
+                    .cfg
+                    .packs
+                    .iter()
+                    .any(|p| p.source == source_id && p.path.to_string_lossy() == stored)
+                {
+                    self.cfg.packs.push(crate::config::PackConfig {
+                        path: path.clone(),
+                        source: source_id.to_string(),
+                    });
+                    if let Err(e) = self.cfg.save() {
+                        self.notice(format!(
+                            "Opened {} as {source_id} (could not save settings: {e:#})",
+                            path.display()
+                        ));
+                        return true;
+                    }
+                }
+                self.notice(format!("Imported {} as {}", path.display(), source_id));
+                true
             }
-            Err(e) => self.notice(format!("Could not open {}: {e:#}", path.display())),
+            Err(e) => {
+                self.notice(format!("Could not open {}: {e:#}", path.display()));
+                false
+            }
         }
     }
 
@@ -223,9 +294,16 @@ impl App {
             self.notice("No selection to download");
             return;
         };
-        if self.download_mode() == DownloadMode::CacheOnly {
-            self.notice("Source is set to Cache only; switch to Internet && Cache to download");
-            return;
+        match self.download_mode() {
+            DownloadMode::CacheOnly => {
+                self.notice("Source is set to Cache only; switch to Internet && Cache to download");
+                return;
+            }
+            DownloadMode::LocalOnly => {
+                self.notice("Source is set to Local only; switch to Internet && Cache to download");
+                return;
+            }
+            _ => {}
         }
         if self.forms.zooms.is_empty() {
             self.notice("Select at least one zoom level");
@@ -484,6 +562,53 @@ mod gps_connect_tests {
         assert_eq!(
             resolve_connect(&cfg, None, Some(4800)),
             (Some("/dev/ttyUSB1".into()), Some(4800))
+        );
+    }
+}
+
+#[cfg(test)]
+mod suggest_tests {
+    use super::*;
+
+    fn source(id: &str, name: &str) -> SourceDef {
+        SourceDef {
+            id: id.into(),
+            name: name.into(),
+            group: "Marine maps".into(),
+            hotkey: None,
+            kind: crate::sources::SourceKind::Template {
+                url: "https://example.invalid/{z}/{x}/{y}.png".into(),
+            },
+            overlay: false,
+            max_zoom: 18,
+            referer: None,
+            origin: None,
+            credit: String::new(),
+        }
+    }
+
+    #[test]
+    fn suggest_matches_filename_segments_to_source_names() {
+        let sources = vec![
+            source("navionics", "Navionics Marine Charts"),
+            source("navionics_sonar", "Navionics SonarChart"),
+            source("C-Map_Basic", "C-Map_Basic (https://example.invalid)"),
+        ];
+        assert_eq!(
+            suggest_offline_source(&sources, std::path::Path::new("Napier.Navionics Marine Charts.Z10-Z24.mbtiles")),
+            Some("navionics".to_string())
+        );
+        assert_eq!(
+            suggest_offline_source(&sources, std::path::Path::new("Cook Strait.Navionics SonarChart.Z12-Z22.mbtiles")),
+            Some("navionics_sonar".to_string())
+        );
+        assert_eq!(
+            suggest_offline_source(&sources, std::path::Path::new("C-Map_Basic.h55.mbtiles")),
+            Some("C-Map_Basic".to_string())
+        );
+        assert_eq!(
+            suggest_offline_source(&sources, std::path::Path::new("mystery.mbtiles")),
+            None
         );
     }
 }

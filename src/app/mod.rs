@@ -4,6 +4,8 @@ pub mod loader;
 pub mod marks;
 pub mod navigation;
 mod operations;
+
+pub use operations::suggest_offline_source;
 pub mod poi_search;
 pub mod region_job;
 mod route_draft;
@@ -100,6 +102,7 @@ pub struct Forms {
     pub export_dir: String,
     pub offline_path: String,
     pub offline_source: String,
+    pub offline_preview: String,
     pub charts_dir_input: String,
     pub catalog_name_input: String,
     pub catalog_url_input: String,

@@ -45,6 +45,7 @@ impl eframe::App for App {
                 let opacity = self.cfg.ui.opacity;
                 let base = self.base;
                 let fallback = self.cfg.ui.lower_zoom_fallback;
+                let mode = self.download_mode();
                 let mut painter = Painter {
                     vp: &self.viewport,
                     sources: &self.sources,
@@ -54,6 +55,7 @@ impl eframe::App for App {
                     not_in_packs: &mut self.not_in_packs,
                     lower_zoom_fallback: fallback,
                     request_missing: true,
+                    mode,
                     origin: rect.min,
                 };
                 self.stats = painter.paint_layer(ui, base, tint);

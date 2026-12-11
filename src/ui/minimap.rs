@@ -33,6 +33,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                     };
                     let base = app.base;
                     let fallback = app.cfg.ui.lower_zoom_fallback;
+                    let mode = app.download_mode();
                     let mut painter = Painter {
                         vp: &mini,
                         sources: &app.sources,
@@ -42,6 +43,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                         not_in_packs: &mut app.not_in_packs,
                         lower_zoom_fallback: fallback,
                         request_missing: true,
+                        mode,
                         origin: rect.min,
                     };
                     painter.paint_layer(ui, base, egui::Color32::WHITE);

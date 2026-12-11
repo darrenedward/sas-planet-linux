@@ -296,24 +296,81 @@ fn by_coordinates(ctx: &egui::Context, app: &mut App) {
     }
 }
 
+/// Inspect the chosen file, show what was found, and suggest its chart
+/// type from the file name when possible.
+fn check_offline_file(app: &mut App) {
+    let path = crate::config::expand_tilde(&app.forms.offline_path);
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if ext == "kap" || ext == "bsb" {
+        app.forms.offline_preview = "This is a KAP raster chart, not an MBTiles pack. KAP charts are downloaded with Operations > Download Official Charts and rendered in a later step.".to_string();
+        return;
+    }
+    if ext == "pmtiles" {
+        app.forms.offline_preview = "PMTiles import is not supported yet; convert the file to MBTiles first.".to_string();
+        return;
+    }
+    match crate::storage::mbtiles::Mbtiles::open(&path, false) {
+        Ok(db) => {
+            let meta = db.metadata().unwrap_or_default();
+            let zooms = db
+                .zoom_range()
+                .ok()
+                .flatten()
+                .map(|(a, b)| format!("zooms {a}–{b}"))
+                .unwrap_or_else(|| "unknown zooms".to_string());
+            let bounds = meta
+                .get("bounds")
+                .map(|b| format!("bounds {b}"))
+                .unwrap_or_default();
+            let format = meta.get("format").cloned().unwrap_or_else(|| "tiles".to_string());
+            let mut preview = format!("Found {format} tiles · {zooms} {bounds}");
+            if let Some(id) = crate::app::suggest_offline_source(&app.sources, &path) {
+                let name = app
+                    .sources
+                    .iter()
+                    .find(|s| s.id == id)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_else(|| id.clone());
+                preview.push_str(&format!("\nSuggested chart type: {name}"));
+                app.forms.offline_source = id;
+            }
+            app.forms.offline_preview = preview;
+        }
+        Err(e) => {
+            app.forms.offline_preview = format!("Could not read {}: {e:#}", path.display());
+        }
+    }
+}
+
 fn open_offline(ctx: &egui::Context, app: &mut App) {
     if !app.win.open_offline {
         return;
     }
     let mut open = true;
-    egui::Window::new("Open Offline Map")
+    egui::Window::new("Import Offline Chart")
         .id(egui::Id::new("open-offline"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.label("View an MBTiles file as if it were downloaded cache. This is for checking a chart; the app normally works from its own cache.");
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.label("Import an MBTiles chart pack as an offline chart type. Choose the file, check it, then confirm its chart type (e.g. Navionics, C-MAP). It is saved in your settings — when you select that chart type as your base map, areas covered by the file are shown from the file instead of the internet.");
             ui.horizontal(|ui| {
                 ui.label("File");
                 ui.add(egui::TextEdit::singleline(&mut app.forms.offline_path).desired_width(420.0));
+                if ui.button("Check file").clicked() {
+                    check_offline_file(app);
+                }
             });
+            if !app.forms.offline_preview.is_empty() {
+                ui.label(RichText::new(app.forms.offline_preview.clone()).small());
+            }
             ui.horizontal(|ui| {
-                ui.label("Treat as");
+                ui.label("Chart type");
                 let current = app.sources.iter().find(|s| s.id == app.forms.offline_source).map(|s| s.name.clone()).unwrap_or_default();
                 egui::ComboBox::from_id_salt("offline-source").selected_text(current).show_ui(ui, |ui| {
                     for s in app.sources.iter().filter(|s| !s.overlay) {
@@ -322,16 +379,22 @@ fn open_offline(ctx: &egui::Context, app: &mut App) {
                         }
                     }
                 });
-                if ui.button("Open").clicked() {
+                if ui.button("Import chart").clicked() {
                     let path = app.forms.offline_path.clone();
                     let source = app.forms.offline_source.clone();
-                    app.open_offline_map(&path, &source);
-                    app.win.open_offline = false;
+                    if app.open_offline_map(&path, &source) {
+                        app.win.open_offline = false;
+                    }
                 }
                 if ui.button("Cancel").clicked() {
                     app.win.open_offline = false;
                 }
             });
+            ui.label(
+                RichText::new("KAP files are official raster charts (not MBTiles): get them with Operations > Download Official Charts — rendering them in the app is the next step.")
+                    .small()
+                    .weak(),
+            );
         });
     if !open {
         app.win.open_offline = false;
