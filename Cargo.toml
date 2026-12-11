@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Linux chart viewer and tile downloader for SAS.Planet map sources (Navionics, ESRI, OpenSeaMap)"
-repository = "https://github.com/sasgis/sas.planet.src"
+repository = "https://github.com/darrenedward/sas-planet-linux"
 
 [dependencies]
 anyhow = "1"
