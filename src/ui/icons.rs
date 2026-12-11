@@ -10,6 +10,10 @@ pub enum Icon {
     Sensor,
     Compass,
     Ruler,
+    Folder,
+    Refresh,
+    Download,
+    Check,
 }
 
 pub struct IconButtonProxy {
@@ -17,6 +21,7 @@ pub struct IconButtonProxy {
     label: String,
     selected: bool,
     min_width: f32,
+    enabled: bool,
 }
 
 impl IconButtonProxy {
@@ -26,7 +31,13 @@ impl IconButtonProxy {
             label: label.into(),
             selected,
             min_width,
+            enabled: true,
         }
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
     }
 }
 
@@ -46,7 +57,8 @@ impl Widget for IconButtonProxy {
             .x;
         let height = ui.spacing().interact_size.y.max(25.0);
         let width = self.min_width.max(text_width + 34.0);
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+        let sense = if self.enabled { Sense::click() } else { Sense::hover() };
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
 
         if ui.is_rect_visible(rect) {
             let widget = if self.selected {
@@ -73,18 +85,23 @@ impl Widget for IconButtonProxy {
                 Pos2::new(rect.left() + 15.0, rect.center().y),
                 Vec2::new(16.0, 16.0),
             );
-            paint(
-                ui.painter(),
-                self.icon,
-                icon_rect,
-                accent_color(ui.visuals().dark_mode, self.icon),
-            );
+            let icon_color = accent_color(ui.visuals().dark_mode, self.icon);
+            let icon_color = if self.enabled {
+                icon_color
+            } else {
+                icon_color.gamma_multiply(0.45)
+            };
+            paint(ui.painter(), self.icon, icon_rect, icon_color);
             ui.painter().text(
                 Pos2::new(icon_rect.right() + 5.0, rect.center().y),
                 Align2::LEFT_CENTER,
                 self.label,
                 font,
-                text_color,
+                if self.enabled {
+                    text_color
+                } else {
+                    text_color.gamma_multiply(0.55)
+                },
             );
         }
         response
@@ -102,6 +119,10 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
             Icon::Sensor => Color32::from_rgb(215, 145, 255),
             Icon::Compass => Color32::from_rgb(255, 170, 105),
             Icon::Ruler => Color32::from_rgb(255, 205, 120),
+            Icon::Folder => Color32::from_rgb(255, 205, 120),
+            Icon::Refresh => Color32::from_rgb(255, 170, 105),
+            Icon::Download => Color32::from_rgb(255, 205, 120),
+            Icon::Check => Color32::from_rgb(105, 225, 145),
         }
     } else {
         match icon {
@@ -113,6 +134,10 @@ fn accent_color(dark_mode: bool, icon: Icon) -> Color32 {
             Icon::Sensor => Color32::from_rgb(115, 57, 155),
             Icon::Compass => Color32::from_rgb(176, 83, 25),
             Icon::Ruler => Color32::from_rgb(170, 105, 0),
+            Icon::Folder => Color32::from_rgb(170, 105, 0),
+            Icon::Refresh => Color32::from_rgb(176, 83, 25),
+            Icon::Download => Color32::from_rgb(170, 105, 0),
+            Icon::Check => Color32::from_rgb(24, 132, 75),
         }
     }
 }
@@ -177,6 +202,23 @@ fn paint(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color32) {
             line(&[(11.0, 9.5), (9.5, 11.0)]);
             line(&[(14.0, 12.5), (12.5, 14.0)]);
             line(&[(17.0, 15.5), (15.5, 17.0)]);
+        }
+        Icon::Folder => {
+            line(&[(4.0, 5.0), (9.5, 5.0), (11.5, 8.0), (20.0, 8.0), (20.0, 19.0), (4.0, 19.0), (4.0, 5.0)]);
+        }
+        Icon::Refresh => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.36, stroke);
+            // Arrowheads at top-right and bottom-left of the circle.
+            line(&[(14.5, 2.5), (20.5, 2.5), (20.5, 8.5), (14.5, 2.5)]);
+            line(&[(9.5, 21.5), (3.5, 21.5), (3.5, 15.5), (9.5, 21.5)]);
+        }
+        Icon::Download => {
+            painter.line_segment([point(12.0, 3.0), point(12.0, 15.0)], stroke);
+            line(&[(6.5, 10.5), (12.0, 16.0), (17.5, 10.5)]);
+            line(&[(4.0, 16.0), (4.0, 20.0), (20.0, 20.0), (20.0, 16.0)]);
+        }
+        Icon::Check => {
+            line(&[(4.0, 12.5), (9.5, 18.0), (20.0, 6.0)]);
         }
     }
 }

@@ -30,26 +30,9 @@ pub const ACCENT_BRIGHT: egui::Color32 = egui::Color32::from_rgb(245, 166, 62);
 /// Darker amber for text/headings on light backgrounds.
 pub const ACCENT_DARK: egui::Color32 = egui::Color32::from_rgb(165, 90, 25);
 
-/// Primary action button in the toolbar style: pale amber-tinted surface
-/// with an amber stroke and amber text (not a solid block of colour).
-pub fn primary_button(text: impl Into<String>, dark: bool) -> egui::Button<'static> {
-    let (fill, stroke, txt) = if dark {
-        (
-            egui::Color32::from_rgb(58, 44, 30),
-            ACCENT_BRIGHT,
-            ACCENT_BRIGHT,
-        )
-    } else {
-        (
-            egui::Color32::from_rgb(246, 232, 208),
-            ACCENT_DARK,
-            ACCENT_DARK,
-        )
-    };
-    egui::Button::new(egui::RichText::new(text.into()).strong().color(txt))
-        .fill(fill)
-        .stroke(egui::Stroke::new(1.0, stroke))
-}
+/// Primary actions use `icons::IconButtonProxy` (the GPS-toolbar button
+/// style: standard button surface, coloured icon, normal text) — see
+/// `ui::icons` for the Folder/Refresh/Download/Check icons.
 
 /// Light theme for the day built on a layered grey palette — Cultured
 /// #F8F8F8 windows, Gainsboro #DCDADB panels, American Silver #D1D1D1

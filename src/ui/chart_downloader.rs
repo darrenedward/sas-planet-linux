@@ -66,7 +66,15 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
             .small()
             .weak(),
     );
-    if ui.add(crate::ui::primary_button("Use this folder", ui.visuals().dark_mode)).clicked() {
+    if ui
+        .add(crate::ui::icons::IconButtonProxy::new(
+            crate::ui::icons::Icon::Folder,
+            "Use this folder",
+            false,
+            0.0,
+        ))
+        .clicked()
+    {
         let input = app.forms.charts_dir_input.trim().to_string();
         if input.is_empty() {
             app.notice("Type a charts folder first (for example ~/Charts)");
@@ -112,7 +120,15 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Charts folder").strong());
-                if ui.button("Change…").clicked() {
+                if ui
+                    .add(crate::ui::icons::IconButtonProxy::new(
+                        crate::ui::icons::Icon::Folder,
+                        "Browse…",
+                        false,
+                        0.0,
+                    ))
+                    .clicked()
+                {
                     change_clicked = true;
                 }
             });
@@ -191,7 +207,16 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
 fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(app.chart_job.is_none(), crate::ui::primary_button("Check for updates", ui.visuals().dark_mode))
+            .add(
+                crate::ui::icons::IconButtonProxy::new(
+                    crate::ui::icons::Icon::Refresh,
+                    "Update maps",
+                    false,
+                    0.0,
+                )
+                .enabled(app.chart_job.is_none()),
+            )
+            .on_hover_text("Check publisher catalogues for newer chart editions")
             .clicked()
         {
             let bsb_root = bsb_root.clone();
@@ -377,8 +402,18 @@ fn chart_rows(
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(status_text).small().color(status_color));
                     if needs {
-                        let label = if downloaded_epoch == 0 { "Download" } else { "Update" };
-                        if ui.add_enabled(!job_busy, crate::ui::primary_button(label, ui.visuals().dark_mode)).clicked() {
+                        let (label, icon) = if downloaded_epoch == 0 {
+                            ("Download", crate::ui::icons::Icon::Download)
+                        } else {
+                            ("Update", crate::ui::icons::Icon::Refresh)
+                        };
+                        if ui
+                            .add(
+                                crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
+                                    .enabled(!job_busy),
+                            )
+                            .clicked()
+                        {
                             clicked = true;
                         }
                     }
