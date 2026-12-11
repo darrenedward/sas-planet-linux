@@ -6,7 +6,7 @@
 //! downloaded set serves both apps.
 
 use crate::app::App;
-use crate::catalog::{self, Catalog};
+use crate::catalog::{self, Catalog, CatalogChart};
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 use crate::ui::chart_jobs::{poll_job, rebuild_local_catalogs, start_fetch, start_download};
@@ -168,6 +168,17 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
         }
     });
     ui.separator();
+    ui.horizontal(|ui| {
+        ui.label("Filter");
+        ui.add(
+            egui::TextEdit::singleline(&mut app.forms.catalog_filter)
+                .desired_width(300.0)
+                .hint_text("chart number or name…"),
+        );
+        if !app.forms.catalog_filter.is_empty() && ui.button("Clear").clicked() {
+            app.forms.catalog_filter.clear();
+        }
+    });
 
     let views: Vec<(String, String, Catalog)> = app.catalog_views.clone();
     if app.forms.chart_downloader_tab == 0 {
@@ -197,12 +208,13 @@ fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(St
     if local.is_empty() {
         ui.label("No chart catalogues found in BSB_ROOT yet. Switch to the Download tab to fetch charts from a publisher.");
     }
+    let filter = app.forms.catalog_filter.clone();
     for (key, name, cat) in &local {
         let dest = PathBuf::from(key)
             .parent()
             .map(PathBuf::from)
             .unwrap_or_else(|| bsb_root.clone());
-        chart_rows(ui, app, name, cat, &dest);
+        chart_rows(ui, app, name, cat, &dest, &filter);
     }
 }
 
@@ -294,11 +306,19 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
     let remote: Vec<_> = views.iter().filter(|(key, _, _)| key.starts_with("http")).collect();
     if !remote.is_empty() {
         section(ui, "Fetched catalogues");
+        let filter = app.forms.catalog_filter.clone();
         for (key, name, cat) in &remote {
             let dest_root = dest_for_catalog(key, bsb_root);
-            chart_rows(ui, app, name, cat, &dest_root);
+            chart_rows(ui, app, name, cat, &dest_root, &filter);
         }
     }
+}
+
+fn chart_matches(chart: &CatalogChart, filter: &str) -> bool {
+    let needle = filter.trim().to_lowercase();
+    needle.is_empty()
+        || chart.number.to_lowercase().contains(&needle)
+        || chart.title.to_lowercase().contains(&needle)
 }
 
 fn chart_rows(
@@ -307,8 +327,18 @@ fn chart_rows(
     name: &str,
     cat: &Catalog,
     dest_root: &PathBuf,
-) {
+    filter: &str,
+) -> usize {
     let state = catalog::read_state(&dest_root.join("chartdldr_pi.dat"));
+    let matching: Vec<&CatalogChart> = cat
+        .charts
+        .iter()
+        .filter(|c| chart_matches(c, filter))
+        .collect();
+    if matching.is_empty() {
+        return 0;
+    }
+    let shown = matching.len();
     ui.label(RichText::new(name).strong().size(15.0));
     if cat.charts.len() > 1 {
         ui.label(
@@ -317,15 +347,15 @@ fn chart_rows(
                 .weak(),
         );
     }
-    for chart in &cat.charts {
+    for chart in matching {
         let needs = catalog::needs_download(chart, &state);
         let downloaded_epoch = state.get(&chart.number.to_lowercase()).copied().unwrap_or(0);
         let (status_text, status_color) = if downloaded_epoch == 0 {
             ("Not downloaded".to_string(), egui::Color32::from_rgb(90, 130, 170))
         } else if needs {
-            (format!("Update available · {}", chart.zip_datetime_iso), egui::Color32::from_rgb(200, 130, 30))
+            (format!("Update available \u{00b7} {}", chart.zip_datetime_iso), egui::Color32::from_rgb(200, 130, 30))
         } else {
-            (format!("Up to date · {}", chart.zip_datetime_iso), egui::Color32::from_rgb(70, 160, 80))
+            (format!("Up to date \u{00b7} {}", chart.zip_datetime_iso), egui::Color32::from_rgb(70, 160, 80))
         };
         let title = if chart.title.is_empty() {
             chart.number.clone()
@@ -354,6 +384,7 @@ fn chart_rows(
         }
     }
     ui.add_space(4.0);
+    shown
 }
 
 /// Download folder for a fetched catalogue: the source's own subfolder
@@ -408,5 +439,23 @@ fn job_progress(ui: &mut egui::Ui, app: &mut App) {
     });
     if let Some(fraction) = fraction {
         ui.add(egui::ProgressBar::new(fraction).show_percentage());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filter_matches_number_and_title_case_insensitively() {
+        let chart = CatalogChart {
+            number: "H-130".into(),
+            title: "Delta del Paraná".into(),
+            ..Default::default()
+        };
+        assert!(chart_matches(&chart, ""));
+        assert!(chart_matches(&chart, "h-130"));
+        assert!(chart_matches(&chart, "PARANÁ"));
+        assert!(!chart_matches(&chart, "wellington"));
     }
 }

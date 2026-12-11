@@ -110,6 +110,7 @@ pub struct Forms {
     pub catalog_rescan: bool,
     /// 0 = Charts (installed), 1 = Download (browse sources).
     pub chart_downloader_tab: usize,
+    pub catalog_filter: String,
     pub first_run_choice: usize,
     pub first_run_ack: bool,
     pub import_path: String,
