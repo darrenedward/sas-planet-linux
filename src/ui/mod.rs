@@ -1,3 +1,4 @@
+pub mod chart_downloader;
 pub mod compass;
 pub mod dialogs;
 pub mod gps_panel;

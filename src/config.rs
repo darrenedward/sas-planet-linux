@@ -12,6 +12,9 @@ pub struct Config {
     pub gps: GpsConfig,
     pub ui: UiConfig,
     pub packs: Vec<PackConfig>,
+    /// Official-chart catalogues (per country/provider) the built-in
+    /// downloader can fetch KAP charts from.
+    pub chart_catalogs: Vec<CatalogConfig>,
     /// Legacy named viewport presets, retained only to read existing configs.
     pub favorites: Vec<Favorite>,
     #[serde(alias = "placemarks")]
@@ -35,6 +38,10 @@ pub struct General {
     pub maps_dir: Option<String>,
     /// Where Selection Manager exports MBTiles charts for OpenCPN.
     pub export_dir: String,
+    /// User-chosen charts library folder (parent of `BSB_ROOT/` downloads).
+    /// `None` until the user picks one in the chart downloader, which
+    /// keeps the downloader locked until a folder is explicitly selected.
+    pub library_dir: Option<String>,
     /// Optional user-provided GeoJSON file with offline searchable places.
     pub poi_geojson_path: Option<String>,
 }
@@ -49,6 +56,7 @@ impl Default for General {
             workers: 3,
             maps_dir: None,
             export_dir: "~/Charts".into(),
+            library_dir: None,
             poi_geojson_path: None,
         }
     }
@@ -189,6 +197,13 @@ impl Default for UiConfig {
     }
 }
 
+/// A remote official-chart catalogue the user added to the downloader.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CatalogConfig {
+    pub name: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackConfig {
     pub path: PathBuf,
@@ -309,6 +324,17 @@ impl Config {
 
     pub fn maps_dir(&self) -> Option<PathBuf> {
         self.general.maps_dir.as_deref().map(expand_tilde)
+    }
+
+    /// The user-selected charts library folder, if one has been chosen.
+    pub fn library_dir(&self) -> Option<PathBuf> {
+        self.general.library_dir.as_deref().map(expand_tilde)
+    }
+
+    /// `BSB_ROOT/` inside the library folder: official KAP downloads land
+    /// here in the same layout OpenCPN's chart downloader uses.
+    pub fn bsb_root(&self) -> Option<PathBuf> {
+        self.library_dir().map(|d| d.join("BSB_ROOT"))
     }
 
     /// Where GPS logs go.

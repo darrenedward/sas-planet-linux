@@ -54,6 +54,16 @@ fn operations(ui: &mut Ui, app: &mut App) {
             app.win.open_offline = true;
             ui.close_menu();
         }
+        if ui.button("Download Official Charts (KAP)...").clicked() {
+            if app.forms.charts_dir_input.is_empty() {
+                app.forms.charts_dir_input =
+                    crate::config::expand_tilde(&app.cfg.general.export_dir)
+                        .to_string_lossy()
+                        .to_string();
+            }
+            app.win.chart_downloader = true;
+            ui.close_menu();
+        }
         ui.separator();
         if ui.button("Go to...\tCtrl+G").clicked() {
             app.win.go_to = true;

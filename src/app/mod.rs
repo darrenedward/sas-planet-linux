@@ -54,6 +54,7 @@ pub struct Windows {
     pub selection_manager: bool,
     pub by_coordinates: bool,
     pub open_offline: bool,
+    pub chart_downloader: bool,
     pub import: bool,
     pub export_gpx: bool,
     pub routes: bool,
@@ -99,6 +100,10 @@ pub struct Forms {
     pub export_dir: String,
     pub offline_path: String,
     pub offline_source: String,
+    pub charts_dir_input: String,
+    pub catalog_name_input: String,
+    pub catalog_url_input: String,
+    pub catalog_rescan: bool,
     pub import_path: String,
     pub import_routes_only: bool,
     pub import_as_layer: bool,
@@ -126,6 +131,31 @@ pub struct Forms {
     pub mark_category: String,
     pub mark_symbol: String,
     pub mark_edit_index: Option<usize>,
+}
+
+/// A chart-catalogue fetch/download running on its own thread.
+pub struct ChartJobState {
+    pub label: String,
+    pub text: String,
+    pub fraction: Option<f32>,
+    pub done: bool,
+    pub error: Option<String>,
+    pub catalog: Option<(String, crate::catalog::Catalog)>,
+    pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ChartJobState {
+    pub fn new(label: &str) -> Self {
+        Self {
+            label: label.to_string(),
+            text: String::new(),
+            fraction: None,
+            done: false,
+            error: None,
+            catalog: None,
+            cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+    }
 }
 
 /// An MBTiles export running on its own thread.
@@ -180,6 +210,11 @@ pub struct App {
     pub job: Option<RegionJob>,
     pub export: Option<ExportState>,
     pub export_result: Option<Result<PathBuf, String>>,
+    pub chart_job: Option<std::sync::Arc<std::sync::Mutex<ChartJobState>>>,
+    /// Parsed catalogues: `(key, display name, catalogue)` where key is a
+    /// local file path or a remote URL, for `catalog_cache_key` invalidation.
+    pub catalog_views: Vec<(String, String, crate::catalog::Catalog)>,
+    pub catalog_cache_key: Option<PathBuf>,
     last_persist: Instant,
 }
 
@@ -350,6 +385,9 @@ impl App {
             job: None,
             export: None,
             export_result: None,
+            chart_job: None,
+            catalog_views: Vec::new(),
+            catalog_cache_key: None,
             last_persist: Instant::now(),
         })
     }
