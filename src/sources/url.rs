@@ -441,9 +441,9 @@ mod tests {
     #[test]
     #[test]
     fn waze_and_gomaps_have_their_own_map_groups() {
-        assert_eq!(super::group_override("waze"), Some("Waze Maps"));
-        assert_eq!(super::group_override("GoMap_map"), Some("GoMaps"));
-        assert_eq!(super::group_override("google_sat"), None);
+        assert_eq!(crate::sources::group_override("waze"), Some("Waze Maps"));
+        assert_eq!(crate::sources::group_override("GoMap_map"), Some("GoMaps"));
+        assert_eq!(crate::sources::group_override("google_sat"), None);
     }
 
     #[test]
