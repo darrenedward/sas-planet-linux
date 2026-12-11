@@ -228,7 +228,7 @@ pub fn download_chart(
                 bail!("download cancelled");
             }
             let mut entry = archive.by_index(i)?;
-            let Some(rel) = entry.enclosed_name() else {
+            let Some(rel) = safe_entry_path(entry.name()) else {
                 outcome.skipped += 1;
                 continue;
             };
