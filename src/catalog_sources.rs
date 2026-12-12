@@ -24,6 +24,11 @@ pub struct ChartSourceDef {
 /// enabled source before a release.
 pub const DISABLED_CHART_SOURCES: &[(&str, &str, &str)] = &[
     (
+        "Peru RNC Nautical Charts",
+        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PE_RNC_Catalog.xml",
+        "dropped — ships .rar archives (no practical pure-Rust RAR support); niche coverage",
+    ),
+    (
         "Brasil Inland ENC Charts",
         "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_IENC_Catalog.xml",
         "S-57 ENC charts, not KAP; needs ENC support in the app",
@@ -249,9 +254,10 @@ fn redundant_enc_subset(src: &ChartSourceDef) -> bool {
         return false;
     }
     let is_all = src.name == "All" || src.name.contains("(All)");
-    let is_cgd = src.name[..2.min(src.name.len())]
-        .chars()
-        .all(|c| c.is_ascii_digit());
+    let is_cgd = src.name.contains(" CGD")
+        || src.name[..2.min(src.name.len())]
+            .chars()
+            .all(|c| c.is_ascii_digit());
     !is_all && !is_cgd
 }
 
