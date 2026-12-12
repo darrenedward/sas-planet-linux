@@ -14,9 +14,11 @@ use std::path::{Path, PathBuf};
 
 const BATCH_SCRIPT: &str = r#"
 import sys, os, json
-from osgeo import gdal
+from osgeo import gdal, osr
 gdal.UseExceptions()
 root, prefix, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
+clon = float(sys.argv[4]) if len(sys.argv) > 4 else None
+clat = float(sys.argv[5]) if len(sys.argv) > 5 else None
 os.makedirs(outdir, exist_ok=True)
 def fnv(s):
     h = 1469598103934665603
@@ -32,6 +34,27 @@ for dp, _, fns in os.walk(root):
         if f.lower().endswith('.kap') and pfx == prefix.upper():
             files.append(os.path.join(dp, f))
 files.sort()
+if clon is not None:
+    # Decode centre-first so the charts around the viewport appear in
+    # seconds; the rest pre-warm in angular-distance order.
+    def _dist(path):
+        try:
+            _ds = gdal.Open(path)
+            _gt = _ds.GetGeoTransform()
+            _cx = _gt[0] + (_ds.RasterXSize / 2) * _gt[1] + (_ds.RasterYSize / 2) * _gt[2]
+            _cy = _gt[3] + (_ds.RasterXSize / 2) * _gt[4] + (_ds.RasterYSize / 2) * _gt[5]
+            _s = osr.SpatialReference(_ds.GetProjection())
+            _s.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+            _g = _s.CloneGeogCS()
+            _g.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+            _ct = osr.CoordinateTransformation(_s, _g)
+            _lon, _lat = _ct.TransformPoint(_cx, _cy)[:2]
+            _ds = None
+            _dx = ((_lon - clon + 540) % 360) - 180
+            return _dx * _dx + (_lat - clat) * (_lat - clat)
+        except Exception:
+            return 1e18
+    files.sort(key=_dist)
 for path in files:
     st = os.stat(path)
     key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v5")
@@ -46,7 +69,7 @@ for path in files:
     w = gdal.Warp('', ds, dstSRS='EPSG:3857', format='MEM')
     if w is None:
         continue
-    tmp_png = png + '.tmp'
+    tmp_png = png + '.tmp' + str(os.getpid())
     gdal.Translate(tmp_png, w, format='PNG')
     os.rename(tmp_png, png)
     gt = w.GetGeoTransform()
@@ -107,9 +130,9 @@ for path in files:
                 meta["ply3857"] = _ply3857
     except Exception:
         pass
-    with open(js + '.tmp', 'w') as fh:
+    with open(js + '.tmp' + str(os.getpid()), 'w') as fh:
         json.dump(meta, fh)
-    os.rename(js + '.tmp', js)
+    os.rename(js + '.tmp' + str(os.getpid()), js)
     ds = None
     w = None
 "#;
@@ -293,6 +316,31 @@ impl KapRenderCache {
                 let key = kap_cache_key(&path);
                 let Some(cache_dir) = kap_cache_dir() else { continue };
                 let png = cache_dir.join(format!("{key}.png"));
+                if !png.exists() {
+                    // On-demand decode for a visible chart whose PNG the
+                    // background batch has not produced yet (same script,
+                    // scoped to the chart's folder/prefix).
+                    let _ = std::fs::create_dir_all(&cache_dir);
+                    let script = cache_dir.join("batch_convert.py");
+                    let tmp_script = script.with_extension("py.tmp");
+                    if std::fs::write(&tmp_script, BATCH_SCRIPT).is_ok() {
+                        let _ = std::fs::rename(&tmp_script, &script);
+                    }
+                    if let Some(parent) = path.parent() {
+                        let stem = path
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or_default();
+                        let _ = std::process::Command::new("python3")
+                            .arg(&script)
+                            .arg(parent)
+                            .arg(alpha_prefix(stem))
+                            .arg(&cache_dir)
+                            .stdout(std::process::Stdio::null())
+                            .stderr(std::process::Stdio::null())
+                            .status();
+                    }
+                }
                 let Ok(decoded) = image::open(&png) else { continue };
                 let decoded = if decoded.width() > 8192 || decoded.height() > 8192 {
                     decoded.resize(8192, 8192, image::imageops::FilterType::Triangle)
@@ -346,14 +394,36 @@ impl KapRenderCache {
         self.sets
             .entry(prefix.to_string())
             .or_insert_with(|| {
-                collect_kap_files(root)
+                let mut files: Vec<PathBuf> = collect_kap_files(root)
                     .into_iter()
                     .filter(|p| {
                         p.file_stem()
                             .and_then(|s| s.to_str())
                             .is_some_and(|stem| alpha_prefix(stem) == prefix)
                     })
-                    .collect()
+                    .collect();
+                // Dedupe identical copies (e.g. a nested BSB_ROOT/BSB_ROOT
+                // duplicate tree): keep the shallowest path per
+                // (stem, size, mtime) so decode work is not doubled and
+                // the same chart is not drawn twice.
+                files.sort_by_key(|p| p.components().count());
+                let mut seen = std::collections::HashSet::new();
+                files.retain(|p| {
+                    let stem = p
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or_default()
+                        .to_uppercase();
+                    let meta = std::fs::metadata(p).ok();
+                    let len = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+                    let mtime = meta
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    seen.insert((stem, len, mtime))
+                });
+                files
             })
             .clone()
     }
@@ -434,7 +504,7 @@ impl KapRenderCache {
         Some(geom)
     }
 
-    fn ensure_index(&mut self, root: &Path, prefix: &str, cache_dir: &Path) {
+    fn ensure_index(&mut self, root: &Path, prefix: &str, cache_dir: &Path, centre: (f64, f64)) {
         if !self.started.insert(prefix.to_string()) {
             return;
         }
@@ -459,6 +529,8 @@ impl KapRenderCache {
                 .arg(&root)
                 .arg(&prefix)
                 .arg(&cache_dir)
+                .arg(centre.0.to_string())
+                .arg(centre.1.to_string())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();
@@ -584,7 +656,12 @@ pub fn paint_kap_layer(
     tint: eframe::egui::Color32,
 ) -> usize {
     let Some(cache_dir) = kap_cache_dir() else { return 0 };
-    painter.kap_cache.ensure_index(root, prefix, &cache_dir);
+    painter.kap_cache.ensure_index(
+        root,
+        prefix,
+        &cache_dir,
+        (painter.vp.center.lon, painter.vp.center.lat),
+    );
     painter.kap_cache.drain_decoded();
     let charts = painter.kap_cache.charts_for(root, prefix);
     // Viewport extent in EPSG:3857 metres (unwrapped, from the centre).
