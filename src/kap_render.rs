@@ -253,43 +253,70 @@ struct KapGeom {
     ply: Vec<((f64, f64), (f32, f32))>,
 }
 
-/// OpenCPN quilt inclusion, expressed in zoom levels. In
-/// `Quilt::BuildChartStack` (quilt.cpp) a chart joins the quilt while
-/// its zoom factor (display ppm / native ppm) stays above 0.2 — i.e.
-/// display-scale denominator D <= 5x native scale S — with two
-/// extensions: the smallest-scale chart is extended x24 on the
-/// zoom-out side (`GetNomScaleMin` x24 for KAP), and charts in the
-/// centre stack (containing the viewport centre) are included down
-/// to zoom factor 0.004 (ratio 250). No zoom-in limit: smaller-scale
-/// charts always fill the gaps/notches left by finer ones. The
-/// reference-chart range (S/4..S, overlap-extended x2) picks which
-/// chart is the reference; it does not hide fill charts.
-/// `zoom` is the fractional viewport zoom; `native` is this chart's
-/// native zoom (display denominator == native scale there).
-pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool, contains_centre: bool) -> bool {
-    let ratio = 2f32.powf(native as f32 - zoom); // D / S
-    let max_ratio = if contains_centre {
-        250.0
-    } else if is_smallest {
-        24.0 * 1.05
-    } else {
-        5.0 * 1.05
-    };
-    ratio <= max_ratio
+/// OpenCPN reference-chart scale ranges (`AdjustRefOnZoom` in
+/// quilt.cpp), in zoom-ratio terms (ratio = display denominator /
+/// chart denominator = 2^(native - zoom), mod = 1 at the default
+/// raster zoom modifier of 0):
+/// - nominal range (0.25, 1] — zoom in at most 2 levels past native,
+///   zoom out to native;
+/// - finest chart on screen: unlimited zoom-in (range max set to 1);
+/// - coarsest chart on screen: zoom-out extended x24;
+/// - overlap extension: each chart's zoom-out bound extended toward
+///   the next coarser chart's zoom-in bound, capped at x2.
+/// `natives_desc` is the candidate native zooms sorted finest first.
+fn kap_scale_ranges(natives_desc: &[u8]) -> Vec<(f32, f32)> {
+    let mut ranges: Vec<(f32, f32)> = natives_desc.iter().map(|_| (0.25, 1.0)).collect();
+    if ranges.is_empty() {
+        return ranges;
+    }
+    ranges[0].0 = 0.0; // finest: unlimited overzoom
+    let last = ranges.len() - 1;
+    ranges[last].1 *= 24.0; // coarsest: x24 zoom-out (KAP)
+    for i in 0..last {
+        let bound = 2f32.powf(natives_desc[i] as f32 - natives_desc[i + 1] as f32) / 4.0;
+        ranges[i].1 = ranges[i].1.max((2.0 * ranges[i].1).min(bound));
+    }
+    ranges
 }
 
-/// Ray-casting point-in-polygon test in EPSG:3857 xy space.
-fn point_in_polygon(poly: &[(f64, f64)], x: f64, y: f64) -> bool {
-    let mut inside = false;
-    let n = poly.len();
-    for i in 0..n {
-        let (x1, y1) = poly[i];
-        let (x2, y2) = poly[(i + 1) % n];
-        if (y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 {
-            inside = !inside;
+/// Reference-chart selection as in OpenCPN: the finest chart whose
+/// scale range contains the display scale. When no range contains it
+/// (the "gap" between tiers, where OpenCPN keeps the previous
+/// reference thanks to zoom hysteresis), fall back to the coarsest
+/// chart already zoomed out beyond its range — the tier a user
+/// zooming out from fine detail would still be looking at.
+pub fn kap_reference_native(natives_desc: &[u8], zoom: f32) -> Option<u8> {
+    if natives_desc.is_empty() {
+        return None;
+    }
+    let ranges = kap_scale_ranges(natives_desc);
+    for (i, &n) in natives_desc.iter().enumerate() {
+        let ratio = 2f32.powf(n as f32 - zoom);
+        if ratio > ranges[i].0 && ratio < ranges[i].1 * 1.05 {
+            return Some(n);
         }
     }
-    inside
+    for (i, &n) in natives_desc.iter().enumerate().rev() {
+        let ratio = 2f32.powf(n as f32 - zoom);
+        if ratio > ranges[i].1 * 1.05 {
+            return Some(n);
+        }
+    }
+    Some(*natives_desc.last().unwrap())
+}
+
+/// Quilt inclusion as in OpenCPN's `BuildQuilt`: the reference chart
+/// plus every chart of equal or coarser scale (denominator >= the
+/// reference's). Charts finer than the reference are eclipsed — they
+/// only draw once the display scale enters their own range and they
+/// become the reference. Candidates additionally need zoom factor
+/// > 0.004 (ratio <= 250), as in the candidate-building tests.
+pub fn kap_chart_included(native: u8, ref_native: u8, zoom: f32) -> bool {
+    if native > ref_native {
+        return false;
+    }
+    let ratio = 2f32.powf(native as f32 - zoom);
+    native == ref_native || ratio <= 250.0
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -708,31 +735,18 @@ pub fn paint_kap_layer(
             candidates.push((idx, path.clone(), geom));
         }
     }
-    let smallest = candidates.iter().map(|c| c.2.native_zoom).min().unwrap_or(0);
-    // Pass 2: scale-filter (OpenCPN ranges), texture, collect quads.
+    // Reference-chart selection (OpenCPN `AdjustRefOnZoom`): charts
+    // finer than the reference are eclipsed until the display scale
+    // enters their own range.
+    let mut natives_desc: Vec<u8> = candidates.iter().map(|c| c.2.native_zoom).collect();
+    natives_desc.sort_unstable_by(|a, b| b.cmp(a));
+    natives_desc.dedup();
+    let ref_native = kap_reference_native(&natives_desc, painter.vp.zoom).unwrap_or(0);
+    // Pass 2: scale-filter (reference + coarser), texture, collect quads.
     let mut quads: Vec<Quad> = Vec::new();
     for (idx, path, geom) in &candidates {
         let idx = *idx;
-        // Centre-stack test (OpenCPN includes charts containing the
-        // viewport centre down to zoom factor 0.004).
-        let contains_centre = [-WORLD_METRES, 0.0, WORLD_METRES].iter().any(|off| {
-            if geom.ply.len() >= 3 {
-                let poly: Vec<(f64, f64)> =
-                    geom.ply.iter().map(|p| (p.0.0 + off, p.0.1)).collect();
-                point_in_polygon(&poly, cx_m, cy_m)
-            } else {
-                cx_m >= geom.bounds.0 + off
-                    && cx_m <= geom.bounds.2 + off
-                    && cy_m >= geom.bounds.1
-                    && cy_m <= geom.bounds.3
-            }
-        });
-        if !kap_chart_visible(
-            geom.native_zoom,
-            painter.vp.zoom,
-            geom.native_zoom == smallest,
-            contains_centre,
-        ) {
+        if !kap_chart_included(geom.native_zoom, ref_native, painter.vp.zoom) {
             continue;
         }
         let (minx, miny, maxx, maxy) = geom.bounds;
@@ -890,48 +904,30 @@ mod tests {
     }
 
     #[test]
-    fn kap_visibility_matches_opencpn_scale_ranges() {
-        // Mid-scale chart (native 14): included while zoom factor > 0.2
-        // (ratio D/S <= ~5, i.e. down to ~2.3 levels below native), and
-        // at any zoom-in (smaller charts fill gaps under finer ones).
-        assert!(kap_chart_visible(14, 14.0, false, false));
-        assert!(kap_chart_visible(14, 20.0, false, false));
-        assert!(kap_chart_visible(14, 12.0, false, false));
-        assert!(!kap_chart_visible(14, 11.5, false, false));
-        // Smallest-scale chart: x24 extension (~4.6 levels out).
-        assert!(kap_chart_visible(9, 4.5, true, false));
-        assert!(!kap_chart_visible(9, 4.0, true, false));
-        // Harbour-scale chart (native 18): hidden at wide zooms (no
-        // inset clutter), appears once zoomed within ~2 levels.
-        assert!(!kap_chart_visible(18, 12.0, false, false));
-        assert!(kap_chart_visible(18, 16.0, false, false));
-        assert!(kap_chart_visible(18, 22.0, false, false));
-        // Centre-stack chart: included down to zoom factor 0.004
-        // (ratio 250, ~8 levels below native) — e.g. an Approaches
-        // chart stays crisp at Z9 instead of swapping to a planning
-        // chart or blank.
-        assert!(kap_chart_visible(14, 9.0, false, true));
-        assert!(kap_chart_visible(18, 11.0, false, true));
-        assert!(!kap_chart_visible(18, 9.0, false, true));
-    }
-
-    #[test]
-    fn point_in_polygon_handles_notched_ply() {
-        let poly = [
-            (0.0, 0.0),
-            (4.0, 0.0),
-            (4.0, 1.0),
-            (3.0, 1.0),
-            (3.0, 2.0),
-            (1.0, 2.0),
-            (1.0, 1.0),
-            (0.0, 1.0),
-        ];
-        assert!(point_in_polygon(&poly, 2.0, 0.5)); // bottom bar
-        assert!(point_in_polygon(&poly, 2.0, 1.5)); // top bar
-        assert!(!point_in_polygon(&poly, 0.5, 1.5)); // notch
-        assert!(!point_in_polygon(&poly, 3.5, 1.5)); // notch
-        assert!(!point_in_polygon(&poly, 5.0, 0.5)); // outside
+    fn kap_reference_matches_opencpn_tiers() {
+        // Tauranga tiers (finest first): Port of Tauranga (17),
+        // Tauranga Harbour / Approaches (15), Mayor Island-Okurei
+        // coastal (14), Tasman/Coral Seas planning (6).
+        let natives = [17u8, 15, 14, 6];
+        // Wide zoom (~10 NMi): no tier's range contains the display;
+        // hysteresis keeps the coastal tier, harbour tiers eclipsed.
+        assert_eq!(kap_reference_native(&natives, 9.5), Some(14));
+        assert!(!kap_chart_included(15, 14, 9.5));
+        assert!(!kap_chart_included(17, 14, 9.5));
+        assert!(kap_chart_included(14, 14, 9.5));
+        assert!(kap_chart_included(6, 14, 9.5));
+        // Zoomed in to harbour native scale: harbour becomes reference.
+        assert_eq!(kap_reference_native(&natives, 16.5), Some(15));
+        assert!(kap_chart_included(15, 15, 16.5));
+        assert!(!kap_chart_included(17, 15, 16.5));
+        // Napier tiers at Z14.2: Approaches (14) is reference; the
+        // 25k coastal and 7.5k harbour charts are eclipsed.
+        let napier = [18u8, 16, 14, 5];
+        assert_eq!(kap_reference_native(&napier, 14.2), Some(14));
+        // Single chart at extreme zoom-out: gap fallback keeps it visible.
+        assert_eq!(kap_reference_native(&[9], 3.0), Some(9));
+        assert!(kap_chart_included(9, 9, 3.0));
+        assert_eq!(kap_reference_native(&[], 10.0), None);
     }
 
 }
