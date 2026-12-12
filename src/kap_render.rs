@@ -3,7 +3,7 @@
 //! into screen space in the painter. Charts already downloaded in
 //! BSB_ROOT are read directly — no conversion/import step needed.
 
-use crate::geo::{mercator, TileId};
+use crate::geo::{mercator, LonLat, TileId};
 use crate::kap_import::{collect_kap_files, WORLD_METRES};
 use std::path::{Path, PathBuf};
 
@@ -444,4 +444,31 @@ pub fn paint_kap_layer(
         ui.ctx().request_repaint();
     }
     drawn
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::viewport::Viewport;
+
+    #[test]
+    fn metres_to_screen_matches_lonlat_to_screen() {
+        // The KAP quad placement must agree with the tile painter's
+        // projection at every zoom, or charts land in the wrong place.
+        for zoom in [9.0f32, 12.0, 16.0, 18.5] {
+            let vp = Viewport::new(LonLat::new(176.9, -39.5), zoom);
+            // Same-side points only: cross-seam placement is handled by
+            // the ±world offset copies in paint_kap_layer, not by
+            // metres_to_screen unwrapping.
+            for (lon, lat) in [(176.9, -39.5), (174.84, -41.29), (0.0, 0.0)] {
+                let (x, y) = lonlat_to_metres(lon, lat);
+                let via_metres = metres_to_screen(&vp, x, y, eframe::egui::Pos2::ZERO);
+                let direct = vp.lonlat_to_screen(LonLat::new(lon, lat));
+                assert!(
+                    (via_metres.x - direct.x).abs() < 1.0 && (via_metres.y - direct.y).abs() < 1.0,
+                    "zoom {zoom} lonlat ({lon},{lat}): metres {via_metres:?} vs direct {direct:?}"
+                );
+            }
+        }
+    }
 }
