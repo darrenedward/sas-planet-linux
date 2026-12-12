@@ -150,7 +150,7 @@ fn fnv1a64(text: &str) -> u64 {
     h
 }
 
-pub fn kap_cache_key(path: &Path) -> String {
+fn kap_hash_input(path: &Path) -> String {
     let meta = std::fs::metadata(path).ok();
     let len = meta.as_ref().map(|m| m.len()).unwrap_or(0);
     let mtime = meta
@@ -158,10 +158,11 @@ pub fn kap_cache_key(path: &Path) -> String {
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    format!(
-        "{:016x}",
-        fnv1a64(&format!("{}:{len}:{mtime}:v5", path.display()))
-    )
+    format!("{}:{len}:{mtime}:v5", path.display())
+}
+
+pub fn kap_cache_key(path: &Path) -> String {
+    format!("{:016x}", fnv1a64(&kap_hash_input(path)))
 }
 
 pub fn kap_cache_dir() -> Option<PathBuf> {
