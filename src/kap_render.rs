@@ -160,12 +160,22 @@ struct KapGeom {
     native_zoom: u8,
 }
 
-/// OpenCPN-style scale visibility: a chart joins the quilt only when
-/// the display zoom is not more than 3 levels below its native scale
-/// (zoomed-out harbour thumbnails are clutter). Zooming *in* past
-/// native always keeps the chart (it's the best detail available).
-pub fn kap_chart_visible(native_zoom: u8, level: u8) -> bool {
-    (level as i32) >= native_zoom as i32 - 3
+/// OpenCPN quilt scale ranges (`Quilt::AdjustRefOnZoom` in quilt.cpp),
+/// expressed in zoom levels. A chart's display-scale denominator D
+/// (relative to its native scale S) must lie in (S/4, S*mod], with:
+/// - the largest-scale chart always visible (unlimited overzoom),
+/// - the smallest-scale chart extended x24 on the zoom-out side,
+/// - other charts extended up to x2 on the zoom-out side so ranges
+///   overlap with no holes.
+/// `zoom` is the fractional viewport zoom; `native` is this chart's
+/// native zoom (display denominator == native scale there).
+pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool, is_largest: bool) -> bool {
+    if is_largest {
+        return true;
+    }
+    let ratio = 2f32.powf(native as f32 - zoom); // D / S
+    let max_ratio = if is_smallest { 24.0 * 1.05 } else { 2.0 * 1.05 };
+    ratio > 0.25 && ratio <= max_ratio
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -386,14 +396,33 @@ pub fn paint_kap_layer(
         corners: [(f64, f64); 4],
         tex_id: eframe::egui::TextureId,
     }
-    let mut quads: Vec<Quad> = Vec::new();
     let mut budget = painter.kap_decode_budget;
     let mut pending = false;
+    // Pass 1: intersecting charts with loaded geometry, to learn the
+    // set's smallest/largest native scales among what's on screen.
+    let mut candidates: Vec<(usize, PathBuf, KapGeom)> = Vec::new();
     for (idx, path) in charts.iter().enumerate() {
         let Some(geom) = painter.kap_cache.geom_for(path, &cache_dir) else {
             continue;
         };
-        if !kap_chart_visible(geom.native_zoom, painter.vp.level()) {
+        let (minx, miny, maxx, maxy) = geom.bounds;
+        let intersects = [-WORLD_METRES, 0.0, WORLD_METRES]
+            .iter()
+            .any(|off| {
+                let (x0, x1) = (minx + off, maxx + off);
+                !(x1 < view.0 || x0 > view.2 || maxy < view.1 || miny > view.3)
+            });
+        if intersects {
+            candidates.push((idx, path.clone(), geom));
+        }
+    }
+    let smallest = candidates.iter().map(|c| c.2.native_zoom).min().unwrap_or(0);
+    let largest = candidates.iter().map(|c| c.2.native_zoom).max().unwrap_or(0);
+    // Pass 2: scale-filter (OpenCPN ranges), texture, collect quads.
+    let mut quads: Vec<Quad> = Vec::new();
+    for (idx, path, geom) in &candidates {
+        let idx = *idx;
+        if !kap_chart_visible(geom.native_zoom, painter.vp.zoom, geom.native_zoom == smallest, geom.native_zoom == largest) {
             continue;
         }
         let (minx, miny, maxx, maxy) = geom.bounds;
@@ -491,4 +520,22 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn kap_visibility_matches_opencpn_scale_ranges() {
+        // Mid-scale chart (native 14): visible at native and 2 in, not 3 in.
+        assert!(kap_chart_visible(14, 14.0, false, false));
+        assert!(kap_chart_visible(14, 15.9, false, false));
+        assert!(!kap_chart_visible(14, 16.0, false, false));
+        assert!(!kap_chart_visible(14, 17.0, false, false));
+        // Zoomed out: mid chart visible ~1 level below native (x2 overlap).
+        assert!(kap_chart_visible(14, 13.0, false, false));
+        assert!(!kap_chart_visible(14, 12.0, false, false));
+        // Smallest-scale chart: x24 extension (~4.6 levels out).
+        assert!(kap_chart_visible(9, 4.5, true, false));
+        assert!(!kap_chart_visible(9, 4.0, true, false));
+        // Largest-scale chart: unlimited overzoom.
+        assert!(kap_chart_visible(18, 22.0, false, true));
+        assert!(kap_chart_visible(18, 5.0, false, true));
+    }
+
 }
