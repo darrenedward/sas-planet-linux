@@ -110,7 +110,7 @@ pub fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views:
                         |ui| {
                             let key = format!("source|{}", src.location);
                             let mut selected = app.catalog_selection.contains(&key);
-                            if ui.checkbox(&mut selected, "").changed() {
+                            if crate::ui::chart_catalogues::tick_box(ui, &mut selected).changed() {
                                 if selected {
                                     app.catalog_selection.insert(key);
                                 } else {

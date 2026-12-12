@@ -14,6 +14,57 @@ pub fn chart_matches(chart: &CatalogChart, filter: &str) -> bool {
         || chart.title.to_lowercase().contains(&needle)
 }
 
+/// A visible tick-box: white fill, grey border, amber tick when checked
+/// (the stock egui checkbox is nearly invisible at this size).
+pub fn tick_box(ui: &mut egui::Ui, selected: &mut bool) -> egui::Response {
+    let size = egui::vec2(18.0, 18.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if response.clicked() {
+        *selected = !*selected;
+    }
+    if ui.is_rect_visible(rect) {
+        let dark = ui.visuals().dark_mode;
+        let (fill, border) = if *selected {
+            // Selected: orange fill, grey border, white tick.
+            (
+                if dark { crate::ui::ACCENT_BRIGHT } else { crate::ui::ACCENT },
+                egui::Color32::from_rgb(if dark { 140 } else { 120 }, if dark { 130 } else { 115 }, if dark { 120 } else { 105 }),
+            )
+        } else if dark {
+            (
+                egui::Color32::from_rgb(30, 45, 56),
+                egui::Color32::from_rgb(140, 130, 120),
+            )
+        } else {
+            (
+                egui::Color32::WHITE,
+                egui::Color32::from_rgb(120, 115, 105),
+            )
+        };
+        let painter = ui.painter();
+        painter.rect_filled(rect, 3.0, fill);
+        painter.rect_stroke(rect, 3.0, egui::Stroke::new(1.5, border), egui::StrokeKind::Inside);
+        if *selected {
+            let tick = egui::Stroke::new(2.0, egui::Color32::WHITE);
+            painter.line_segment(
+                [
+                    egui::pos2(rect.left() + 3.5, rect.center().y + 0.5),
+                    egui::pos2(rect.left() + 7.5, rect.bottom() - 4.0),
+                ],
+                tick,
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(rect.left() + 7.5, rect.bottom() - 4.0),
+                    egui::pos2(rect.right() - 3.5, rect.top() + 4.0),
+                ],
+                tick,
+            );
+        }
+    }
+    response
+}
+
 /// Selection key for a chart in the Chart List tab.
 pub fn selection_key(dest_root: &std::path::Path, number: &str) -> String {
     format!("{}|{number}", dest_root.display())
@@ -124,7 +175,7 @@ pub fn chart_rows(
                             if !installed_only {
                                 let key = selection_key(dest_root, &chart.number);
                                 let mut selected = app.catalog_selection.contains(&key);
-                                if ui.checkbox(&mut selected, "").changed() {
+                                if tick_box(ui, &mut selected).changed() {
                                     if selected {
                                         app.catalog_selection.insert(key);
                                     } else {
