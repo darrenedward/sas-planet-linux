@@ -4,7 +4,7 @@
 //! BSB_ROOT are read directly — no conversion/import step needed.
 
 use crate::geo::{mercator, LonLat, TileId};
-use crate::kap_import::{collect_kap_files, WORLD_METRES};
+use crate::kap_import::{collect_kap_files, metres_to_lonlat, WORLD_METRES};
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------
@@ -156,6 +156,16 @@ struct KapGeom {
     /// Native source resolution (metres/pixel, larger = smaller scale).
     /// Used for quilting order: coarsest chart first, finest on top.
     scale_dx: f64,
+    /// Zoom level matching the native resolution at the chart centre.
+    native_zoom: u8,
+}
+
+/// OpenCPN-style scale visibility: a chart joins the quilt only when
+/// the display zoom is not more than 3 levels below its native scale
+/// (zoomed-out harbour thumbnails are clutter). Zooming *in* past
+/// native always keeps the chart (it's the best detail available).
+pub fn kap_chart_visible(native_zoom: u8, level: u8) -> bool {
+    (level as i32) >= native_zoom as i32 - 3
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -266,12 +276,19 @@ impl KapRenderCache {
             v["width"].as_u64()? as f64,
             v["height"].as_u64()? as f64,
         );
+        let scale_dx = v["src_dx"]
+            .as_f64()
+            .filter(|d| *d > 0.0)
+            .unwrap_or_else(|| get(1).abs());
+        let bounds = (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3));
+        let centre = metres_to_lonlat(
+            (bounds.0 + bounds.2) / 2.0,
+            (bounds.1 + bounds.3) / 2.0,
+        );
         let geom = KapGeom {
-            bounds: (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
-            scale_dx: v["src_dx"]
-                .as_f64()
-                .filter(|d| *d > 0.0)
-                .unwrap_or_else(|| get(1).abs()),
+            bounds,
+            scale_dx,
+            native_zoom: crate::kap_import::native_zoom(scale_dx, centre.lat),
         };
         self.geom.insert(path.to_path_buf(), geom.clone());
         Some(geom)
@@ -376,6 +393,9 @@ pub fn paint_kap_layer(
         let Some(geom) = painter.kap_cache.geom_for(path, &cache_dir) else {
             continue;
         };
+        if !kap_chart_visible(geom.native_zoom, painter.vp.level()) {
+            continue;
+        }
         let (minx, miny, maxx, maxy) = geom.bounds;
         for offset in [-WORLD_METRES, 0.0, WORLD_METRES] {
             let (x0, x1) = (minx + offset, maxx + offset);
