@@ -144,7 +144,7 @@ pub fn needs_download(chart: &CatalogChart, state: &ChartdldrState) -> bool {
     chart.epoch() > state.get(&chart.number.to_lowercase()).copied().unwrap_or(0)
 }
 
-pub use crate::catalog_sources::{chart_sources, DISABLED_CHART_SOURCES};
+pub use crate::catalog_sources::chart_sources;
 #[cfg(test)]
 pub use crate::catalog_sources::{builtin_chart_sources, parse_chart_sources};
 

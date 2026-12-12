@@ -426,11 +426,6 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
         if let Some((name, url, dest)) = fetch_source {
             start_fetch(app, &name, &url, dest);
         }
-        ui.add_space(4.0);
-        ui.label(RichText::new("Unavailable for now:").weak());
-        for (name, _, reason) in catalog::DISABLED_CHART_SOURCES {
-            ui.label(RichText::new(format!("\u{2022} {name} \u{2014} {reason}")).small().weak());
-        }
     });
 
     section_box(ui, "Online Catalogues", |ui| {
@@ -483,7 +478,30 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
         });
     });
 
-    let remote: Vec<_> = views.iter().filter(|(key, _, _)| key.starts_with("http")).collect();
+    // Hide fetched previews for catalogues already installed (they live
+    // in the Charts tab now); keep previews for catalogues with nothing
+    // downloaded yet, where the Download buttons are needed.
+    let installed_titles: std::collections::HashSet<&str> = views
+        .iter()
+        .filter(|(key, _, _)| !key.starts_with("http"))
+        .filter(|(key, _, cat)| {
+            let dest = PathBuf::from(key)
+                .parent()
+                .map(PathBuf::from)
+                .unwrap_or_else(|| bsb_root.clone());
+            let state = catalog::read_state(&dest.join("chartdldr_pi.dat"));
+            cat.charts
+                .iter()
+                .any(|c| state.get(&c.number.to_lowercase()).copied().unwrap_or(0) > 0)
+        })
+        .map(|(_, name, _)| name.as_str())
+        .collect();
+    let remote: Vec<_> = views
+        .iter()
+        .filter(|(key, name, _)| {
+            key.starts_with("http") && !installed_titles.contains(name.as_str())
+        })
+        .collect();
     if !remote.is_empty() {
         section_box(ui, "Fetched Catalogues", |ui| {
             filter_row(ui, app);
