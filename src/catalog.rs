@@ -178,11 +178,6 @@ pub fn discover_local_catalogs(bsb_root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Fetch and parse a remote catalogue.
-pub fn fetch_catalog(url: &str) -> Result<Catalog> {
-    Ok(fetch_catalog_raw(url)?.0)
-}
-
 /// Fetch a remote catalogue, returning both the parsed form and the raw
 /// XML (so callers can save it next to the downloaded charts, like
 /// OpenCPN's plugin does, keeping the local copy fresh).
@@ -538,8 +533,9 @@ mod tests {
             .build()
             .unwrap();
         for src in chart_sources() {
-            let catalog = fetch_catalog(&src.location)
-                .unwrap_or_else(|e| panic!("{}: catalogue fetch failed: {e:#}", src.name));
+            let catalog = fetch_catalog_raw(&src.location)
+                .unwrap_or_else(|e| panic!("{}: catalogue fetch failed: {e:#}", src.name))
+                .0;
             assert!(!catalog.charts.is_empty(), "{}: no charts", src.name);
             let first = &catalog.charts[0];
             let status = client.head(&first.zip_url).send().unwrap_or_else(|e| {

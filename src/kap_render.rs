@@ -3,7 +3,7 @@
 //! into screen space in the painter. Charts already downloaded in
 //! BSB_ROOT are read directly — no conversion/import step needed.
 
-use crate::geo::{mercator, LonLat, TileId};
+use crate::geo::{mercator, TileId};
 use crate::kap_import::{collect_kap_files, metres_to_lonlat, WORLD_METRES};
 use std::path::{Path, PathBuf};
 
@@ -849,6 +849,7 @@ pub fn paint_kap_layer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geo::LonLat;
     use crate::map::viewport::Viewport;
 
     #[test]
