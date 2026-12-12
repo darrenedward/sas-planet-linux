@@ -227,6 +227,9 @@ pub struct App {
     /// Parsed catalogues: `(key, display name, catalogue)` where key is a
     /// local file path or a remote URL, for `catalog_cache_key` invalidation.
     pub catalog_views: Vec<(String, String, crate::catalog::Catalog)>,
+    /// Tick-box selection in the Chart List tab, keyed by
+    /// `selection_key(dest_root, chart number)`.
+    pub catalog_selection: HashSet<String>,
     pub catalog_cache_key: Option<PathBuf>,
     last_persist: Instant,
 }
@@ -406,6 +409,7 @@ impl App {
             chart_job: None,
             catalog_views: Vec::new(),
             catalog_cache_key: None,
+            catalog_selection: HashSet::new(),
             last_persist: Instant::now(),
         })
     }

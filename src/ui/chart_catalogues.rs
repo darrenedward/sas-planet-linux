@@ -7,11 +7,16 @@ use crate::ui::chart_jobs::start_download;
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 
-fn chart_matches(chart: &CatalogChart, filter: &str) -> bool {
+pub fn chart_matches(chart: &CatalogChart, filter: &str) -> bool {
     let needle = filter.trim().to_lowercase();
     needle.is_empty()
         || chart.number.to_lowercase().contains(&needle)
         || chart.title.to_lowercase().contains(&needle)
+}
+
+/// Selection key for a chart in the Chart List tab.
+pub fn selection_key(dest_root: &std::path::Path, number: &str) -> String {
+    format!("{}|{number}", dest_root.display())
 }
 
 /// Charts to show for a catalogue: filter matches, and on the Charts
@@ -116,11 +121,22 @@ pub fn chart_rows(
                         egui::vec2(ui.available_width(), 42.0),
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
+                            if !installed_only {
+                                let key = selection_key(dest_root, &chart.number);
+                                let mut selected = app.catalog_selection.contains(&key);
+                                if ui.checkbox(&mut selected, "").changed() {
+                                    if selected {
+                                        app.catalog_selection.insert(key);
+                                    } else {
+                                        app.catalog_selection.remove(&key);
+                                    }
+                                }
+                            }
                             ui.vertical(|ui| {
                                 ui.label(RichText::new(title).strong());
                                 ui.label(RichText::new(status_text).small().color(status_color));
                             });
-                            if needs {
+                            if needs && installed_only {
                                 let (label, icon) = if downloaded_epoch == 0 {
                                     ("Download", crate::ui::icons::Icon::Download)
                                 } else {

@@ -510,6 +510,76 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
                 let dest_root = dest_for_catalog(key, bsb_root);
                 chart_rows(ui, app, name, cat, &dest_root, &filter, false);
             }
+            // Batch download bar: tick charts above, download them here.
+            let mut selected_items: Vec<(crate::catalog::CatalogChart, PathBuf)> = Vec::new();
+            for (key, _, cat) in &remote {
+                let dest = dest_for_catalog(key, bsb_root);
+                let state = catalog::read_state(&dest.join("chartdldr_pi.dat"));
+                for c in &cat.charts {
+                    let downloaded = state.get(&c.number.to_lowercase()).copied().unwrap_or(0);
+                    if app
+                        .catalog_selection
+                        .contains(&crate::ui::chart_catalogues::selection_key(&dest, &c.number))
+                        && downloaded == 0
+                        && catalog::needs_download(c, &state)
+                    {
+                        selected_items.push((c.clone(), dest.clone()));
+                    }
+                }
+            }
+            ui.separator();
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 25.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    let job_busy = app.chart_job.is_some();
+                    if ui
+                        .add(
+                            crate::ui::icons::IconButtonProxy::new(
+                                crate::ui::icons::Icon::Download,
+                                format!("Download selected ({})", selected_items.len()),
+                                false,
+                                0.0,
+                            )
+                            .raised()
+                            .enabled(!job_busy && !selected_items.is_empty()),
+                        )
+                        .clicked()
+                    {
+                        crate::ui::chart_jobs::start_download_many(
+                            app,
+                            "Downloading selected charts".to_string(),
+                            selected_items.clone(),
+                        );
+                        app.catalog_selection.clear();
+                    }
+                    if ui.button("Select all matching").clicked() {
+                        for (key, _, cat) in &remote {
+                            let dest = dest_for_catalog(key, bsb_root);
+                            let state = catalog::read_state(&dest.join("chartdldr_pi.dat"));
+                            for c in &cat.charts {
+                                let downloaded =
+                                    state.get(&c.number.to_lowercase()).copied().unwrap_or(0);
+                                if downloaded == 0
+                                    && crate::ui::chart_catalogues::chart_matches(c, &filter)
+                                {
+                                    app.catalog_selection.insert(
+                                        crate::ui::chart_catalogues::selection_key(&dest, &c.number),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    if !app.catalog_selection.is_empty() && ui.button("Clear").clicked() {
+                        app.catalog_selection.clear();
+                    }
+                    ui.label(
+                        RichText::new("Tick charts, then download them together.")
+                            .small()
+                            .weak(),
+                    );
+                },
+            );
         });
     }
 }
