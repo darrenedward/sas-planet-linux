@@ -89,13 +89,13 @@ fn maps(ctx: &egui::Context, app: &mut App) {
                                 .map(|(index, _)| index)
                                 .collect();
                             if indices.is_empty() {
-                                ui.label("No local chart sets yet — convert KAP charts or import an offline pack to use them here.");
+                                ui.label("No local chart sets yet — download official KAP charts into your Chart Directory (they appear here), or import an offline pack.");
                                 ui.horizontal(|ui| {
                                     if ui
                                         .add(
                                             crate::ui::icons::IconButtonProxy::new(
                                                 crate::ui::icons::Icon::Folder,
-                                                "Import KAP charts…",
+                                                "Download official charts…",
                                                 false,
                                                 0.0,
                                             )
@@ -103,7 +103,13 @@ fn maps(ctx: &egui::Context, app: &mut App) {
                                         )
                                         .clicked()
                                     {
-                                        app.win.kap_import = true;
+                                        if app.forms.charts_dir_input.is_empty() {
+                                            app.forms.charts_dir_input =
+                                                crate::config::expand_tilde(&app.cfg.general.export_dir)
+                                                    .to_string_lossy()
+                                                    .to_string();
+                                        }
+                                        app.win.chart_downloader = true;
                                     }
                                     if ui.button("Import offline pack…").clicked() {
                                         app.win.open_offline = true;
@@ -375,7 +381,7 @@ fn maps_options(ui: &mut egui::Ui, app: &mut App) {
         }
     });
     ui.horizontal(|ui| {
-        ui.label("Source folder");
+        ui.label("Source folder (.zmp definitions)");
         let mut folder = app.cfg.general.maps_dir.clone().unwrap_or_default();
         if ui
             .add(egui::TextEdit::singleline(&mut folder).desired_width(330.0))

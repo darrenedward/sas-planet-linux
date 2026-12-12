@@ -6,6 +6,7 @@ mod geo;
 mod gps;
 mod import;
 mod kap_import;
+mod kap_render;
 mod map;
 mod navigation_objects;
 mod pois;

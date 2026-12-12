@@ -40,6 +40,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                         textures: &mut app.textures,
                         loader: &mut app.loader,
                         packs: &app.packs,
+                        kap_cache: &mut app.kap_cache,
                         not_in_packs: &mut app.not_in_packs,
                         lower_zoom_fallback: fallback,
                         request_missing: true,

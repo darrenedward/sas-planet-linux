@@ -45,6 +45,12 @@ pub enum SourceKind {
     /// Local-only source (e.g. converted KAP hydrographic charts):
     /// tiles come only from registered offline packs, never online.
     LocalOnly,
+    /// Local KAP (BSB) raster chart set on disk: charts are decoded and
+    /// warped onto the map directly (see `kap_import::paint_kap_layer`).
+    LocalKap {
+        root: std::path::PathBuf,
+        prefix: String,
+    },
     /// Mapbox Vector Tile source with a global XYZ branch and a high-zoom TMS
     /// branch, as used by the current Aqua/Terra viewers.
     VectorMap {

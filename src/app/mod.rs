@@ -239,6 +239,7 @@ pub struct App {
     /// `selection_key(dest_root, chart number)`.
     pub catalog_selection: HashSet<String>,
     pub catalog_cache_key: Option<PathBuf>,
+    pub kap_cache: crate::kap_render::KapRenderCache,
     last_persist: Instant,
 }
 
@@ -307,6 +308,42 @@ impl App {
             if !synthesized.is_empty() {
                 log::info!("synthesized {} local pack source(s) for Local Maps", synthesized.len());
                 sources.extend(synthesized);
+            }
+        }
+        // Synthesize Local Maps sources for KAP sets already downloaded
+        // in the chart directory's BSB_ROOT (read directly, no import).
+        if let Some(library) = cfg.library_dir() {
+            let bsb_root = library.join("BSB_ROOT");
+            if bsb_root.is_dir() {
+                let mut known: HashSet<String> =
+                    sources.iter().map(|s| s.id.clone()).collect();
+                for set in crate::kap_render::discover_kap_sets(&bsb_root) {
+                    let id = format!("kap_{}", set.prefix.to_lowercase());
+                    if known.contains(&id) {
+                        continue;
+                    }
+                    known.insert(id.clone());
+                    let credit = if set.producer.is_empty() {
+                        "Local KAP raster charts".to_string()
+                    } else {
+                        format!("Local KAP raster charts · {}", set.producer)
+                    };
+                    sources.push(SourceDef {
+                        id,
+                        name: set.name,
+                        group: "Local Maps".to_string(),
+                        hotkey: None,
+                        kind: crate::sources::SourceKind::LocalKap {
+                            root: bsb_root.clone(),
+                            prefix: set.prefix,
+                        },
+                        overlay: false,
+                        max_zoom: 19,
+                        referer: None,
+                        origin: None,
+                        credit,
+                    });
+                }
             }
         }
         let sources = Arc::new(sources);
@@ -461,6 +498,7 @@ impl App {
             chart_job: None,
             catalog_views: Vec::new(),
             catalog_cache_key: None,
+            kap_cache: crate::kap_render::KapRenderCache::default(),
             catalog_selection: HashSet::new(),
             last_persist: Instant::now(),
         })

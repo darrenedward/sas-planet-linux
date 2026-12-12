@@ -26,6 +26,7 @@ pub struct Painter<'a> {
     pub textures: &'a mut TextureCache,
     pub loader: &'a mut Loader,
     pub packs: &'a PackSet,
+    pub kap_cache: &'a mut crate::kap_render::KapRenderCache,
     /// Tiles confirmed absent from the local packs, so the packs are not
     /// queried for them again this session.
     pub not_in_packs: &'a mut HashSet<TileKey>,
@@ -57,6 +58,13 @@ impl Painter<'_> {
                     stats.missing += 1;
                     continue;
                 }
+            }
+            if let SourceKind::LocalKap { root, prefix } = &source_def.kind {
+                let (root, prefix) = (root.clone(), prefix.clone());
+                stats.drawn += crate::kap_render::paint_kap_layer(
+                    self, ui, source, &root, &prefix, tint,
+                );
+                continue;
             }
             let key: TileKey = (source, tile);
             let rect = self

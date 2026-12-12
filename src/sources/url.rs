@@ -15,7 +15,9 @@ pub struct Keys {
 
 pub fn tile_url(def: &SourceDef, tile: TileId, keys: &Keys) -> Result<String> {
     match &def.kind {
-        SourceKind::LocalOnly => Err(anyhow::anyhow!("local source has no online tiles")),
+        SourceKind::LocalOnly | SourceKind::LocalKap { .. } => {
+            Err(anyhow::anyhow!("local source has no online tiles"))
+        }
         SourceKind::Template { url } => Ok(expand_template(url, tile, "")),
         SourceKind::Navionics { options } => {
             let creds = keys

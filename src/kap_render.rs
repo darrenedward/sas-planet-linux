@@ -1,0 +1,329 @@
+//! Native KAP rendering: decode chart images on demand (GDAL via
+//! python3, cached PNGs in the kap-cache) and warp each chart quad
+//! into screen space in the painter. Charts already downloaded in
+//! BSB_ROOT are read directly — no conversion/import step needed.
+
+use crate::geo::{mercator, TileId};
+use crate::kap_import::{collect_kap_files, WORLD_METRES};
+use std::path::{Path, PathBuf};
+
+// ---------------------------------------------------------------------------
+// Native KAP rendering: decode on demand (GDAL via python3, cached PNGs)
+// and warp each chart quad into screen space. Charts already downloaded
+// in BSB_ROOT are read directly — no conversion/import step needed.
+
+const BATCH_SCRIPT: &str = r#"
+import sys, os, json
+from osgeo import gdal
+gdal.UseExceptions()
+root, prefix, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
+os.makedirs(outdir, exist_ok=True)
+def fnv(s):
+    h = 1469598103934665603
+    for b in s.encode():
+        h ^= b
+        h = (h * 1099511628211) & ((1 << 64) - 1)
+    return format(h, '016x')
+files = []
+for dp, _, fns in os.walk(root):
+    for f in fns:
+        stem = os.path.splitext(f)[0]
+        pfx = ''.join(ch for ch in stem if ch.isalpha()).upper()
+        if f.lower().endswith('.kap') and pfx == prefix.upper():
+            files.append(os.path.join(dp, f))
+files.sort()
+for path in files:
+    st = os.stat(path)
+    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}")
+    png = os.path.join(outdir, key + '.png')
+    js = os.path.join(outdir, key + '.json')
+    if os.path.exists(png) and os.path.exists(js):
+        continue
+    ds = gdal.Open(path)
+    if ds is None:
+        continue
+    w = gdal.Warp('', ds, dstSRS='EPSG:3857', format='MEM')
+    if w is None:
+        continue
+    gdal.Translate(png, w, format='PNG')
+    gt = w.GetGeoTransform()
+    meta = {"width": w.RasterXSize, "height": w.RasterYSize, "gt": list(gt)}
+    with open(js, 'w') as fh:
+        json.dump(meta, fh)
+    ds = None
+    w = None
+"#;
+
+fn fnv1a64(text: &str) -> u64 {
+    let mut h: u64 = 1469598103934665603;
+    for b in text.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h
+}
+
+pub fn kap_cache_key(path: &Path) -> String {
+    let meta = std::fs::metadata(path).ok();
+    let len = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+    let mtime = meta
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format!(
+        "{:016x}",
+        fnv1a64(&format!("{}:{len}:{mtime}", path.display()))
+    )
+}
+
+pub fn kap_cache_dir() -> Option<PathBuf> {
+    dirs::cache_dir().map(|d| d.join("sas-planet").join("kap-cache"))
+}
+
+/// Alphabetic filename prefix of a chart file (NZ463401 -> NZ).
+pub fn alpha_prefix(stem: &str) -> String {
+    stem.chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect::<String>()
+        .to_uppercase()
+}
+
+pub struct KapSetInfo {
+    pub prefix: String,
+    pub name: String,
+    pub producer: String,
+}
+
+fn set_display_name(prefix: &str) -> String {
+    match prefix {
+        "NZ" => "New Zealand Hydrographic Charts (KAP)".to_string(),
+        "CK" => "Cook Islands Charts (KAP)".to_string(),
+        "NU" => "Niue Charts (KAP)".to_string(),
+        "TK" => "Tokelau Charts (KAP)".to_string(),
+        "TO" => "Tonga Charts (KAP)".to_string(),
+        "WS" => "Samoa Charts (KAP)".to_string(),
+        other => format!("{other} Hydrographic Charts (KAP)"),
+    }
+}
+
+fn header_producer(path: &Path) -> String {
+    let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
+    use std::io::Read;
+    let mut buf = vec![0u8; 4096];
+    let Ok(n) = f.read(&mut buf) else { return String::new() };
+    let text = String::from_utf8_lossy(&buf[..n]);
+    for line in text.lines() {
+        if let Some(rest) = line.trim().strip_prefix("CRR/") {
+            return rest.trim().to_string();
+        }
+    }
+    String::new()
+}
+
+/// KAP sets present under `bsb_root`, grouped by filename prefix.
+pub fn discover_kap_sets(bsb_root: &Path) -> Vec<KapSetInfo> {
+    let mut by_prefix: std::collections::BTreeMap<String, PathBuf> =
+        std::collections::BTreeMap::new();
+    for path in collect_kap_files(bsb_root) {
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
+        let prefix = alpha_prefix(stem);
+        if !prefix.is_empty() {
+            by_prefix.entry(prefix).or_insert(path);
+        }
+    }
+    by_prefix
+        .into_iter()
+        .map(|(prefix, first)| KapSetInfo {
+            name: set_display_name(&prefix),
+            producer: header_producer(&first),
+            prefix,
+        })
+        .collect()
+}
+
+#[derive(Clone)]
+struct KapGeom {
+    /// (minx, miny, maxx, maxy) in EPSG:3857 metres.
+    bounds: (f64, f64, f64, f64),
+    png: PathBuf,
+}
+
+/// Per-session cache of KAP chart lists, decoded-image geometry, and
+/// which sets have had their decode batch started.
+#[derive(Default)]
+pub struct KapRenderCache {
+    sets: std::collections::HashMap<String, Vec<PathBuf>>,
+    geom: std::collections::HashMap<PathBuf, KapGeom>,
+    started: std::collections::HashSet<String>,
+}
+
+impl KapRenderCache {
+    pub fn charts_for(&mut self, root: &Path, prefix: &str) -> Vec<PathBuf> {
+        self.sets
+            .entry(prefix.to_string())
+            .or_insert_with(|| {
+                collect_kap_files(root)
+                    .into_iter()
+                    .filter(|p| {
+                        p.file_stem()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|stem| alpha_prefix(stem) == prefix)
+                    })
+                    .collect()
+            })
+            .clone()
+    }
+
+    fn geom_for(&mut self, path: &Path, cache_dir: &Path) -> Option<KapGeom> {
+        if let Some(g) = self.geom.get(path) {
+            return Some(g.clone());
+        }
+        let key = kap_cache_key(path);
+        let json_path = cache_dir.join(format!("{key}.json"));
+        let text = std::fs::read_to_string(&json_path).ok()?;
+        let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let gt = v["gt"].as_array()?;
+        let get = |i: usize| gt.get(i).and_then(|n| n.as_f64()).unwrap_or(0.0);
+        let (w, h) = (
+            v["width"].as_u64()? as f64,
+            v["height"].as_u64()? as f64,
+        );
+        let geom = KapGeom {
+            bounds: (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
+            png: cache_dir.join(format!("{key}.png")),
+        };
+        self.geom.insert(path.to_path_buf(), geom.clone());
+        Some(geom)
+    }
+
+    fn ensure_index(&mut self, root: &Path, prefix: &str, cache_dir: &Path) {
+        if !self.started.insert(prefix.to_string()) {
+            return;
+        }
+        let charts = self.charts_for(root, prefix);
+        let missing = charts.iter().any(|p| {
+            !cache_dir
+                .join(format!("{}.json", kap_cache_key(p)))
+                .exists()
+        });
+        if !missing {
+            return;
+        }
+        let (root, prefix, cache_dir) = (root.to_path_buf(), prefix.to_string(), cache_dir.to_path_buf());
+        std::thread::spawn(move || {
+            let _ = std::fs::create_dir_all(&cache_dir);
+            let script = cache_dir.join("batch_convert.py");
+            if std::fs::write(&script, BATCH_SCRIPT).is_err() {
+                return;
+            }
+            let _ = std::process::Command::new("python3")
+                .arg(&script)
+                .arg(&root)
+                .arg(&prefix)
+                .arg(&cache_dir)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        });
+    }
+}
+
+fn lonlat_to_metres(lon: f64, lat: f64) -> (f64, f64) {
+    let x = lon / 360.0 * WORLD_METRES;
+    let y = (std::f64::consts::PI / 4.0 + lat.to_radians() / 2.0)
+        .tan()
+        .ln()
+        * WORLD_METRES
+        / (2.0 * std::f64::consts::PI);
+    (x, y)
+}
+
+fn metres_to_screen(
+    vp: &crate::map::viewport::Viewport,
+    x: f64,
+    y: f64,
+    origin: eframe::egui::Pos2,
+) -> eframe::egui::Pos2 {
+    let z = vp.level();
+    let (cx, cy) = vp.centre_world(z);
+    let s = vp.scale_at(z) as f64;
+    let size = mercator::world_size(z);
+    let px = (x / WORLD_METRES + 0.5) * size;
+    let py = (0.5 - y / WORLD_METRES) * size;
+    let half = vp.half();
+    eframe::egui::pos2(
+        (half.x as f64 + (px - cx) * s) as f32,
+        (half.y as f64 + (py - cy) * s) as f32,
+    ) + origin.to_vec2()
+}
+
+/// Paint every chart of a KAP set intersecting the viewport, decoding
+/// (via the cached GDAL PNGs) and uploading textures lazily.
+pub fn paint_kap_layer(
+    painter: &mut crate::map::painter::Painter,
+    ui: &mut eframe::egui::Ui,
+    source_idx: usize,
+    root: &Path,
+    prefix: &str,
+    tint: eframe::egui::Color32,
+) -> usize {
+    let Some(cache_dir) = kap_cache_dir() else { return 0 };
+    painter.kap_cache.ensure_index(root, prefix, &cache_dir);
+    let charts = painter.kap_cache.charts_for(root, prefix);
+    // Viewport extent in EPSG:3857 metres (unwrapped, from the centre).
+    let vp = painter.vp;
+    let (cx_m, cy_m) = lonlat_to_metres(vp.center.lon, vp.center.lat);
+    let mpp = WORLD_METRES / (256.0 * (1u64 << vp.level()) as f64) / vp.scale() as f64;
+    let (hw, hh) = (
+        vp.screen.x as f64 / 2.0 * mpp,
+        vp.screen.y as f64 / 2.0 * mpp,
+    );
+    let view = (cx_m - hw, cy_m - hh, cx_m + hw, cy_m + hh);
+    let mut drawn = 0;
+    for (idx, path) in charts.iter().enumerate() {
+        let Some(geom) = painter.kap_cache.geom_for(path, &cache_dir) else {
+            continue;
+        };
+        let (minx, miny, maxx, maxy) = geom.bounds;
+        for offset in [-WORLD_METRES, 0.0, WORLD_METRES] {
+            let (x0, x1) = (minx + offset, maxx + offset);
+            if x1 < view.0 || x0 > view.2 || maxy < view.1 || miny > view.3 {
+                continue;
+            }
+            let key = (source_idx, TileId::new(0, idx as u32, 0));
+            let tex_id = match painter.textures.get(&key) {
+                Some(id) => id,
+                None => {
+                    let Ok(bytes) = std::fs::read(&geom.png) else { continue };
+                    let Ok(img) = crate::map::decode::decode_tile(&bytes) else { continue };
+                    painter.textures.insert(ui.ctx(), key, img)
+                }
+            };
+            let corners = [
+                (x0, maxy),
+                (x1, maxy),
+                (x1, miny),
+                (x0, miny),
+            ];
+            let mut mesh = eframe::egui::Mesh::default();
+            mesh.texture_id = tex_id;
+            mesh.indices = vec![0, 1, 2, 0, 2, 3];
+            mesh.vertices = corners
+                .iter()
+                .enumerate()
+                .map(|(i, &(x, y))| eframe::egui::epaint::Vertex {
+                    pos: metres_to_screen(painter.vp, x, y, painter.origin),
+                    uv: eframe::egui::pos2((i == 1 || i == 2) as u32 as f32, (i >= 2) as u32 as f32),
+                    color: tint,
+                })
+                .collect();
+            ui.painter().add(eframe::egui::Shape::mesh(mesh));
+            drawn += 1;
+        }
+    }
+    drawn
+}

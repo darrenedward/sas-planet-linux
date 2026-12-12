@@ -52,6 +52,7 @@ impl eframe::App for App {
                     textures: &mut self.textures,
                     loader: &mut self.loader,
                     packs: &self.packs,
+                    kap_cache: &mut self.kap_cache,
                     not_in_packs: &mut self.not_in_packs,
                     lower_zoom_fallback: fallback,
                     request_missing: true,

@@ -108,7 +108,7 @@ pub fn native_zoom(src_dx: f64, lat: f64) -> u8 {
     z.clamp(5, 20)
 }
 
-fn collect_kaps(folder: &Path) -> Result<Vec<PathBuf>> {
+pub fn collect_kap_files(folder: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     fn visit(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
         if depth > 6 {
@@ -130,6 +130,11 @@ fn collect_kaps(folder: &Path) -> Result<Vec<PathBuf>> {
     }
     visit(folder, &mut out, 0);
     out.sort();
+    out
+}
+
+fn collect_kaps(folder: &Path) -> Result<Vec<PathBuf>> {
+    let out = collect_kap_files(folder);
     if out.is_empty() {
         bail!("no .KAP charts found under {}", folder.display());
     }
