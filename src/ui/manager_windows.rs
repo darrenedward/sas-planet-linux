@@ -51,6 +51,14 @@ fn maps(ctx: &egui::Context, app: &mut App) {
                 .collect();
             groups.sort();
             groups.dedup();
+            // Always show a Local Maps section so local/imported chart
+            // choices are discoverable even before any local source exists.
+            if !groups.iter().any(|g| g.eq_ignore_ascii_case("local maps"))
+                && (filter.is_empty() || "local maps".contains(&filter))
+            {
+                groups.push("Local Maps".to_string());
+                groups.sort();
+            }
             if groups.is_empty() {
                 ui.label("No map sources match this search.");
             }
@@ -80,6 +88,28 @@ fn maps(ctx: &egui::Context, app: &mut App) {
                                 })
                                 .map(|(index, _)| index)
                                 .collect();
+                            if indices.is_empty() {
+                                ui.label("No local chart sets yet — convert KAP charts or import an offline pack to use them here.");
+                                ui.horizontal(|ui| {
+                                    if ui
+                                        .add(
+                                            crate::ui::icons::IconButtonProxy::new(
+                                                crate::ui::icons::Icon::Folder,
+                                                "Import KAP charts…",
+                                                false,
+                                                0.0,
+                                            )
+                                            .raised(),
+                                        )
+                                        .clicked()
+                                    {
+                                        app.win.kap_import = true;
+                                    }
+                                    if ui.button("Import offline pack…").clicked() {
+                                        app.win.open_offline = true;
+                                    }
+                                });
+                            }
                             for index in indices {
                                 let (name, max_zoom, credit) = {
                                     let source = &app.sources[index];
