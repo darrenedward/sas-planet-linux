@@ -142,6 +142,23 @@ fn section_box(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui))
     ui.add_space(10.0);
 }
 
+/// Filter field shown at the top of each catalogue-list box, so it is
+/// clear which list it filters.
+fn filter_row(ui: &mut egui::Ui, app: &mut App) {
+    ui.horizontal(|ui| {
+        ui.label("Filter");
+        ui.add(
+            egui::TextEdit::singleline(&mut app.forms.catalog_filter)
+                .desired_width(300.0)
+                .hint_text("chart number or name…"),
+        );
+        if !app.forms.catalog_filter.is_empty() && ui.button("Clear").clicked() {
+            app.forms.catalog_filter.clear();
+        }
+    });
+    ui.add_space(6.0);
+}
+
 fn downloader(ui: &mut egui::Ui, app: &mut App) {
     let Some(library) = app.cfg.library_dir() else {
         return;
@@ -219,18 +236,6 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
 
     job_progress(ui, app);
 
-    ui.horizontal(|ui| {
-        ui.label("Filter");
-        ui.add(
-            egui::TextEdit::singleline(&mut app.forms.catalog_filter)
-                .desired_width(300.0)
-                .hint_text("chart number or name…"),
-        );
-        if !app.forms.catalog_filter.is_empty() && ui.button("Clear").clicked() {
-            app.forms.catalog_filter.clear();
-        }
-    });
-
     let views: Vec<(String, String, Catalog)> = app.catalog_views.clone();
     if app.forms.chart_downloader_tab == 0 {
         charts_tab(ui, app, &bsb_root, &views);
@@ -270,6 +275,7 @@ fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(St
     });
 
     section_box(ui, "Installed Catalogues in BSB_ROOT", |ui| {
+        filter_row(ui, app);
         let local: Vec<_> = views.iter().filter(|(key, _, _)| !key.starts_with("http")).collect();
         if local.is_empty() {
             ui.label("No chart catalogues found in BSB_ROOT yet. Switch to the Download tab to fetch charts from a publisher.");
@@ -377,6 +383,7 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
     let remote: Vec<_> = views.iter().filter(|(key, _, _)| key.starts_with("http")).collect();
     if !remote.is_empty() {
         section_box(ui, "Fetched Catalogues", |ui| {
+            filter_row(ui, app);
             let filter = app.forms.catalog_filter.clone();
             for (key, name, cat) in &remote {
                 let dest_root = dest_for_catalog(key, bsb_root);
