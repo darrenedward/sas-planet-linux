@@ -86,7 +86,17 @@ impl App {
         self.mode.set(mode);
         self.cfg.ui.download_mode = mode.id().into();
         self.loader.reset_failures();
-        self.notice(format!("Source: {}", mode.label()));
+        self.notice(match mode {
+            DownloadMode::LocalOnly => {
+                "Source: Local only — only your imported packs will show (no downloads)"
+                    .to_string()
+            }
+            DownloadMode::CacheOnly => {
+                "Source: Cache only — online tiles are off; uncached areas will be blank"
+                    .to_string()
+            }
+            _ => format!("Source: {}", mode.label()),
+        });
     }
 
     pub fn zoom_step(&mut self, steps: f32) {

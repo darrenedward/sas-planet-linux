@@ -51,6 +51,26 @@ pub fn bar(ui: &mut Ui, app: &App) {
                 ui.label(RichText::new(format!("X {:.5}  Y {:.5}  {:.2} m/px", m.lon, m.lat, mpp)).monospace().small());
                 ui.separator();
             }
+            // Always-visible warning when tile fetching is restricted, so
+            // a blank map in Cache/Local mode is never a mystery.
+            let mode = app.download_mode();
+            if mode != crate::sources::DownloadMode::CacheAndInternet {
+                let (text, color) = match mode {
+                    crate::sources::DownloadMode::LocalOnly => {
+                        ("Source: Local only", egui::Color32::from_rgb(220, 80, 60))
+                    }
+                    crate::sources::DownloadMode::CacheOnly => {
+                        ("Source: Cache only", egui::Color32::from_rgb(200, 130, 30))
+                    }
+                    crate::sources::DownloadMode::InternetOnly => {
+                        ("Source: Internet only", egui::Color32::from_rgb(200, 130, 30))
+                    }
+                    crate::sources::DownloadMode::CacheAndInternet => unreachable!(),
+                };
+                ui.label(RichText::new(text).small().strong().color(color))
+                    .on_hover_text("Online tile fetching is restricted in this mode — switch via the Source menu (Alt+B for Internet & Cache)");
+                ui.separator();
+            }
             if app.cfg.ui.debug_info {
                 ui.label(RichText::new(format!(
                     "tiles {} drawn {} scaled {} missing · gpu {} · cache {} · {}",
