@@ -57,6 +57,7 @@ impl eframe::App for App {
                     lower_zoom_fallback: fallback,
                     request_missing: true,
                     mode,
+                    kap_decode_budget: 2,
                     origin: rect.min,
                 };
                 // First run: show no provider tiles until the user has

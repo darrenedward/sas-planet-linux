@@ -46,11 +46,14 @@ for path in files:
     w = gdal.Warp('', ds, dstSRS='EPSG:3857', format='MEM')
     if w is None:
         continue
-    gdal.Translate(png, w, format='PNG')
+    tmp_png = png + '.tmp'
+    gdal.Translate(tmp_png, w, format='PNG')
+    os.rename(tmp_png, png)
     gt = w.GetGeoTransform()
     meta = {"width": w.RasterXSize, "height": w.RasterYSize, "gt": list(gt), "src_dx": abs(sgt[1])}
-    with open(js, 'w') as fh:
+    with open(js + '.tmp', 'w') as fh:
         json.dump(meta, fh)
+    os.rename(js + '.tmp', js)
     ds = None
     w = None
 "#;
@@ -300,6 +303,8 @@ pub fn paint_kap_layer(
         tex_id: eframe::egui::TextureId,
     }
     let mut quads: Vec<Quad> = Vec::new();
+    let mut budget = painter.kap_decode_budget;
+    let mut pending = false;
     for (idx, path) in charts.iter().enumerate() {
         let Some(geom) = painter.kap_cache.geom_for(path, &cache_dir) else {
             continue;
@@ -314,6 +319,11 @@ pub fn paint_kap_layer(
             let tex_id = match painter.textures.get(&key) {
                 Some(id) => id,
                 None => {
+                    if budget == 0 {
+                        pending = true;
+                        continue;
+                    }
+                    budget -= 1;
                     let Ok(decoded) = image::open(&geom.png) else { continue };
                     // Some charts are wider than the GPU texture limit
                     // (16384px): downscale proportionally before upload.
@@ -360,6 +370,11 @@ pub fn paint_kap_layer(
             .collect();
         ui.painter().add(eframe::egui::Shape::mesh(mesh));
         drawn += 1;
+    }
+    if pending {
+        // More chart textures are queued behind the per-frame budget;
+        // keep repainting so they appear progressively without freezing.
+        ui.ctx().request_repaint();
     }
     drawn
 }

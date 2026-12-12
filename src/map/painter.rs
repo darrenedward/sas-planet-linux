@@ -36,6 +36,9 @@ pub struct Painter<'a> {
     pub request_missing: bool,
     /// Source-menu mode: Internet-only bypasses local packs entirely.
     pub mode: DownloadMode,
+    /// Max new KAP chart textures decoded+uploaded per frame (0 = draw
+    /// only already-uploaded charts, e.g. the minimap).
+    pub kap_decode_budget: usize,
     /// Screen position of the viewport's top-left corner (panels offset it).
     pub origin: Pos2,
 }

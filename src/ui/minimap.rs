@@ -45,6 +45,7 @@ pub fn show(ctx: &egui::Context, app: &mut App) {
                         lower_zoom_fallback: fallback,
                         request_missing: true,
                         mode,
+                        kap_decode_budget: 0,
                         origin: rect.min,
                     };
                     painter.paint_layer(ui, base, egui::Color32::WHITE);
