@@ -153,7 +153,6 @@ pub fn discover_kap_sets(bsb_root: &Path) -> Vec<KapSetInfo> {
 struct KapGeom {
     /// (minx, miny, maxx, maxy) in EPSG:3857 metres.
     bounds: (f64, f64, f64, f64),
-    png: PathBuf,
     /// Native source resolution (metres/pixel, larger = smaller scale).
     /// Used for quilting order: coarsest chart first, finest on top.
     scale_dx: f64,
@@ -166,6 +165,74 @@ pub struct KapRenderCache {
     sets: std::collections::HashMap<String, Vec<PathBuf>>,
     geom: std::collections::HashMap<PathBuf, KapGeom>,
     started: std::collections::HashSet<String>,
+    /// Background PNG decode worker (decoding multi-megapixel chart
+    /// images on the UI thread froze the app; decode off-thread and
+    /// only upload finished textures in the painter).
+    decode_tx: Option<std::sync::mpsc::Sender<PathBuf>>,
+    decode_rx: Option<std::sync::mpsc::Receiver<(PathBuf, eframe::egui::ColorImage)>>,
+    inflight: std::collections::HashSet<PathBuf>,
+    decoded: std::collections::HashMap<PathBuf, eframe::egui::ColorImage>,
+}
+
+impl KapRenderCache {
+    fn ensure_worker(&mut self) {
+        if self.decode_tx.is_some() {
+            return;
+        }
+        let (req_tx, req_rx) = std::sync::mpsc::channel::<PathBuf>();
+        let (res_tx, res_rx) =
+            std::sync::mpsc::channel::<(PathBuf, eframe::egui::ColorImage)>();
+        std::thread::spawn(move || {
+            while let Ok(path) = req_rx.recv() {
+                let key = kap_cache_key(&path);
+                let Some(cache_dir) = kap_cache_dir() else { continue };
+                let png = cache_dir.join(format!("{key}.png"));
+                let Ok(decoded) = image::open(&png) else { continue };
+                let decoded = if decoded.width() > 8192 || decoded.height() > 8192 {
+                    decoded.resize(8192, 8192, image::imageops::FilterType::Triangle)
+                } else {
+                    decoded
+                };
+                let rgba = decoded.to_rgba8();
+                let (w, h) = rgba.dimensions();
+                let img = eframe::egui::ColorImage::from_rgba_unmultiplied(
+                    [w as usize, h as usize],
+                    rgba.as_raw(),
+                );
+                if res_tx.send((path, img)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.decode_tx = Some(req_tx);
+        self.decode_rx = Some(res_rx);
+    }
+
+    /// Drain finished decodes into the stash; returns how many arrived.
+    fn drain_decoded(&mut self) -> usize {
+        let mut n = 0;
+        if let Some(rx) = &self.decode_rx {
+            while let Ok((path, img)) = rx.try_recv() {
+                self.inflight.remove(&path);
+                self.decoded.insert(path, img);
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// Queue a background decode for `path` if not already in flight.
+    fn queue_decode(&mut self, path: &Path) -> bool {
+        self.ensure_worker();
+        if self.inflight.contains(path) {
+            return false;
+        }
+        self.inflight.insert(path.to_path_buf());
+        match &self.decode_tx {
+            Some(tx) => tx.send(path.to_path_buf()).is_ok(),
+            None => false,
+        }
+    }
 }
 
 impl KapRenderCache {
@@ -201,7 +268,6 @@ impl KapRenderCache {
         );
         let geom = KapGeom {
             bounds: (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
-            png: cache_dir.join(format!("{key}.png")),
             scale_dx: v["src_dx"]
                 .as_f64()
                 .filter(|d| *d > 0.0)
@@ -284,6 +350,7 @@ pub fn paint_kap_layer(
 ) -> usize {
     let Some(cache_dir) = kap_cache_dir() else { return 0 };
     painter.kap_cache.ensure_index(root, prefix, &cache_dir);
+    painter.kap_cache.drain_decoded();
     let charts = painter.kap_cache.charts_for(root, prefix);
     // Viewport extent in EPSG:3857 metres (unwrapped, from the centre).
     let vp = painter.vp;
@@ -319,26 +386,26 @@ pub fn paint_kap_layer(
             let tex_id = match painter.textures.get(&key) {
                 Some(id) => id,
                 None => {
-                    if budget == 0 {
-                        pending = true;
-                        continue;
+                    // Decoded on the background worker; upload at most
+                    // `budget` finished textures this frame.
+                    match painter.kap_cache.decoded.remove(path) {
+                        Some(img) => {
+                            if budget == 0 {
+                                pending = true;
+                                painter.kap_cache.decoded.insert(path.clone(), img);
+                                continue;
+                            }
+                            budget -= 1;
+                            painter.textures.insert(ui.ctx(), key, img)
+                        }
+                        None => {
+                            if painter.kap_cache.inflight.len() < 4 {
+                                painter.kap_cache.queue_decode(path);
+                            }
+                            pending = true;
+                            continue;
+                        }
                     }
-                    budget -= 1;
-                    let Ok(decoded) = image::open(&geom.png) else { continue };
-                    // Some charts are wider than the GPU texture limit
-                    // (16384px): downscale proportionally before upload.
-                    let decoded = if decoded.width() > 8192 || decoded.height() > 8192 {
-                        decoded.resize(8192, 8192, image::imageops::FilterType::Triangle)
-                    } else {
-                        decoded
-                    };
-                    let rgba = decoded.to_rgba8();
-                    let (w, h) = rgba.dimensions();
-                    let img = eframe::egui::ColorImage::from_rgba_unmultiplied(
-                        [w as usize, h as usize],
-                        rgba.as_raw(),
-                    );
-                    painter.textures.insert(ui.ctx(), key, img)
                 }
             };
             quads.push(Quad {
@@ -371,9 +438,9 @@ pub fn paint_kap_layer(
         ui.painter().add(eframe::egui::Shape::mesh(mesh));
         drawn += 1;
     }
-    if pending {
-        // More chart textures are queued behind the per-frame budget;
-        // keep repainting so they appear progressively without freezing.
+    if pending || !painter.kap_cache.inflight.is_empty() {
+        // More chart textures are decoding/queued behind the per-frame
+        // budget; keep repainting so they appear progressively.
         ui.ctx().request_repaint();
     }
     drawn
