@@ -341,32 +341,79 @@ fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(St
 
 fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     section_box(ui, "Chart Sources", |ui| {
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 25.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                if ui
+                    .add(
+                        crate::ui::icons::IconButtonProxy::new(
+                            crate::ui::icons::Icon::Refresh,
+                            "Update sources list",
+                            false,
+                            0.0,
+                        )
+                        .raised()
+                        .enabled(app.chart_job.is_none()),
+                    )
+                    .on_hover_text("Fetch the latest publisher addresses from GitHub (no app rebuild needed)")
+                    .clicked()
+                {
+                    crate::ui::chart_jobs::start_update_sources_list(app);
+                }
+                ui.label(
+                    RichText::new("Downloads below go to your Chart Directory (shared with OpenCPN).")
+                        .small()
+                        .weak(),
+                );
+            },
+        );
         ui.label(
             RichText::new("Predefined by the OpenCPN chartdownloader list (RNC/KAP sets). Fetch a source to see its downloadable charts — fetched catalogues are saved into BSB_ROOT and appear in the Charts tab.")
                 .weak(),
         );
         ui.add_space(4.0);
         let mut fetch_source: Option<(String, String, PathBuf)> = None;
+        let avail_w = ui.available_width();
         for src in catalog::chart_sources() {
             let fetched = views.iter().any(|(key, _, _)| key == &src.location);
             let job_busy = app.chart_job.is_some();
+            let dest = bsb_root.join(&src.dest_subdir);
+            let base = src.location.rsplit('/').next().unwrap_or("");
+            let saved = dest.join(base).exists();
+            let mut clicked = false;
             egui::Frame::group(ui.style())
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(format!("{} ({})", src.name, src.kind));
-                        if fetched {
-                            ui.label(RichText::new("fetched below").small().weak());
-                        } else if ui.add_enabled(!job_busy, egui::Button::new("Fetch")).clicked() {
-                            fetch_source = Some((
-                                src.name.clone(),
-                                src.location.clone(),
-                                bsb_root.join(&src.dest_subdir),
-                            ));
-                        }
+                    ui.set_min_width((avail_w - 30.0).max(0.0));
+                    ui.columns(2, |cols| {
+                        cols[0].label(format!("{} ({})", src.name, src.kind));
+                        cols[1].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if fetched {
+                                ui.label(RichText::new("fetched below").small().weak());
+                            } else {
+                                let (label, icon) = if saved {
+                                    ("Update", crate::ui::icons::Icon::Refresh)
+                                } else {
+                                    ("Fetch", crate::ui::icons::Icon::Download)
+                                };
+                                if ui
+                                    .add(
+                                        crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
+                                            .enabled(!job_busy),
+                                    )
+                                    .clicked()
+                                {
+                                    clicked = true;
+                                }
+                            }
+                        });
                     });
                 });
             ui.add_space(2.0);
+            if clicked {
+                fetch_source = Some((src.name.clone(), src.location.clone(), dest.clone()));
+            }
         }
         if let Some((name, url, dest)) = fetch_source {
             start_fetch(app, &name, &url, dest);
@@ -374,7 +421,7 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
         ui.add_space(4.0);
         ui.label(RichText::new("Unavailable for now:").weak());
         for (name, _, reason) in catalog::DISABLED_CHART_SOURCES {
-            ui.label(RichText::new(format!("• {name} — {reason}")).small().weak());
+            ui.label(RichText::new(format!("\u{2022} {name} \u{2014} {reason}")).small().weak());
         }
     });
 

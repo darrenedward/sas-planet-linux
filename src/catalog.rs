@@ -484,6 +484,18 @@ mod tests {
     #[test]
     #[ignore = "live catalogue validation — run manually before a release"]
     fn live_catalogues_fetch_and_parse() {
+        // The remote sources list must cover every built-in source, so
+        // "Update sources list" never loses a publisher we ship.
+        let remote = crate::catalog_sources::fetch_and_save_sources_list()
+            .expect("remote sources list must fetch and parse");
+        for src in crate::catalog_sources::builtin_chart_sources() {
+            assert!(
+                remote.iter().any(|r| r.location == src.location),
+                "remote sources list is missing built-in {} ({})",
+                src.name,
+                src.location
+            );
+        }
         let client = reqwest::blocking::Client::builder()
             .user_agent(crate::sources::user_agent())
             .build()

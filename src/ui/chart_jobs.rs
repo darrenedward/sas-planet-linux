@@ -17,13 +17,17 @@ pub fn poll_job(app: &mut App) {
         }
         let error = guard.error.take();
         let fetched = guard.catalog.take();
+        let sources_updated = guard.sources_updated;
         let label = guard.label.clone();
-        (error, fetched, label)
+        (error, fetched, sources_updated, label)
     };
-    let (error, fetched, label) = finished;
+    let (error, fetched, sources_updated, label) = finished;
     app.chart_job = None;
     if let Some(error) = error {
         app.notice(format!("{label} failed: {error}"));
+    } else if sources_updated {
+        crate::catalog_sources::refresh_chart_sources();
+        app.notice("Sources list updated from GitHub");
     } else if let Some((key, cat)) = fetched {
         let name = if cat.title.is_empty() { key.clone() } else { cat.title.clone() };
         app.catalog_views.retain(|(k, _, _)| k != &key);
@@ -267,6 +271,30 @@ pub fn start_update_all(app: &mut App, bsb_root: PathBuf) {
         } else {
             guard.text = format!("Finished with {} failure(s)", failures.len());
             guard.error = Some(failures.join("; "));
+        }
+        guard.done = true;
+    });
+}
+
+/// Fetch the builder-maintained sources list from GitHub and save it to
+/// the config dir (separate from user-added catalogue links, which live
+/// in the config's `chart_catalogs` list and are never overwritten).
+pub fn start_update_sources_list(app: &mut App) {
+    let job = Arc::new(Mutex::new(ChartJobState::new("Updating sources list")));
+    app.chart_job = Some(job.clone());
+    std::thread::spawn(move || {
+        {
+            let mut guard = job.lock().unwrap();
+            guard.text = "Contacting GitHub…".into();
+        }
+        let result = crate::catalog_sources::fetch_and_save_sources_list();
+        let mut guard = job.lock().unwrap();
+        match result {
+            Ok(list) => {
+                guard.text = format!("{} sources available", list.len());
+                guard.sources_updated = true;
+            }
+            Err(e) => guard.error = Some(format!("{e:#}")),
         }
         guard.done = true;
     });

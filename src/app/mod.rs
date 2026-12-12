@@ -150,6 +150,7 @@ pub struct ChartJobState {
     pub done: bool,
     pub error: Option<String>,
     pub catalog: Option<(String, crate::catalog::Catalog)>,
+    pub sources_updated: bool,
     pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -162,6 +163,7 @@ impl ChartJobState {
             done: false,
             error: None,
             catalog: None,
+            sources_updated: false,
             cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }

@@ -200,37 +200,124 @@ pub fn system_chart_sources() -> Vec<ChartSourceDef> {
     Vec::new()
 }
 
+/// Remote sources list (builder-maintained, in this repo). The
+/// downloader's "Update sources list" fetches it so new publisher
+/// addresses reach users without an app rebuild.
+pub const SOURCES_LIST_URL: &str =
+    "https://raw.githubusercontent.com/darrenedward/sas-planet-linux/main/assets/chart_sources.xml";
+
+/// Where the fetched sources list is saved (config dir).
+pub fn saved_sources_path() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("sas-planet").join("chart_sources.xml"))
+}
+
+fn saved_chart_sources() -> Vec<ChartSourceDef> {
+    let Some(path) = saved_sources_path() else { return Vec::new() };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            let parsed = parse_chart_sources(&text);
+            if !parsed.is_empty() {
+                log::info!("loaded {} chart sources from {}", parsed.len(), path.display());
+            }
+            parsed
+        }
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Fetch the remote sources list and save it to the config dir.
+pub fn fetch_and_save_sources_list() -> anyhow::Result<Vec<ChartSourceDef>> {
+    use anyhow::Context;
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(crate::sources::user_agent())
+        .build()?;
+    let text = client
+        .get(SOURCES_LIST_URL)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .with_context(|| format!("fetching sources list {SOURCES_LIST_URL}"))?
+        .text()?;
+    let parsed = parse_chart_sources(&text);
+    if parsed.is_empty() {
+        anyhow::bail!("remote sources list contained no usable sources");
+    }
+    let path = saved_sources_path().context("no config directory on this system")?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&path, &text)
+        .with_context(|| format!("writing {}", path.display()))?;
+    Ok(parsed)
+}
+
+fn normalize_dest(mut src: ChartSourceDef) -> ChartSourceDef {
+    if src.dest_subdir == "NZ" {
+        src.dest_subdir = String::new();
+    } else if src.kind.eq_ignore_ascii_case("ENC")
+        && !src.dest_subdir.is_empty()
+        && !src.dest_subdir.starts_with("ENC/")
+    {
+        src.dest_subdir = format!("ENC/{}", src.dest_subdir);
+    }
+    src
+}
+
+/// Skip redundant ENC subsets (per-state / per-region catalogues):
+/// the All + Coast-Guard-District catalogues cover the same cells.
+fn redundant_enc_subset(src: &ChartSourceDef) -> bool {
+    if !src.kind.eq_ignore_ascii_case("ENC") {
+        return false;
+    }
+    let is_all = src.name == "All" || src.name.contains("(All)");
+    let is_cgd = src.name[..2.min(src.name.len())]
+        .chars()
+        .all(|c| c.is_ascii_digit());
+    !is_all && !is_cgd
+}
+
+fn merged_chart_sources() -> Vec<ChartSourceDef> {
+    let mut merged: Vec<ChartSourceDef> = Vec::new();
+    // Priority: saved remote list, then installed OpenCPN plugin list,
+    // then built-ins. Deduplicated by catalogue URL.
+    for src in saved_chart_sources()
+        .into_iter()
+        .chain(system_chart_sources())
+    {
+        if merged.iter().any(|s| s.location == src.location) || redundant_enc_subset(&src) {
+            continue;
+        }
+        merged.push(normalize_dest(src));
+    }
+    for src in builtin_chart_sources() {
+        if !merged.iter().any(|s| s.location == src.location) {
+            merged.push(src);
+        }
+    }
+    merged
+}
+
 /// Built-in sources merged with any found in an installed OpenCPN
 /// plugin (deduplicated by catalogue URL). The NZ set downloads into the
 /// `BSB_ROOT` root; other sets get their own subfolder. Redundant ENC
 /// subsets from the plugin list (per-state and per-region catalogues)
 /// are skipped — the All/CGD-district catalogues cover the same cells.
-pub fn chart_sources() -> Vec<ChartSourceDef> {
-    static CACHE: std::sync::OnceLock<Vec<ChartSourceDef>> = std::sync::OnceLock::new();
-    CACHE
-        .get_or_init(|| {
-            let mut merged = builtin_chart_sources();
-            for src in system_chart_sources() {
-                if merged.iter().any(|s| s.location == src.location) {
-                    continue;
-                }
-                if src.kind.eq_ignore_ascii_case("ENC") {
-                    let is_all = src.name == "All";
-                    let is_cgd = src.name[..2.min(src.name.len())].chars().all(|c| c.is_ascii_digit());
-                    if !is_all && !is_cgd {
-                        continue;
-                    }
-                }
-                let mut src = src;
-                if src.dest_subdir == "NZ" {
-                    src.dest_subdir = String::new();
-                } else if src.kind.eq_ignore_ascii_case("ENC") && !src.dest_subdir.is_empty() {
-                    src.dest_subdir = format!("ENC/{}", src.dest_subdir);
-                }
-                merged.push(src);
-            }
-            merged
-        })
-        .clone()
+fn sources_cache() -> &'static std::sync::RwLock<Option<Vec<ChartSourceDef>>> {
+    static CACHE: std::sync::RwLock<Option<Vec<ChartSourceDef>>> =
+        std::sync::RwLock::new(None);
+    &CACHE
 }
 
+pub fn chart_sources() -> Vec<ChartSourceDef> {
+    if let Some(cached) = sources_cache().read().unwrap().clone() {
+        return cached;
+    }
+    let merged = merged_chart_sources();
+    *sources_cache().write().unwrap() = Some(merged.clone());
+    merged
+}
+
+/// Re-read the sources list (after "Update sources list" saved a fresh
+/// copy) so the UI picks up new addresses without a restart.
+pub fn refresh_chart_sources() {
+    *sources_cache().write().unwrap() = Some(merged_chart_sources());
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- Builder-maintained chart source list for SAS Planet Linux.
+     The app fetches this file from GitHub ("Update sources list" in the
+     downloader) so new publisher addresses reach users without an app
+     rebuild. Keep in sync with builtin_chart_sources() in
+     src/catalog_sources.rs; the live catalogue test validates it. -->
+<ChartCatalog>
+  <sections>
+    <section>
+      <name>ChartCatalogs</name>
+      <catalogs>
+        <catalog><name>New Zealand RNC Nautical Charts</name><type>RNC</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NZ_RNC_Catalog.xml</location><dir>{USERDATA}/RNC/NZ</dir></catalog>
+        <catalog><name>Argentina RNC Nautical Charts</name><type>RNC</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/AR_RNC_Catalog.xml</location><dir>{USERDATA}/RNC/ARGENTINA</dir></catalog>
+        <catalog><name>Belgium OSM Raster Charts</name><type>RNC</type><location>https://charts.openwaterkaart.nl/OSM-raster-be/OSM-raster-be-catalog.xml</location><dir>{USERDATA}/RNC/BE_OSMRASTER</dir></catalog>
+        <catalog><name>Germany OSM Raster Charts</name><type>RNC</type><location>https://charts.openwaterkaart.nl/OSM-raster-de/OSM-raster-de-catalog.xml</location><dir>{USERDATA}/RNC/DE_OSMRASTER</dir></catalog>
+        <catalog><name>The Netherlands OSM Raster Charts</name><type>RNC</type><location>https://charts.openwaterkaart.nl/OSM-raster-nl/OSM-raster-nl-catalog.xml</location><dir>{USERDATA}/RNC/NL_OSMRASTER</dir></catalog>
+        <catalog><name>USA ENC Charts (All)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/ENCProdCat.xml</location><dir>{USERDATA}/ENC/US</dir></catalog>
+        <catalog><name>USA ENC 01 CGD (New England)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/01CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD01</dir></catalog>
+        <catalog><name>USA ENC 05 CGD</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/05CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD05</dir></catalog>
+        <catalog><name>USA ENC 07 CGD (Southeast)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/07CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD07</dir></catalog>
+        <catalog><name>USA ENC 08 CGD (Gulf/Inland)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/08CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD08</dir></catalog>
+        <catalog><name>USA ENC 09 CGD (Great Lakes)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/09CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD09</dir></catalog>
+        <catalog><name>USA ENC 11 CGD (California)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/11CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD11</dir></catalog>
+        <catalog><name>USA ENC 13 CGD (Pacific NW)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/13CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD13</dir></catalog>
+        <catalog><name>USA ENC 14 CGD (Hawaii/Pacific)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/14CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD14</dir></catalog>
+        <catalog><name>USA ENC 17 CGD (Alaska)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/17CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD17</dir></catalog>
+        <catalog><name>NOAA MBTiles</name><type>MBTiles</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NOAA_MBTiles_Catalog.xml</location><dir>{USERDATA}/MBTiles/NOAA</dir></catalog>
+        <catalog><name>GEBCO shaded relief MBTiles</name><type>MBTiles</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/refs/heads/master/GEBCO_MBTiles_Catalog.xml</location><dir>{USERDATA}/MBTiles/GEBCO</dir></catalog>
+      </catalogs>
+    </section>
+  </sections>
+</ChartCatalog>
