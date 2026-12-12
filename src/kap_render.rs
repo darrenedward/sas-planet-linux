@@ -158,6 +158,9 @@ struct KapGeom {
     scale_dx: f64,
     /// Zoom level matching the native resolution at the chart centre.
     native_zoom: u8,
+    /// Texture sub-rectangle (u0, v0, u1, v1) of the chart area inside
+    /// the neatline (from the REF grid extent), trimming raster margins.
+    trim_uv: (f64, f64, f64, f64),
 }
 
 /// OpenCPN quilt scale ranges (`Quilt::AdjustRefOnZoom` in quilt.cpp),
@@ -290,7 +293,32 @@ impl KapRenderCache {
             .as_f64()
             .filter(|d| *d > 0.0)
             .unwrap_or_else(|| get(1).abs());
-        let bounds = (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3));
+        // Trim to the REF-grid extent (chart area inside the neatline),
+        // like OpenCPN's candidate region: geo bounds and UVs shrink to
+        // the trimmed pixel rectangle, so printed margins/title blocks
+        // of finer charts never cover the chart beneath.
+        let (mut bounds, mut trim_uv) = (
+            (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
+            (0.0, 0.0, 1.0, 1.0),
+        );
+        if let Some((rx0, ry0, rx1, ry1)) = crate::kap_import::ref_pixel_extent(path) {
+            if w > 0.0 && h > 0.0 && rx1 > rx0 && ry1 > ry0 {
+                trim_uv = (rx0 / w, ry0 / h, rx1 / w, ry1 / h);
+                let corners = [
+                    (rx0, ry0),
+                    (rx1, ry0),
+                    (rx1, ry1),
+                    (rx0, ry1),
+                ]
+                .map(|(px, py)| (get(0) + px * get(1) + py * get(2), get(3) + px * get(4) + py * get(5)));
+                bounds = (
+                    corners.iter().map(|c| c.0).fold(f64::INFINITY, f64::min),
+                    corners.iter().map(|c| c.1).fold(f64::INFINITY, f64::min),
+                    corners.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max),
+                    corners.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max),
+                );
+            }
+        }
         let centre = metres_to_lonlat(
             (bounds.0 + bounds.2) / 2.0,
             (bounds.1 + bounds.3) / 2.0,
@@ -299,6 +327,7 @@ impl KapRenderCache {
             bounds,
             scale_dx,
             native_zoom: crate::kap_import::native_zoom(scale_dx, centre.lat),
+            trim_uv,
         };
         self.geom.insert(path.to_path_buf(), geom.clone());
         Some(geom)
@@ -395,6 +424,7 @@ pub fn paint_kap_layer(
         scale_dx: f64,
         corners: [(f64, f64); 4],
         tex_id: eframe::egui::TextureId,
+        uv: (f64, f64, f64, f64),
     }
     let mut budget = painter.kap_decode_budget;
     let mut pending = false;
@@ -461,6 +491,7 @@ pub fn paint_kap_layer(
                 scale_dx: geom.scale_dx,
                 corners: [(x0, maxy), (x1, maxy), (x1, miny), (x0, miny)],
                 tex_id,
+                uv: geom.trim_uv,
             });
         }
     }
@@ -478,10 +509,19 @@ pub fn paint_kap_layer(
             .corners
             .iter()
             .enumerate()
-            .map(|(i, &(x, y))| eframe::egui::epaint::Vertex {
-                pos: metres_to_screen(painter.vp, x, y, painter.origin),
-                uv: eframe::egui::pos2((i == 1 || i == 2) as u32 as f32, (i >= 2) as u32 as f32),
-                color: tint,
+            .map(|(i, &(x, y))| {
+                let (u0, v0, u1, v1) = quad.uv;
+                let uv = match i {
+                    0 => eframe::egui::pos2(u0 as f32, v0 as f32),
+                    1 => eframe::egui::pos2(u1 as f32, v0 as f32),
+                    2 => eframe::egui::pos2(u1 as f32, v1 as f32),
+                    _ => eframe::egui::pos2(u0 as f32, v1 as f32),
+                };
+                eframe::egui::epaint::Vertex {
+                    pos: metres_to_screen(painter.vp, x, y, painter.origin),
+                    uv,
+                    color: tint,
+                }
             })
             .collect();
         ui.painter().add(eframe::egui::Shape::mesh(mesh));
