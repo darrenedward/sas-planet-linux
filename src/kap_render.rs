@@ -34,7 +34,7 @@ for dp, _, fns in os.walk(root):
 files.sort()
 for path in files:
     st = os.stat(path)
-    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v3")
+    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v4")
     png = os.path.join(outdir, key + '.png')
     js = os.path.join(outdir, key + '.json')
     if os.path.exists(png) and os.path.exists(js):
@@ -81,9 +81,14 @@ for path in files:
             meta["bounds3857"] = [_minx, _miny, _maxx, _maxy]
         _plys = [(float(m.group(1)), float(m.group(2))) for m in _re.finditer(rb'PLY/\d+,(-?[\d.]+),(-?[\d.]+)', _data)]
         if len(_plys) >= 3:
+            # PLY points are geographic (lat/lon in the chart datum), but
+            # the GDAL BSB source CRS is projected, so transform from the
+            # datum's geographic CRS instead of the pixel CRS.
+            _gs = _s.CloneGeogCS(); _gs.SetAxisMappingStrategy(_osr.OAMS_TRADITIONAL_GIS_ORDER)
+            _ctply = _osr.CoordinateTransformation(_gs, _t)
             _ply3857 = []
             for (_lat, _lon) in _plys:
-                _pt = _ct.TransformPoint(_lon, _lat)
+                _pt = _ctply.TransformPoint(_lon, _lat)
                 _ply3857.append([_pt[0], _pt[1]])
             if len(_ply3857) > 1 and _ply3857[0] == _ply3857[-1]:
                 _ply3857.pop()
@@ -117,7 +122,7 @@ pub fn kap_cache_key(path: &Path) -> String {
         .unwrap_or(0);
     format!(
         "{:016x}",
-        fnv1a64(&format!("{}:{len}:{mtime}:v3", path.display()))
+        fnv1a64(&format!("{}:{len}:{mtime}:v4", path.display()))
     )
 }
 
@@ -362,12 +367,24 @@ impl KapRenderCache {
                     continue;
                 }
                 let (x, y) = (xy[0].as_f64().unwrap_or(0.0), xy[1].as_f64().unwrap_or(0.0));
-                let u = ((x - get(0)) / (get(1) * w)).clamp(0.0, 1.0) as f32;
-                let vv = ((y - get(3)) / (get(5) * h)).clamp(0.0, 1.0) as f32;
-                ply.push(((x, y), (u, vv)));
+                let u_raw = (x - get(0)) / (get(1) * w);
+                let v_raw = (y - get(3)) / (get(5) * h);
+                ply.push((
+                    (x, y),
+                    (u_raw.clamp(0.0, 1.0) as f32, v_raw.clamp(0.0, 1.0) as f32),
+                ));
             }
         }
-        if ply.len() < 3 {
+        // Sanity: every polygon point must lie (nearly) inside the warped
+        // raster. A transform mix-up in the decoder would put points far
+        // outside; discard the polygon and use the rectangle instead.
+        if ply.len() < 3
+            || ply.iter().any(|&((x, y), _)| {
+                let u = (x - get(0)) / (get(1) * w);
+                let v = (y - get(3)) / (get(5) * h);
+                !(-0.1..=1.1).contains(&u) || !(-0.1..=1.1).contains(&v)
+            })
+        {
             ply.clear();
         }
         let centre = metres_to_lonlat(
