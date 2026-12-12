@@ -193,7 +193,10 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
             .spacing([12.0, 8.0])
             .show(ui, |ui| {
                 ui.label(RichText::new("Location:").strong());
-                ui.horizontal_with_alignment(egui::Align::Center, |ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), 25.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
                     ui.label(RichText::new(library.display().to_string()).monospace());
                     if ui
                         .add(
@@ -243,7 +246,10 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
 
 fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     section_box(ui, "Updates", |ui| {
-        ui.horizontal_with_alignment(egui::Align::Center, |ui| {
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 25.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
             if ui
                 .add(
                     crate::ui::icons::IconButtonProxy::new(
