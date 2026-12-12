@@ -250,7 +250,7 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     // Tabs at the very top: Charts = installed sets + updates;
     // Download = browse and fetch new chart sets from online sources.
     ui.horizontal(|ui| {
-        for (idx, title) in [(0, "Charts"), (1, "Download")] {
+        for (idx, title) in [(0, "Charts"), (1, "Chart List")] {
             let selected = app.forms.chart_downloader_tab == idx;
             let color = if selected {
                 crate::ui::ACCENT_BRIGHT
