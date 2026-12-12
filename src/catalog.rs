@@ -505,10 +505,11 @@ mod tests {
         <catalog><name>All GSHHG basemaps</name><type>GSHHG</type><location>https://example.invalid/GSHHG_Catalog.xml</location><dir>{USERDATA}/GSHHG</dir></catalog>
         </catalogs></section></sections></ChartCatalog>"#;
         let sources = parse_chart_sources(text);
-        assert_eq!(sources.len(), 2);
+        assert_eq!(sources.len(), 3);
         assert_eq!(sources[0].name, "New Zealand RNC Nautical Charts");
         assert_eq!(sources[0].dest_subdir, "NZ");
         assert_eq!(sources[1].kind, "ENC");
+        assert_eq!(sources[2].kind, "GSHHG");
         assert!(builtin_chart_sources().iter().any(|s| s.location.contains("NZ_RNC_Catalog")));
         assert!(builtin_chart_sources().iter().any(|s| s.kind == "ENC"));
     }
