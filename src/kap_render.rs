@@ -711,6 +711,97 @@ impl KapRenderCache {
     }
 }
 
+/// Embedded coarse world coastline (Natural Earth 110m land,
+/// simplified; see assets/coastline.bin: u32 ring count, then per
+/// ring u16 point count + i16 centi-degree lon/lat pairs).
+/// Used as a featureless cm93-style basemap under the KAP quilt:
+/// flat ocean + land polygons, so areas with no raster chart show
+/// a neutral base instead of blank/black, like OpenCPN.
+static COASTLINE_BIN: &[u8] = include_bytes!("../assets/coastline.bin");
+
+struct LandRing {
+    pts: Vec<(f64, f64)>, // EPSG:3857 metres
+    tris: Vec<u32>,
+    bbox: (f64, f64, f64, f64),
+}
+
+fn land_rings() -> &'static [LandRing] {
+    static CACHE: std::sync::OnceLock<Vec<LandRing>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut rings = Vec::new();
+        let data = COASTLINE_BIN;
+        if data.len() < 4 {
+            return rings;
+        }
+        let count = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize;
+        let mut off = 4usize;
+        for _ in 0..count {
+            if off + 2 > data.len() {
+                break;
+            }
+            let n = u16::from_le_bytes(data[off..off + 2].try_into().unwrap()) as usize;
+            off += 2;
+            let mut pts = Vec::with_capacity(n);
+            for _ in 0..n {
+                if off + 4 > data.len() {
+                    break;
+                }
+                let lon = i16::from_le_bytes(data[off..off + 2].try_into().unwrap()) as f64 / 100.0;
+                let lat =
+                    i16::from_le_bytes(data[off + 2..off + 4].try_into().unwrap()) as f64 / 100.0;
+                off += 4;
+                pts.push(lonlat_to_metres(lon, lat));
+            }
+            if pts.len() >= 3 {
+                let tris = triangulate_polygon(&pts);
+                if !tris.is_empty() {
+                    let bbox = (
+                        pts.iter().map(|p| p.0).fold(f64::INFINITY, f64::min),
+                        pts.iter().map(|p| p.1).fold(f64::INFINITY, f64::min),
+                        pts.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max),
+                        pts.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max),
+                    );
+                    rings.push(LandRing { pts, tris, bbox });
+                }
+            }
+        }
+        rings
+    })
+}
+
+/// Paint the featureless basemap (ocean fill + land polygons) under
+/// the KAP quilt, cm93-style.
+fn paint_basemap(
+    painter: &crate::map::painter::Painter,
+    ui: &mut eframe::egui::Ui,
+    view: &(f64, f64, f64, f64),
+) {
+    let rect = eframe::egui::Rect::from_min_size(painter.origin, painter.vp.screen);
+    ui.painter()
+        .rect_filled(rect, 0.0, eframe::egui::Color32::from_rgb(169, 199, 231));
+    let land = eframe::egui::Color32::from_rgb(204, 204, 153);
+    for ring in land_rings() {
+        for offset in [-WORLD_METRES, 0.0, WORLD_METRES] {
+            let (x0, x1) = (ring.bbox.0 + offset, ring.bbox.2 + offset);
+            if x1 < view.0 || x0 > view.2 || ring.bbox.3 < view.1 || ring.bbox.1 > view.3 {
+                continue;
+            }
+            let mut mesh = eframe::egui::Mesh::default();
+            mesh.indices = ring.tris.clone();
+            mesh.vertices = ring
+                .pts
+                .iter()
+                .map(|&(x, y)| eframe::egui::epaint::Vertex {
+                    pos: metres_to_screen(painter.vp, x + offset, y, painter.origin),
+                    uv: eframe::egui::pos2(0.0, 0.0),
+                    color: land,
+                })
+                .collect();
+            ui.painter().add(eframe::egui::Shape::mesh(mesh));
+        }
+    }
+}
+
 fn lonlat_to_metres(lon: f64, lat: f64) -> (f64, f64) {
     let x = lon / 360.0 * WORLD_METRES;
     let y = (std::f64::consts::PI / 4.0 + lat.to_radians() / 2.0)
@@ -846,6 +937,9 @@ pub fn paint_kap_layer(
         vp.screen.y as f64 / 2.0 * mpp,
     );
     let view = (cx_m - hw, cy_m - hh, cx_m + hw, cy_m + hh);
+    // Featureless basemap underneath (cm93-style), so areas without
+    // raster coverage show neutral land/ocean instead of blank.
+    paint_basemap(painter, ui, &view);
     // Chart quilting (as in OpenCPN): collect every intersecting chart
     // quad, then paint coarsest-scale first so the largest-scale
     // (most detailed) chart wins where they overlap.
@@ -1080,6 +1174,18 @@ mod tests {
         rev.reverse();
         let tris = triangulate_polygon(&rev);
         assert_eq!(tris.len(), (poly.len() - 2) * 3);
+    }
+
+    #[test]
+    fn coastline_asset_parses_and_covers_nz() {
+        let rings = land_rings();
+        assert!(rings.len() >= 100, "rings: {}", rings.len());
+        assert!(rings.iter().all(|r| !r.tris.is_empty()));
+        // Some ring's bbox must cover central NZ land.
+        let (x, y) = lonlat_to_metres(176.0, -38.5);
+        assert!(rings
+            .iter()
+            .any(|r| x >= r.bbox.0 && x <= r.bbox.2 && y >= r.bbox.1 && y <= r.bbox.3));
     }
 
     #[test]
