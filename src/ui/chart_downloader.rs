@@ -27,17 +27,65 @@ pub fn chart_downloader_window(ctx: &egui::Context, app: &mut App) {
         .max_width(940.0)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                if app.cfg.library_dir().is_none() {
-                    folder_setup(ui, app);
-                } else {
-                    downloader(ui, app);
-                }
+            // While a job runs, the page behind is disabled (tabs,
+            // buttons, fields unresponsive); the modal below is the
+            // only interactive element (progress + Cancel).
+            let busy = app.chart_job.is_some();
+            ui.add_enabled_ui(!busy, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    if app.cfg.library_dir().is_none() {
+                        folder_setup(ui, app);
+                    } else {
+                        downloader(ui, app);
+                    }
+                });
             });
         });
     if !open {
         app.win.chart_downloader = false;
     }
+    job_modal(ctx, app);
+}
+
+/// Centred modal progress popup shown while a fetch/download job runs.
+/// Blocks interaction with the page behind it; Cancel is the only action.
+fn job_modal(ctx: &egui::Context, app: &mut App) {
+    let Some(job) = app.chart_job.clone() else {
+        return;
+    };
+    let (label, text, fraction, cancel) = {
+        let guard = job.lock().unwrap();
+        (
+            guard.label.clone(),
+            guard.text.clone(),
+            guard.fraction,
+            guard.cancel.clone(),
+        )
+    };
+    egui::Area::new(egui::Id::new("chart-job-modal"))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(340.0);
+                ui.spacing_mut().item_spacing.y = 8.0;
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(label).strong());
+                });
+                if !text.is_empty() {
+                    ui.label(&text);
+                }
+                if let Some(fraction) = fraction {
+                    ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                });
+            });
+        });
 }
 
 /// Step 1: pick the charts library folder. Nothing is downloaded (and the
