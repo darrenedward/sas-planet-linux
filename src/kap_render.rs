@@ -298,8 +298,20 @@ pub fn paint_kap_layer(
             let tex_id = match painter.textures.get(&key) {
                 Some(id) => id,
                 None => {
-                    let Ok(bytes) = std::fs::read(&geom.png) else { continue };
-                    let Ok(img) = crate::map::decode::decode_tile(&bytes) else { continue };
+                    let Ok(decoded) = image::open(&geom.png) else { continue };
+                    // Some charts are wider than the GPU texture limit
+                    // (16384px): downscale proportionally before upload.
+                    let decoded = if decoded.width() > 8192 || decoded.height() > 8192 {
+                        decoded.resize(8192, 8192, image::imageops::FilterType::Triangle)
+                    } else {
+                        decoded
+                    };
+                    let rgba = decoded.to_rgba8();
+                    let (w, h) = rgba.dimensions();
+                    let img = eframe::egui::ColorImage::from_rgba_unmultiplied(
+                        [w as usize, h as usize],
+                        rgba.as_raw(),
+                    );
                     painter.textures.insert(ui.ctx(), key, img)
                 }
             };
