@@ -42,12 +42,13 @@ for path in files:
     ds = gdal.Open(path)
     if ds is None:
         continue
+    sgt = ds.GetGeoTransform()
     w = gdal.Warp('', ds, dstSRS='EPSG:3857', format='MEM')
     if w is None:
         continue
     gdal.Translate(png, w, format='PNG')
     gt = w.GetGeoTransform()
-    meta = {"width": w.RasterXSize, "height": w.RasterYSize, "gt": list(gt)}
+    meta = {"width": w.RasterXSize, "height": w.RasterYSize, "gt": list(gt), "src_dx": abs(sgt[1])}
     with open(js, 'w') as fh:
         json.dump(meta, fh)
     ds = None
@@ -150,6 +151,9 @@ struct KapGeom {
     /// (minx, miny, maxx, maxy) in EPSG:3857 metres.
     bounds: (f64, f64, f64, f64),
     png: PathBuf,
+    /// Native source resolution (metres/pixel, larger = smaller scale).
+    /// Used for quilting order: coarsest chart first, finest on top.
+    scale_dx: f64,
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -195,6 +199,10 @@ impl KapRenderCache {
         let geom = KapGeom {
             bounds: (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
             png: cache_dir.join(format!("{key}.png")),
+            scale_dx: v["src_dx"]
+                .as_f64()
+                .filter(|d| *d > 0.0)
+                .unwrap_or_else(|| get(1).abs()),
         };
         self.geom.insert(path.to_path_buf(), geom.clone());
         Some(geom)
@@ -283,7 +291,15 @@ pub fn paint_kap_layer(
         vp.screen.y as f64 / 2.0 * mpp,
     );
     let view = (cx_m - hw, cy_m - hh, cx_m + hw, cy_m + hh);
-    let mut drawn = 0;
+    // Chart quilting (as in OpenCPN): collect every intersecting chart
+    // quad, then paint coarsest-scale first so the largest-scale
+    // (most detailed) chart wins where they overlap.
+    struct Quad {
+        scale_dx: f64,
+        corners: [(f64, f64); 4],
+        tex_id: eframe::egui::TextureId,
+    }
+    let mut quads: Vec<Quad> = Vec::new();
     for (idx, path) in charts.iter().enumerate() {
         let Some(geom) = painter.kap_cache.geom_for(path, &cache_dir) else {
             continue;
@@ -315,27 +331,35 @@ pub fn paint_kap_layer(
                     painter.textures.insert(ui.ctx(), key, img)
                 }
             };
-            let corners = [
-                (x0, maxy),
-                (x1, maxy),
-                (x1, miny),
-                (x0, miny),
-            ];
-            let mut mesh = eframe::egui::Mesh::default();
-            mesh.texture_id = tex_id;
-            mesh.indices = vec![0, 1, 2, 0, 2, 3];
-            mesh.vertices = corners
-                .iter()
-                .enumerate()
-                .map(|(i, &(x, y))| eframe::egui::epaint::Vertex {
-                    pos: metres_to_screen(painter.vp, x, y, painter.origin),
-                    uv: eframe::egui::pos2((i == 1 || i == 2) as u32 as f32, (i >= 2) as u32 as f32),
-                    color: tint,
-                })
-                .collect();
-            ui.painter().add(eframe::egui::Shape::mesh(mesh));
-            drawn += 1;
+            quads.push(Quad {
+                scale_dx: geom.scale_dx,
+                corners: [(x0, maxy), (x1, maxy), (x1, miny), (x0, miny)],
+                tex_id,
+            });
         }
+    }
+    quads.sort_by(|a, b| {
+        b.scale_dx
+            .partial_cmp(&a.scale_dx)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut drawn = 0;
+    for quad in quads {
+        let mut mesh = eframe::egui::Mesh::default();
+        mesh.texture_id = quad.tex_id;
+        mesh.indices = vec![0, 1, 2, 0, 2, 3];
+        mesh.vertices = quad
+            .corners
+            .iter()
+            .enumerate()
+            .map(|(i, &(x, y))| eframe::egui::epaint::Vertex {
+                pos: metres_to_screen(painter.vp, x, y, painter.origin),
+                uv: eframe::egui::pos2((i == 1 || i == 2) as u32 as f32, (i >= 2) as u32 as f32),
+                color: tint,
+            })
+            .collect();
+        ui.painter().add(eframe::egui::Shape::mesh(mesh));
+        drawn += 1;
     }
     drawn
 }
