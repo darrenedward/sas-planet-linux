@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::catalog::{self, Catalog};
 use crate::ui::chart_catalogues::chart_rows;
 use crate::ui::chart_downloader::{
-    add_catalogue, chart_directory_row, dest_for_catalog, filter_row, section_box,
+    add_catalogue, dest_for_catalog, filter_row, section_box,
 };
 use crate::ui::chart_jobs::start_fetch;
 use eframe::egui::{self, RichText};
@@ -12,10 +12,6 @@ use std::path::PathBuf;
 
 pub fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     section_box(ui, "Updates", |ui| {
-        if let Some(library) = app.cfg.library_dir() {
-            chart_directory_row(ui, app, &library);
-            ui.add_space(6.0);
-        }
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), 25.0),
             egui::Layout::left_to_right(egui::Align::Center),

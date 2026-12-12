@@ -282,13 +282,16 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     });
     ui.separator();
 
+    section_box(ui, "Chart Location", |ui| {
+        chart_directory_row(ui, app, &library);
+    });
+
     job_progress(ui, app);
 
     let views: Vec<(String, String, Catalog)> = app.catalog_views.clone();
     if app.forms.chart_downloader_tab == 0 {
         crate::ui::chart_tabs::charts_tab(ui, app, &bsb_root, &views);
     } else {
-        chart_directory_row(ui, app, &library);
         crate::ui::chart_tabs::download_tab(ui, app, &bsb_root, &views);
     }
 }
