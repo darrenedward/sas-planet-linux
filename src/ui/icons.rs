@@ -84,15 +84,20 @@ impl Widget for IconButtonProxy {
                 ui.visuals().selection.bg_fill
             } else if self.raised && !response.hovered() {
                 if ui.visuals().dark_mode {
+                    // Raised card surface on dark windows.
                     ui.visuals().faint_bg_color
                 } else {
-                    Color32::from_rgb(220, 218, 219) // Gainsboro panel grey
+                    // White inside the button, like the GPS toolbar
+                    // buttons; the grey border below gives the edge.
+                    Color32::WHITE
                 }
             } else {
                 widget.bg_fill
             };
             let stroke = if self.selected {
                 ui.visuals().selection.stroke
+            } else if self.raised && !response.hovered() && !ui.visuals().dark_mode {
+                Stroke::new(1.0, Color32::from_rgb(193, 191, 192)) // Argent border
             } else {
                 widget.bg_stroke
             };
