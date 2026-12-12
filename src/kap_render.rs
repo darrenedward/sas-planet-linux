@@ -383,10 +383,24 @@ impl KapRenderCache {
                     }
                 }
                 let Ok(decoded) = image::open(&png) else { continue };
-                let decoded = if decoded.width() > 8192 || decoded.height() > 8192 {
-                    decoded.resize(8192, 8192, image::imageops::FilterType::Triangle)
-                } else {
-                    decoded
+                // Cap by pixel count (and the 16384 GPU side limit), not
+                // by side alone: wide-but-short planning-chart strips
+                // (e.g. 12966x557) keep full resolution instead of
+                // being fuzzed down to 8192 wide.
+                let decoded = {
+                    let (w, h) = (decoded.width(), decoded.height());
+                    let scale = (16384.0 / w.max(h) as f64)
+                        .min((41_000_000.0 / (w as f64 * h as f64)).sqrt())
+                        .min(1.0);
+                    if scale < 1.0 {
+                        decoded.resize(
+                            ((w as f64 * scale).round() as u32).max(1),
+                            ((h as f64 * scale).round() as u32).max(1),
+                            image::imageops::FilterType::Triangle,
+                        )
+                    } else {
+                        decoded
+                    }
                 };
                 let rgba = decoded.to_rgba8();
                 let (w, h) = rgba.dimensions();
