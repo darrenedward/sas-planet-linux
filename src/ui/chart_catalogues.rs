@@ -18,9 +18,10 @@ pub fn chart_matches(chart: &CatalogChart, filter: &str) -> bool {
 /// (the stock egui checkbox is nearly invisible at this size).
 pub fn tick_box(ui: &mut egui::Ui, selected: &mut bool) -> egui::Response {
     let size = egui::vec2(18.0, 18.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     if response.clicked() {
         *selected = !*selected;
+        response.mark_changed();
     }
     if ui.is_rect_visible(rect) {
         let dark = ui.visuals().dark_mode;
@@ -178,7 +179,7 @@ pub fn chart_rows(
                             if !installed_only {
                                 let key = selection_key(dest_root, &chart.number);
                                 let mut selected = app.catalog_selection.contains(&key);
-                                if tick_box(ui, &mut selected).changed() {
+                                if tick_box(ui, &mut selected).clicked() {
                                     if selected {
                                         app.catalog_selection.insert(key);
                                     } else {
