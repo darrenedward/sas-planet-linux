@@ -226,20 +226,42 @@ struct KapGeom {
 }
 
 /// OpenCPN quilt inclusion, expressed in zoom levels. In
-/// `Quilt::BuildChartStack`/`AdjustRefOnZoom` (quilt.cpp) a chart joins
-/// the quilt while its zoom factor (display ppm / native ppm) stays
-/// above 0.2 — i.e. display-scale denominator D <= 5x native scale S —
-/// with the smallest-scale chart extended x24 on the zoom-out side
-/// (`GetNomScaleMin` x24 for KAP), and no zoom-in limit: smaller-scale
+/// `Quilt::BuildChartStack` (quilt.cpp) a chart joins the quilt while
+/// its zoom factor (display ppm / native ppm) stays above 0.2 — i.e.
+/// display-scale denominator D <= 5x native scale S — with two
+/// extensions: the smallest-scale chart is extended x24 on the
+/// zoom-out side (`GetNomScaleMin` x24 for KAP), and charts in the
+/// centre stack (containing the viewport centre) are included down
+/// to zoom factor 0.004 (ratio 250). No zoom-in limit: smaller-scale
 /// charts always fill the gaps/notches left by finer ones. The
 /// reference-chart range (S/4..S, overlap-extended x2) picks which
 /// chart is the reference; it does not hide fill charts.
 /// `zoom` is the fractional viewport zoom; `native` is this chart's
 /// native zoom (display denominator == native scale there).
-pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool) -> bool {
+pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool, contains_centre: bool) -> bool {
     let ratio = 2f32.powf(native as f32 - zoom); // D / S
-    let max_ratio = if is_smallest { 24.0 * 1.05 } else { 5.0 * 1.05 };
+    let max_ratio = if contains_centre {
+        250.0
+    } else if is_smallest {
+        24.0 * 1.05
+    } else {
+        5.0 * 1.05
+    };
     ratio <= max_ratio
+}
+
+/// Ray-casting point-in-polygon test in EPSG:3857 xy space.
+fn point_in_polygon(poly: &[(f64, f64)], x: f64, y: f64) -> bool {
+    let mut inside = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (x1, y1) = poly[i];
+        let (x2, y2) = poly[(i + 1) % n];
+        if (y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 {
+            inside = !inside;
+        }
+    }
+    inside
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -609,7 +631,26 @@ pub fn paint_kap_layer(
     let mut quads: Vec<Quad> = Vec::new();
     for (idx, path, geom) in &candidates {
         let idx = *idx;
-        if !kap_chart_visible(geom.native_zoom, painter.vp.zoom, geom.native_zoom == smallest) {
+        // Centre-stack test (OpenCPN includes charts containing the
+        // viewport centre down to zoom factor 0.004).
+        let contains_centre = [-WORLD_METRES, 0.0, WORLD_METRES].iter().any(|off| {
+            if geom.ply.len() >= 3 {
+                let poly: Vec<(f64, f64)> =
+                    geom.ply.iter().map(|p| (p.0.0 + off, p.0.1)).collect();
+                point_in_polygon(&poly, cx_m, cy_m)
+            } else {
+                cx_m >= geom.bounds.0 + off
+                    && cx_m <= geom.bounds.2 + off
+                    && cy_m >= geom.bounds.1
+                    && cy_m <= geom.bounds.3
+            }
+        });
+        if !kap_chart_visible(
+            geom.native_zoom,
+            painter.vp.zoom,
+            geom.native_zoom == smallest,
+            contains_centre,
+        ) {
             continue;
         }
         let (minx, miny, maxx, maxy) = geom.bounds;
@@ -771,18 +812,44 @@ mod tests {
         // Mid-scale chart (native 14): included while zoom factor > 0.2
         // (ratio D/S <= ~5, i.e. down to ~2.3 levels below native), and
         // at any zoom-in (smaller charts fill gaps under finer ones).
-        assert!(kap_chart_visible(14, 14.0, false));
-        assert!(kap_chart_visible(14, 20.0, false));
-        assert!(kap_chart_visible(14, 12.0, false));
-        assert!(!kap_chart_visible(14, 11.5, false));
+        assert!(kap_chart_visible(14, 14.0, false, false));
+        assert!(kap_chart_visible(14, 20.0, false, false));
+        assert!(kap_chart_visible(14, 12.0, false, false));
+        assert!(!kap_chart_visible(14, 11.5, false, false));
         // Smallest-scale chart: x24 extension (~4.6 levels out).
-        assert!(kap_chart_visible(9, 4.5, true));
-        assert!(!kap_chart_visible(9, 4.0, true));
+        assert!(kap_chart_visible(9, 4.5, true, false));
+        assert!(!kap_chart_visible(9, 4.0, true, false));
         // Harbour-scale chart (native 18): hidden at wide zooms (no
         // inset clutter), appears once zoomed within ~2 levels.
-        assert!(!kap_chart_visible(18, 12.0, false));
-        assert!(kap_chart_visible(18, 16.0, false));
-        assert!(kap_chart_visible(18, 22.0, false));
+        assert!(!kap_chart_visible(18, 12.0, false, false));
+        assert!(kap_chart_visible(18, 16.0, false, false));
+        assert!(kap_chart_visible(18, 22.0, false, false));
+        // Centre-stack chart: included down to zoom factor 0.004
+        // (ratio 250, ~8 levels below native) — e.g. an Approaches
+        // chart stays crisp at Z9 instead of swapping to a planning
+        // chart or blank.
+        assert!(kap_chart_visible(14, 9.0, false, true));
+        assert!(kap_chart_visible(18, 11.0, false, true));
+        assert!(!kap_chart_visible(18, 9.0, false, true));
+    }
+
+    #[test]
+    fn point_in_polygon_handles_notched_ply() {
+        let poly = [
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 1.0),
+            (3.0, 1.0),
+            (3.0, 2.0),
+            (1.0, 2.0),
+            (1.0, 1.0),
+            (0.0, 1.0),
+        ];
+        assert!(point_in_polygon(&poly, 2.0, 0.5)); // bottom bar
+        assert!(point_in_polygon(&poly, 2.0, 1.5)); // top bar
+        assert!(!point_in_polygon(&poly, 0.5, 1.5)); // notch
+        assert!(!point_in_polygon(&poly, 3.5, 1.5)); // notch
+        assert!(!point_in_polygon(&poly, 5.0, 0.5)); // outside
     }
 
 }
