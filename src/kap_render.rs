@@ -581,17 +581,86 @@ impl KapRenderCache {
                 ));
             }
         }
-        // Sanity: every polygon point must lie (nearly) inside the warped
-        // raster. A transform mix-up in the decoder would put points far
-        // outside; discard the polygon and use the rectangle instead.
-        if ply.len() < 3
-            || ply.iter().any(|&((x, y), _)| {
+        // Clip the (possibly antimeridian-unwrapped) polygon to the
+        // warped raster extent (Sutherland-Hodgman). Unwrapped points
+        // past the world edge would otherwise sample clamped edge UVs
+        // and paint black nodata bands at extreme zoom-out. If most
+        // points fall far outside, the transform was garbage: discard.
+        let outside = ply
+            .iter()
+            .filter(|&((x, y), _)| {
                 let u = (x - get(0)) / (get(1) * w);
                 let v = (y - get(3)) / (get(5) * h);
                 !(-0.1..=1.1).contains(&u) || !(-0.1..=1.1).contains(&v)
             })
-        {
+            .count();
+        if ply.len() < 3 || outside * 2 > ply.len() {
             ply.clear();
+        } else if outside > 0 {
+            let (xmin, xmax) = if get(1) >= 0.0 {
+                (get(0), get(0) + get(1) * w)
+            } else {
+                (get(0) + get(1) * w, get(0))
+            };
+            let (ymin, ymax) = if get(5) >= 0.0 {
+                (get(3), get(3) + get(5) * h)
+            } else {
+                (get(3) + get(5) * h, get(3))
+            };
+            let clip_edge = |poly: Vec<(f64, f64)>, inside: &dyn Fn((f64, f64)) -> bool, intersect: &dyn Fn((f64, f64), (f64, f64)) -> (f64, f64)| {
+                let mut out = Vec::new();
+                if poly.is_empty() {
+                    return out;
+                }
+                let mut prev = *poly.last().unwrap();
+                let mut prev_in = inside(prev);
+                for cur in poly {
+                    let cur_in = inside(cur);
+                    if cur_in {
+                        if !prev_in {
+                            out.push(intersect(prev, cur));
+                        }
+                        out.push(cur);
+                    } else if prev_in {
+                        out.push(intersect(prev, cur));
+                    }
+                    prev = cur;
+                    prev_in = cur_in;
+                }
+                out
+            };
+            let mut pts: Vec<(f64, f64)> = ply.iter().map(|p| p.0).collect();
+            // Left (x >= xmin)
+            pts = clip_edge(pts, &|p| p.0 >= xmin, &|a, b| {
+                let t = (xmin - a.0) / (b.0 - a.0);
+                (xmin, a.1 + t * (b.1 - a.1))
+            });
+            // Right (x <= xmax)
+            pts = clip_edge(pts, &|p| p.0 <= xmax, &|a, b| {
+                let t = (xmax - a.0) / (b.0 - a.0);
+                (xmax, a.1 + t * (b.1 - a.1))
+            });
+            // Bottom (y >= ymin)
+            pts = clip_edge(pts, &|p| p.1 >= ymin, &|a, b| {
+                let t = (ymin - a.1) / (b.1 - a.1);
+                (a.0 + t * (b.0 - a.0), ymin)
+            });
+            // Top (y <= ymax)
+            pts = clip_edge(pts, &|p| p.1 <= ymax, &|a, b| {
+                let t = (ymax - a.1) / (b.1 - a.1);
+                (a.0 + t * (b.0 - a.0), ymax)
+            });
+            ply = pts
+                .into_iter()
+                .map(|(x, y)| {
+                    let u = ((x - get(0)) / (get(1) * w)).clamp(0.0, 1.0) as f32;
+                    let v = ((y - get(3)) / (get(5) * h)).clamp(0.0, 1.0) as f32;
+                    ((x, y), (u, v))
+                })
+                .collect();
+            if ply.len() < 3 {
+                ply.clear();
+            }
         }
         let centre = metres_to_lonlat(
             (bounds.0 + bounds.2) / 2.0,
