@@ -159,8 +159,8 @@ fn fetch_all_sources(
     job: &Arc<Mutex<ChartJobState>>,
     cancel: &std::sync::atomic::AtomicBool,
     bsb_root: &PathBuf,
+    sources: &[crate::catalog_sources::ChartSourceDef],
 ) -> Vec<String> {
-    let sources = catalog::chart_sources();
     let total = sources.len();
     let mut failures = Vec::new();
     for (i, src) in sources.iter().enumerate() {
@@ -191,7 +191,24 @@ pub fn start_update_all(app: &mut App, bsb_root: PathBuf) {
     app.chart_job = Some(job.clone());
     let cancel = job.lock().unwrap().cancel.clone();
     std::thread::spawn(move || {
-        let mut failures = fetch_all_sources(&job, &cancel, &bsb_root);
+        // Only check catalogues with charts actually installed
+        // (downloads recorded in the source folder's state file).
+        // Checking all 17 publishers when only NZ is installed is
+        // wasted work and confusing progress.
+        let relevant: Vec<crate::catalog_sources::ChartSourceDef> =
+            catalog::chart_sources()
+                .into_iter()
+                .filter(|src| {
+                    let dest = bsb_root.join(&src.dest_subdir);
+                    !catalog::read_state(&dest.join("chartdldr_pi.dat")).is_empty()
+                })
+                .collect();
+        let had_relevant = !relevant.is_empty();
+        let mut failures = if relevant.is_empty() {
+            Vec::new()
+        } else {
+            fetch_all_sources(&job, &cancel, &bsb_root, &relevant)
+        };
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             failures.push("cancelled".to_string());
         }
@@ -239,7 +256,11 @@ pub fn start_update_all(app: &mut App, bsb_root: PathBuf) {
         guard.fraction = None;
         if failures.is_empty() {
             guard.text = if items.is_empty() {
-                "All installed charts are up to date".to_string()
+                if had_relevant {
+                    "All installed charts are up to date".to_string()
+                } else {
+                    "Nothing installed to update yet — download charts from the Download tab".to_string()
+                }
             } else {
                 format!("Done: {} chart sets updated", items.len())
             };
