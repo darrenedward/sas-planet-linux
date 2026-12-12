@@ -112,28 +112,35 @@ pub fn chart_rows(
             egui::Frame::group(ui.style())
                 .inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
-                    ui.columns(2, |cols| {
-                        cols[0].label(RichText::new(title).strong());
-                        cols[0].label(RichText::new(status_text).small().color(status_color));
-                        if needs {
-                            let (label, icon) = if downloaded_epoch == 0 {
-                                ("Download", crate::ui::icons::Icon::Download)
-                            } else {
-                                ("Update", crate::ui::icons::Icon::Refresh)
-                            };
-                            cols[1].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui
-                                    .add(
-                                        crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
-                                            .enabled(!job_busy).raised(),
-                                    )
-                                    .clicked()
-                                {
-                                    clicked = true;
-                                }
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), 42.0),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(title).strong());
+                                ui.label(RichText::new(status_text).small().color(status_color));
                             });
-                        }
-                    });
+                            if needs {
+                                let (label, icon) = if downloaded_epoch == 0 {
+                                    ("Download", crate::ui::icons::Icon::Download)
+                                } else {
+                                    ("Update", crate::ui::icons::Icon::Refresh)
+                                };
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if ui
+                                        .add(
+                                            crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
+                                                .enabled(!job_busy)
+                                                .raised(),
+                                        )
+                                        .clicked()
+                                    {
+                                        clicked = true;
+                                    }
+                                });
+                            }
+                        },
+                    );
                 });
             ui.add_space(4.0);
             if clicked {

@@ -246,41 +246,36 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     });
     ui.separator();
 
-    section_box(ui, "Chart Location", |ui| {
-        let mut change_clicked = false;
-        egui::Grid::new("chart-location-grid")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| {
-                ui.label(RichText::new("Location:").strong());
-                ui.allocate_ui_with_layout(
-                    egui::vec2(ui.available_width(), 25.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                    ui.label(RichText::new(library.display().to_string()).monospace());
-                    if ui
-                        .add(
-                            crate::ui::icons::IconButtonProxy::new(
-                                crate::ui::icons::Icon::Folder,
-                                "Browse…",
-                                false,
-                                0.0,
-                            )
-                            .raised(),
-                        )
-                        .clicked()
-                    {
-                        change_clicked = true;
-                    }
-                });
-            });
-        if change_clicked {
-            app.forms.charts_dir_input = library.to_string_lossy().to_string();
-            app.cfg.general.library_dir = None;
-            let _ = app.cfg.save();
-            app.catalog_cache_key = None;
-        }
-    });
+    // Chart directory on one line (no box — it just takes up space).
+    let mut change_clicked = false;
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 25.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.label(RichText::new("Chart Directory:").strong());
+            ui.label(RichText::new(library.display().to_string()).monospace());
+            if ui
+                .add(
+                    crate::ui::icons::IconButtonProxy::new(
+                        crate::ui::icons::Icon::Folder,
+                        "Browse…",
+                        false,
+                        0.0,
+                    )
+                    .raised(),
+                )
+                .clicked()
+            {
+                change_clicked = true;
+            }
+        },
+    );
+    if change_clicked {
+        app.forms.charts_dir_input = library.to_string_lossy().to_string();
+        app.cfg.general.library_dir = None;
+        let _ = app.cfg.save();
+        app.catalog_cache_key = None;
+    }
 
     job_progress(ui, app);
 
@@ -386,29 +381,34 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
                     ui.set_min_width((avail_w - 30.0).max(0.0));
-                    ui.columns(2, |cols| {
-                        cols[0].label(format!("{} ({})", src.name, src.kind));
-                        cols[1].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if fetched {
-                                ui.label(RichText::new("fetched below").small().weak());
-                            } else {
-                                let (label, icon) = if saved {
-                                    ("Update", crate::ui::icons::Icon::Refresh)
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), 25.0),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.label(format!("{} ({})", src.name, src.kind));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if fetched {
+                                    ui.label(RichText::new("fetched below").small().weak());
                                 } else {
-                                    ("Fetch", crate::ui::icons::Icon::Download)
-                                };
-                                if ui
-                                    .add(
-                                        crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
-                                            .enabled(!job_busy),
-                                    )
-                                    .clicked()
-                                {
-                                    clicked = true;
+                                    let (label, icon) = if saved {
+                                        ("Update", crate::ui::icons::Icon::Refresh)
+                                    } else {
+                                        ("Fetch", crate::ui::icons::Icon::Download)
+                                    };
+                                    if ui
+                                        .add(
+                                            crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
+                                                .enabled(!job_busy)
+                                                .raised(),
+                                        )
+                                        .clicked()
+                                    {
+                                        clicked = true;
+                                    }
                                 }
-                            }
-                        });
-                    });
+                            });
+                        },
+                    );
                 });
             ui.add_space(2.0);
             if clicked {
