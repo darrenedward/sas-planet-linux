@@ -17,13 +17,27 @@ pub fn poll_job(app: &mut App) {
         }
         let error = guard.error.take();
         let fetched = guard.catalog.take();
+        let catalogs = std::mem::take(&mut guard.catalogs);
         let sources_updated = guard.sources_updated;
         let label = guard.label.clone();
-        (error, fetched, sources_updated, label)
+        let text = guard.text.clone();
+        (error, fetched, catalogs, sources_updated, label, text)
     };
-    let (error, fetched, sources_updated, label) = finished;
+    let (error, fetched, catalogs, sources_updated, label, text) = finished;
     app.chart_job = None;
-    if let Some(error) = error {
+    if !catalogs.is_empty() {
+        for (key, cat) in catalogs {
+            let name = if cat.title.is_empty() { key.clone() } else { cat.title.clone() };
+            app.catalog_views.retain(|(k, _, _)| k != &key);
+            app.catalog_views.push((key, name, cat));
+        }
+        app.forms.catalog_rescan = true;
+        app.notice(if error.is_some() {
+            format!("{label}: {text}")
+        } else {
+            format!("{label} loaded")
+        });
+    } else if let Some(error) = error {
         app.notice(format!("{label} failed: {error}"));
     } else if sources_updated {
         crate::catalog_sources::refresh_chart_sources();
@@ -295,6 +309,53 @@ pub fn start_update_sources_list(app: &mut App) {
                 guard.sources_updated = true;
             }
             Err(e) => guard.error = Some(format!("{e:#}")),
+        }
+        guard.done = true;
+    });
+}
+
+/// Fetch several sources' catalogues sequentially, saving each into its
+/// destination folder (the "Fetch selected" batch action).
+pub fn start_fetch_many(
+    app: &mut App,
+    items: Vec<(String, String, PathBuf)>,
+) {
+    let label = format!("Fetching {} catalogues", items.len());
+    let job = Arc::new(Mutex::new(ChartJobState::new(&label)));
+    app.chart_job = Some(job.clone());
+    let cancel = job.lock().unwrap().cancel.clone();
+    std::thread::spawn(move || {
+        let total = items.len().max(1);
+        let mut failures: Vec<String> = Vec::new();
+        for (i, (name, url, dest)) in items.iter().enumerate() {
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                failures.push("cancelled".to_string());
+                break;
+            }
+            {
+                let mut guard = job.lock().unwrap();
+                guard.text = format!("Fetching {name} ({}/{total})…", i + 1);
+                guard.fraction = Some(i as f32 / total as f32);
+            }
+            match catalog::fetch_catalog_raw(url)
+                .and_then(|(cat, raw)| {
+                    catalog::save_catalog_file(dest, url, &raw)?;
+                    Ok(cat)
+                }) {
+                Ok(cat) => {
+                    let mut guard = job.lock().unwrap();
+                    guard.catalogs.push((url.clone(), cat));
+                }
+                Err(e) => failures.push(format!("{name}: {e:#}")),
+            }
+        }
+        let mut guard = job.lock().unwrap();
+        guard.fraction = None;
+        if !failures.is_empty() {
+            guard.text = format!("Finished with {} failure(s)", failures.len());
+            guard.error = Some(failures.join("; "));
+        } else {
+            guard.text = "All catalogues fetched".to_string();
         }
         guard.done = true;
     });
