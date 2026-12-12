@@ -217,19 +217,21 @@ struct KapGeom {
 /// OpenCPN quilt scale ranges (`Quilt::AdjustRefOnZoom` in quilt.cpp),
 /// expressed in zoom levels. A chart's display-scale denominator D
 /// (relative to its native scale S) must lie in (S/4, S*mod], with:
-/// - the largest-scale chart always visible (unlimited overzoom),
+/// - the largest-scale chart unlimited on the zoom-in side only
+///   (its max scale is set to 1; zoom-out limit still applies),
 /// - the smallest-scale chart extended x24 on the zoom-out side,
 /// - other charts extended up to x2 on the zoom-out side so ranges
 ///   overlap with no holes.
 /// `zoom` is the fractional viewport zoom; `native` is this chart's
 /// native zoom (display denominator == native scale there).
 pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool, is_largest: bool) -> bool {
-    if is_largest {
-        return true;
-    }
     let ratio = 2f32.powf(native as f32 - zoom); // D / S
     let max_ratio = if is_smallest { 24.0 * 1.05 } else { 2.0 * 1.05 };
-    ratio > 0.25 && ratio <= max_ratio
+    // Largest-scale chart: unlimited zoom-in (ratio -> 0), but its
+    // zoom-out limit still applies, so harbour insets don't clutter
+    // wide views (OpenCPN sets only its max scale to 1).
+    let zoom_in_ok = is_largest || ratio > 0.25;
+    zoom_in_ok && ratio <= max_ratio
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -770,9 +772,12 @@ mod tests {
         // Smallest-scale chart: x24 extension (~4.6 levels out).
         assert!(kap_chart_visible(9, 4.5, true, false));
         assert!(!kap_chart_visible(9, 4.0, true, false));
-        // Largest-scale chart: unlimited overzoom.
+        // Largest-scale chart: unlimited overzoom, but zoom-out limit
+        // still applies (no harbour insets cluttering wide views).
         assert!(kap_chart_visible(18, 22.0, false, true));
-        assert!(kap_chart_visible(18, 5.0, false, true));
+        assert!(kap_chart_visible(18, 17.0, false, true));
+        assert!(!kap_chart_visible(18, 16.0, false, true));
+        assert!(!kap_chart_visible(18, 5.0, false, true));
     }
 
 }
