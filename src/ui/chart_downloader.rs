@@ -249,32 +249,35 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     // Tabs at the very top: Charts = installed sets + updates;
     // Download = browse and fetch new chart sets from online sources.
     ui.horizontal(|ui| {
+        let dark = ui.visuals().dark_mode;
         for (idx, title) in [(0, "Charts"), (1, "Chart List")] {
             let selected = app.forms.chart_downloader_tab == idx;
-            let color = if selected {
-                crate::ui::ACCENT_BRIGHT
+            let (fill, text_color) = if selected {
+                (crate::ui::ACCENT, egui::Color32::WHITE)
+            } else if dark {
+                (
+                    egui::Color32::TRANSPARENT,
+                    egui::Color32::from_rgb(165, 160, 152),
+                )
             } else {
-                egui::Color32::from_rgb(165, 160, 152)
+                (
+                    egui::Color32::TRANSPARENT,
+                    egui::Color32::from_rgb(120, 115, 105),
+                )
             };
-            let resp = ui.add(
-                egui::Label::new(RichText::new(title).strong().size(16.0).color(color))
-                    .sense(egui::Sense::click()),
-            );
-            if resp.clicked() {
+            let text = RichText::new(title).strong().size(16.0).color(text_color);
+            if ui
+                .add(
+                    egui::Button::new(text)
+                        .fill(fill)
+                        .stroke(egui::Stroke::NONE)
+                        .min_size(egui::vec2(96.0, 32.0)),
+                )
+                .clicked()
+            {
                 app.forms.chart_downloader_tab = idx;
             }
-            if selected {
-                let r = resp.rect;
-                ui.painter().rect_filled(
-                    egui::Rect::from_min_max(
-                        egui::pos2(r.left(), r.bottom() + 3.0),
-                        egui::pos2(r.right(), r.bottom() + 6.0),
-                    ),
-                    1.0,
-                    crate::ui::ACCENT,
-                );
-            }
-            ui.add_space(14.0);
+            ui.add_space(8.0);
         }
     });
     ui.separator();
