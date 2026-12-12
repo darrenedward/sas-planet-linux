@@ -68,12 +68,15 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
             .weak(),
     );
     if ui
-        .add(crate::ui::icons::IconButtonProxy::new(
-            crate::ui::icons::Icon::Folder,
-            "Use this folder",
-            false,
-            0.0,
-        ))
+        .add(
+            crate::ui::icons::IconButtonProxy::new(
+                crate::ui::icons::Icon::Folder,
+                "Use this folder",
+                false,
+                0.0,
+            )
+            .raised(),
+        )
         .clicked()
     {
         let input = app.forms.charts_dir_input.trim().to_string();
@@ -193,26 +196,20 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(library.display().to_string()).monospace());
                     if ui
-                        .add(crate::ui::icons::IconButtonProxy::new(
-                            crate::ui::icons::Icon::Folder,
-                            "Browse…",
-                            false,
-                            0.0,
-                        ))
+                        .add(
+                            crate::ui::icons::IconButtonProxy::new(
+                                crate::ui::icons::Icon::Folder,
+                                "Browse…",
+                                false,
+                                0.0,
+                            )
+                            .raised(),
+                        )
                         .clicked()
                     {
                         change_clicked = true;
                     }
                 });
-                ui.label("Downloads:");
-                ui.label(
-                    RichText::new(format!(
-                        "{} (shared with OpenCPN)",
-                        bsb_root.display()
-                    ))
-                    .small()
-                    .weak(),
-                );
             });
         if change_clicked {
             app.forms.charts_dir_input = library.to_string_lossy().to_string();
@@ -255,7 +252,7 @@ fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(St
                         false,
                         0.0,
                     )
-                    .enabled(app.chart_job.is_none()),
+                    .enabled(app.chart_job.is_none()).raised(),
                 )
                 .on_hover_text("Check publisher catalogues for newer chart editions")
                 .clicked()

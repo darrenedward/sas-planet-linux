@@ -54,7 +54,7 @@ pub fn first_run_window(ctx: &egui::Context, app: &mut App) {
                         false,
                         0.0,
                     )
-                    .enabled(app.forms.first_run_ack),
+                    .enabled(app.forms.first_run_ack).raised(),
                 )
                 .clicked()
             {

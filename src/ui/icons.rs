@@ -22,6 +22,10 @@ pub struct IconButtonProxy {
     selected: bool,
     min_width: f32,
     enabled: bool,
+    /// Paint on the grey panel surface instead of the standard button
+    /// fill, so the button stays distinct inside white content areas
+    /// (dialogs) rather than blending into the window background.
+    raised: bool,
 }
 
 impl IconButtonProxy {
@@ -32,7 +36,15 @@ impl IconButtonProxy {
             selected,
             min_width,
             enabled: true,
+            raised: false,
         }
+    }
+
+    /// Use the grey panel surface as the button background (for buttons
+    /// sitting in white content areas, e.g. dialogs).
+    pub fn raised(mut self) -> Self {
+        self.raised = true;
+        self
     }
 
     pub fn enabled(mut self, enabled: bool) -> Self {
@@ -70,6 +82,12 @@ impl Widget for IconButtonProxy {
             };
             let fill = if self.selected {
                 ui.visuals().selection.bg_fill
+            } else if self.raised && !response.hovered() {
+                if ui.visuals().dark_mode {
+                    ui.visuals().faint_bg_color
+                } else {
+                    Color32::from_rgb(220, 218, 219) // Gainsboro panel grey
+                }
             } else {
                 widget.bg_fill
             };

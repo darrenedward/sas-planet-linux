@@ -125,7 +125,7 @@ pub fn chart_rows(
                                 if ui
                                     .add(
                                         crate::ui::icons::IconButtonProxy::new(icon, label, false, 0.0)
-                                            .enabled(!job_busy),
+                                            .enabled(!job_busy).raised(),
                                     )
                                     .clicked()
                                 {
