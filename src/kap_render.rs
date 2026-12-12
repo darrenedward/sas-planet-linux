@@ -39,6 +39,10 @@ if clon is not None:
     # seconds; the rest pre-warm in angular-distance order.
     def _dist(path):
         try:
+            _st = os.stat(path)
+            _k = fnv(f"{path}:{_st.st_size}:{int(_st.st_mtime)}:v5")
+            if os.path.exists(os.path.join(outdir, _k + '.png')) and os.path.exists(os.path.join(outdir, _k + '.json')):
+                return 1e17  # already decoded; order irrelevant
             _ds = gdal.Open(path)
             _gt = _ds.GetGeoTransform()
             _cx = _gt[0] + (_ds.RasterXSize / 2) * _gt[1] + (_ds.RasterYSize / 2) * _gt[2]
