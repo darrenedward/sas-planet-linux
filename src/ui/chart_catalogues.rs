@@ -73,7 +73,7 @@ pub fn chart_rows(
         .map(|c| ((*c).clone(), dest_root.clone()))
         .collect();
     let mut update_clicked = false;
-    header.show(ui, |ui| {
+    header.show_unindented(ui, |ui| {
         if installed_only && !update_items.is_empty() {
             if ui
                 .add(
