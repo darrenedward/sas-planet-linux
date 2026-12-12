@@ -214,24 +214,21 @@ struct KapGeom {
     ply: Vec<((f64, f64), (f32, f32))>,
 }
 
-/// OpenCPN quilt scale ranges (`Quilt::AdjustRefOnZoom` in quilt.cpp),
-/// expressed in zoom levels. A chart's display-scale denominator D
-/// (relative to its native scale S) must lie in (S/4, S*mod], with:
-/// - the largest-scale chart unlimited on the zoom-in side only
-///   (its max scale is set to 1; zoom-out limit still applies),
-/// - the smallest-scale chart extended x24 on the zoom-out side,
-/// - other charts extended up to x2 on the zoom-out side so ranges
-///   overlap with no holes.
+/// OpenCPN quilt inclusion, expressed in zoom levels. In
+/// `Quilt::BuildChartStack`/`AdjustRefOnZoom` (quilt.cpp) a chart joins
+/// the quilt while its zoom factor (display ppm / native ppm) stays
+/// above 0.2 — i.e. display-scale denominator D <= 5x native scale S —
+/// with the smallest-scale chart extended x24 on the zoom-out side
+/// (`GetNomScaleMin` x24 for KAP), and no zoom-in limit: smaller-scale
+/// charts always fill the gaps/notches left by finer ones. The
+/// reference-chart range (S/4..S, overlap-extended x2) picks which
+/// chart is the reference; it does not hide fill charts.
 /// `zoom` is the fractional viewport zoom; `native` is this chart's
 /// native zoom (display denominator == native scale there).
-pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool, is_largest: bool) -> bool {
+pub fn kap_chart_visible(native: u8, zoom: f32, is_smallest: bool) -> bool {
     let ratio = 2f32.powf(native as f32 - zoom); // D / S
-    let max_ratio = if is_smallest { 24.0 * 1.05 } else { 2.0 * 1.05 };
-    // Largest-scale chart: unlimited zoom-in (ratio -> 0), but its
-    // zoom-out limit still applies, so harbour insets don't clutter
-    // wide views (OpenCPN sets only its max scale to 1).
-    let zoom_in_ok = is_largest || ratio > 0.25;
-    zoom_in_ok && ratio <= max_ratio
+    let max_ratio = if is_smallest { 24.0 * 1.05 } else { 5.0 * 1.05 };
+    ratio <= max_ratio
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -597,12 +594,11 @@ pub fn paint_kap_layer(
         }
     }
     let smallest = candidates.iter().map(|c| c.2.native_zoom).min().unwrap_or(0);
-    let largest = candidates.iter().map(|c| c.2.native_zoom).max().unwrap_or(0);
     // Pass 2: scale-filter (OpenCPN ranges), texture, collect quads.
     let mut quads: Vec<Quad> = Vec::new();
     for (idx, path, geom) in &candidates {
         let idx = *idx;
-        if !kap_chart_visible(geom.native_zoom, painter.vp.zoom, geom.native_zoom == smallest, geom.native_zoom == largest) {
+        if !kap_chart_visible(geom.native_zoom, painter.vp.zoom, geom.native_zoom == smallest) {
             continue;
         }
         let (minx, miny, maxx, maxy) = geom.bounds;
@@ -761,23 +757,21 @@ mod tests {
 
     #[test]
     fn kap_visibility_matches_opencpn_scale_ranges() {
-        // Mid-scale chart (native 14): visible at native and 2 in, not 3 in.
-        assert!(kap_chart_visible(14, 14.0, false, false));
-        assert!(kap_chart_visible(14, 15.9, false, false));
-        assert!(!kap_chart_visible(14, 16.0, false, false));
-        assert!(!kap_chart_visible(14, 17.0, false, false));
-        // Zoomed out: mid chart visible ~1 level below native (x2 overlap).
-        assert!(kap_chart_visible(14, 13.0, false, false));
-        assert!(!kap_chart_visible(14, 12.0, false, false));
+        // Mid-scale chart (native 14): included while zoom factor > 0.2
+        // (ratio D/S <= ~5, i.e. down to ~2.3 levels below native), and
+        // at any zoom-in (smaller charts fill gaps under finer ones).
+        assert!(kap_chart_visible(14, 14.0, false));
+        assert!(kap_chart_visible(14, 20.0, false));
+        assert!(kap_chart_visible(14, 12.0, false));
+        assert!(!kap_chart_visible(14, 11.5, false));
         // Smallest-scale chart: x24 extension (~4.6 levels out).
-        assert!(kap_chart_visible(9, 4.5, true, false));
-        assert!(!kap_chart_visible(9, 4.0, true, false));
-        // Largest-scale chart: unlimited overzoom, but zoom-out limit
-        // still applies (no harbour insets cluttering wide views).
-        assert!(kap_chart_visible(18, 22.0, false, true));
-        assert!(kap_chart_visible(18, 17.0, false, true));
-        assert!(!kap_chart_visible(18, 16.0, false, true));
-        assert!(!kap_chart_visible(18, 5.0, false, true));
+        assert!(kap_chart_visible(9, 4.5, true));
+        assert!(!kap_chart_visible(9, 4.0, true));
+        // Harbour-scale chart (native 18): hidden at wide zooms (no
+        // inset clutter), appears once zoomed within ~2 levels.
+        assert!(!kap_chart_visible(18, 12.0, false));
+        assert!(kap_chart_visible(18, 16.0, false));
+        assert!(kap_chart_visible(18, 22.0, false));
     }
 
 }
