@@ -34,7 +34,7 @@ for dp, _, fns in os.walk(root):
 files.sort()
 for path in files:
     st = os.stat(path)
-    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v4")
+    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v5")
     png = os.path.join(outdir, key + '.png')
     js = os.path.join(outdir, key + '.json')
     if os.path.exists(png) and os.path.exists(js):
@@ -90,7 +90,18 @@ for path in files:
             for (_lat, _lon) in _plys:
                 _pt = _ctply.TransformPoint(_lon, _lat)
                 _ply3857.append([_pt[0], _pt[1]])
-            if len(_ply3857) > 1 and _ply3857[0] == _ply3857[-1]:
+            # Unwrap the antimeridian (GDAL normalizes lon>180 back to
+            # negative x): walk the polygon adjusting x by +-world so
+            # consecutive points take the short way. Unwrapped points
+            # may exceed the world edge; the painter's +-world copies
+            # and UV clamping handle the seam.
+            _W = 40075016.68557849
+            for _i in range(1, len(_ply3857)):
+                while _ply3857[_i][0] - _ply3857[_i-1][0] > _W / 2:
+                    _ply3857[_i][0] -= _W
+                while _ply3857[_i][0] - _ply3857[_i-1][0] < -_W / 2:
+                    _ply3857[_i][0] += _W
+            if len(_ply3857) > 1 and (_ply3857[0] == _ply3857[-1] or abs(_ply3857[0][0] - _ply3857[-1][0]) > _W / 2 and _ply3857[0][1] == _ply3857[-1][1]):
                 _ply3857.pop()
             if len(_ply3857) >= 3:
                 meta["ply3857"] = _ply3857
@@ -122,7 +133,7 @@ pub fn kap_cache_key(path: &Path) -> String {
         .unwrap_or(0);
     format!(
         "{:016x}",
-        fnv1a64(&format!("{}:{len}:{mtime}:v4", path.display()))
+        fnv1a64(&format!("{}:{len}:{mtime}:v5", path.display()))
     )
 }
 
