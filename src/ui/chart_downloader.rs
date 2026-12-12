@@ -371,10 +371,6 @@ fn download_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(
                 );
             },
         );
-        ui.label(
-            RichText::new("Predefined by the OpenCPN chartdownloader list (RNC/KAP sets). Fetch a source to see its downloadable charts — fetched catalogues are saved into BSB_ROOT and appear in the Charts tab.")
-                .weak(),
-        );
         ui.add_space(4.0);
         let mut fetch_source: Option<(String, String, PathBuf)> = None;
         let avail_w = ui.available_width();
