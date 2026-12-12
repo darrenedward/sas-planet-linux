@@ -106,9 +106,16 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
 /// on the box's top border at the left (border masked behind the text),
 /// content padded inside, aligned left.
 fn section_box(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(6.0);
+    // Span the full window width (minus the frame's own margins) with
+    // even side margins, instead of shrinking to the widest content.
+    let avail_w = ui.available_width();
     let inner = egui::Frame::group(ui.style())
         .inner_margin(egui::Margin::same(14))
-        .show(ui, body);
+        .show(ui, |ui| {
+            ui.set_min_width((avail_w - 30.0).max(0.0));
+            body(ui);
+        });
     let rect = inner.response.rect;
     let dark = ui.visuals().dark_mode;
     let color = if dark {
