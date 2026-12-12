@@ -108,35 +108,6 @@ pub fn native_zoom(src_dx: f64, lat: f64) -> u8 {
     z.clamp(5, 20)
 }
 
-/// Pixel extent (min_x, min_y, max_x, max_y) covered by the BSB REF
-/// reference-point grid in a KAP header. The grid spans the chart area
-/// inside the neatline, inset from the raster edges by the margins —
-/// OpenCPN derives its chart region from these points, and so do we
-/// when trimming quads (see `kap_render`).
-pub fn ref_pixel_extent(path: &Path) -> Option<(f64, f64, f64, f64)> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut buf = vec![0u8; 262_144];
-    let n = f.read(&mut buf).ok()?;
-    let text = String::from_utf8_lossy(&buf[..n]);
-    let mut extent: Option<(f64, f64, f64, f64)> = None;
-    for line in text.lines() {
-        let Some(rest) = line.trim().strip_prefix("REF/") else { continue };
-        let fields: Vec<&str> = rest.split(',').collect();
-        if fields.len() < 5 {
-            continue;
-        }
-        let (Ok(x), Ok(y)) = (fields[1].trim().parse::<f64>(), fields[2].trim().parse::<f64>()) else {
-            continue;
-        };
-        extent = Some(match extent {
-            None => (x, y, x, y),
-            Some((x0, y0, x1, y1)) => (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
-        });
-    }
-    extent
-}
-
 pub fn collect_kap_files(folder: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     fn visit(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {

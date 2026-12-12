@@ -34,7 +34,7 @@ for dp, _, fns in os.walk(root):
 files.sort()
 for path in files:
     st = os.stat(path)
-    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}")
+    key = fnv(f"{path}:{st.st_size}:{int(st.st_mtime)}:v3")
     png = os.path.join(outdir, key + '.png')
     js = os.path.join(outdir, key + '.json')
     if os.path.exists(png) and os.path.exists(js):
@@ -51,6 +51,46 @@ for path in files:
     os.rename(tmp_png, png)
     gt = w.GetGeoTransform()
     meta = {"width": w.RasterXSize, "height": w.RasterYSize, "gt": list(gt), "src_dx": abs(sgt[1])}
+    # Trim to the REF-grid extent (chart area inside the neatline),
+    # computed in warped-PNG pixel space via the source geotransform.
+    # Also store the PLY coverage polygon in EPSG:3857: OpenCPN clips
+    # each chart to this polygon when quilting (its candidate region),
+    # which matters for charts whose coverage is not a full rectangle
+    # (notches where a neighbouring chart/inset takes over).
+    try:
+        import re as _re
+        from osgeo import osr as _osr
+        _data = open(path, 'rb').read(262144)
+        _s = _osr.SpatialReference(ds.GetProjection()); _s.SetAxisMappingStrategy(_osr.OAMS_TRADITIONAL_GIS_ORDER)
+        _t = _osr.SpatialReference(); _t.ImportFromEPSG(3857); _t.SetAxisMappingStrategy(_osr.OAMS_TRADITIONAL_GIS_ORDER)
+        _ct = _osr.CoordinateTransformation(_s, _t)
+        _refs = [(float(m.group(1)), float(m.group(2))) for m in _re.finditer(rb'REF/\d+,([\d.]+),([\d.]+),', _data)]
+        if _refs:
+            _xs = [r[0] for r in _refs]; _ys = [r[1] for r in _refs]
+            _pts = []
+            for (_px, _py) in [(min(_xs), min(_ys)), (max(_xs), min(_ys)), (max(_xs), max(_ys)), (min(_xs), max(_ys))]:
+                _X = sgt[0] + _px * sgt[1] + _py * sgt[2]
+                _Y = sgt[3] + _px * sgt[4] + _py * sgt[5]
+                _pts.append(_ct.TransformPoint(_X, _Y)[:2])
+            _minx = min(p[0] for p in _pts); _maxx = max(p[0] for p in _pts)
+            _miny = min(p[1] for p in _pts); _maxy = max(p[1] for p in _pts)
+            _u0 = (_minx - gt[0]) / gt[1] / w.RasterXSize; _u1 = (_maxx - gt[0]) / gt[1] / w.RasterXSize
+            _v0 = (_maxy - gt[3]) / gt[5] / w.RasterYSize; _v1 = (_miny - gt[3]) / gt[5] / w.RasterYSize
+            _cl = lambda v: max(0.0, min(1.0, v))
+            meta["trim_uv"] = [_cl(min(_u0, _u1)), _cl(min(_v0, _v1)), _cl(max(_u0, _u1)), _cl(max(_v0, _v1))]
+            meta["bounds3857"] = [_minx, _miny, _maxx, _maxy]
+        _plys = [(float(m.group(1)), float(m.group(2))) for m in _re.finditer(rb'PLY/\d+,(-?[\d.]+),(-?[\d.]+)', _data)]
+        if len(_plys) >= 3:
+            _ply3857 = []
+            for (_lat, _lon) in _plys:
+                _pt = _ct.TransformPoint(_lon, _lat)
+                _ply3857.append([_pt[0], _pt[1]])
+            if len(_ply3857) > 1 and _ply3857[0] == _ply3857[-1]:
+                _ply3857.pop()
+            if len(_ply3857) >= 3:
+                meta["ply3857"] = _ply3857
+    except Exception:
+        pass
     with open(js + '.tmp', 'w') as fh:
         json.dump(meta, fh)
     os.rename(js + '.tmp', js)
@@ -77,7 +117,7 @@ pub fn kap_cache_key(path: &Path) -> String {
         .unwrap_or(0);
     format!(
         "{:016x}",
-        fnv1a64(&format!("{}:{len}:{mtime}", path.display()))
+        fnv1a64(&format!("{}:{len}:{mtime}:v3", path.display()))
     )
 }
 
@@ -161,6 +201,12 @@ struct KapGeom {
     /// Texture sub-rectangle (u0, v0, u1, v1) of the chart area inside
     /// the neatline (from the REF grid extent), trimming raster margins.
     trim_uv: (f64, f64, f64, f64),
+    /// Coverage polygon from the header PLY lines, as (EPSG:3857 xy,
+    /// warped-PNG uv) pairs. OpenCPN quilts against this polygon (the
+    /// candidate region), so non-rectangular coverage — notches where a
+    /// neighbouring chart or inset takes over — is clipped correctly
+    /// instead of drawing the chart's full bounding rectangle.
+    ply: Vec<((f64, f64), (f32, f32))>,
 }
 
 /// OpenCPN quilt scale ranges (`Quilt::AdjustRefOnZoom` in quilt.cpp),
@@ -293,31 +339,36 @@ impl KapRenderCache {
             .as_f64()
             .filter(|d| *d > 0.0)
             .unwrap_or_else(|| get(1).abs());
-        // Trim to the REF-grid extent (chart area inside the neatline),
-        // like OpenCPN's candidate region: geo bounds and UVs shrink to
-        // the trimmed pixel rectangle, so printed margins/title blocks
-        // of finer charts never cover the chart beneath.
+        // Trimmed bounds/UVs computed by the batch decoder in warped
+        // pixel space (REF extent -> 3857 -> warped pixels); older
+        // cache entries without them fall back to the full raster.
         let (mut bounds, mut trim_uv) = (
             (get(0), get(3) + get(5) * h, get(0) + get(1) * w, get(3)),
             (0.0, 0.0, 1.0, 1.0),
         );
-        if let Some((rx0, ry0, rx1, ry1)) = crate::kap_import::ref_pixel_extent(path) {
-            if w > 0.0 && h > 0.0 && rx1 > rx0 && ry1 > ry0 {
-                trim_uv = (rx0 / w, ry0 / h, rx1 / w, ry1 / h);
-                let corners = [
-                    (rx0, ry0),
-                    (rx1, ry0),
-                    (rx1, ry1),
-                    (rx0, ry1),
-                ]
-                .map(|(px, py)| (get(0) + px * get(1) + py * get(2), get(3) + px * get(4) + py * get(5)));
-                bounds = (
-                    corners.iter().map(|c| c.0).fold(f64::INFINITY, f64::min),
-                    corners.iter().map(|c| c.1).fold(f64::INFINITY, f64::min),
-                    corners.iter().map(|c| c.0).fold(f64::NEG_INFINITY, f64::max),
-                    corners.iter().map(|c| c.1).fold(f64::NEG_INFINITY, f64::max),
-                );
+        if let (Some(tu), Some(b)) = (v["trim_uv"].as_array(), v["bounds3857"].as_array()) {
+            if tu.len() >= 4 && b.len() >= 4 {
+                let f = |arr: &[serde_json::Value], i: usize| arr[i].as_f64().unwrap_or(0.0);
+                trim_uv = (f(tu, 0), f(tu, 1), f(tu, 2), f(tu, 3));
+                bounds = (f(b, 0), f(b, 1), f(b, 2), f(b, 3));
             }
+        }
+        // Coverage polygon (PLY) with UVs in the warped PNG.
+        let mut ply: Vec<((f64, f64), (f32, f32))> = Vec::new();
+        if let Some(arr) = v["ply3857"].as_array() {
+            for p in arr {
+                let Some(xy) = p.as_array() else { continue };
+                if xy.len() < 2 {
+                    continue;
+                }
+                let (x, y) = (xy[0].as_f64().unwrap_or(0.0), xy[1].as_f64().unwrap_or(0.0));
+                let u = ((x - get(0)) / (get(1) * w)).clamp(0.0, 1.0) as f32;
+                let vv = ((y - get(3)) / (get(5) * h)).clamp(0.0, 1.0) as f32;
+                ply.push(((x, y), (u, vv)));
+            }
+        }
+        if ply.len() < 3 {
+            ply.clear();
         }
         let centre = metres_to_lonlat(
             (bounds.0 + bounds.2) / 2.0,
@@ -328,6 +379,7 @@ impl KapRenderCache {
             scale_dx,
             native_zoom: crate::kap_import::native_zoom(scale_dx, centre.lat),
             trim_uv,
+            ply,
         };
         self.geom.insert(path.to_path_buf(), geom.clone());
         Some(geom)
@@ -394,6 +446,84 @@ fn metres_to_screen(
     ) + origin.to_vec2()
 }
 
+/// Ear-clipping triangulation of a simple polygon (the PLY coverage
+/// outline). Returns triangle vertex indices into `points`, or an empty
+/// vec if the polygon is degenerate/self-intersecting enough that no
+/// valid triangulation was found (caller falls back to the rectangle).
+fn triangulate_polygon(points: &[(f64, f64)]) -> Vec<u32> {
+    fn cross(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> f64 {
+        (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    }
+    fn point_in_triangle(p: (f64, f64), a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> bool {
+        let d1 = cross(a, b, p);
+        let d2 = cross(b, c, p);
+        let d3 = cross(c, a, p);
+        let eps = -1e-9;
+        (d1 >= eps && d2 >= eps && d3 >= eps) || (d1 <= -eps && d2 <= -eps && d3 <= -eps)
+    }
+    // Drop consecutive duplicates and a duplicated closing point.
+    let mut pts: Vec<(usize, (f64, f64))> = Vec::new();
+    for (i, &p) in points.iter().enumerate() {
+        if pts.last().is_some_and(|&(_, q)| q == p) {
+            continue;
+        }
+        pts.push((i, p));
+    }
+    if pts.len() > 1 && pts.first().map(|&(_, q)| q) == pts.last().map(|&(_, q)| q) {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return Vec::new();
+    }
+    // Work counter-clockwise (positive signed area) in xy space.
+    let area2: f64 = pts
+        .iter()
+        .zip(pts.iter().cycle().skip(1))
+        .map(|(&(_, a), &(_, b))| a.0 * b.1 - b.0 * a.1)
+        .sum();
+    if area2 == 0.0 {
+        return Vec::new();
+    }
+    if area2 < 0.0 {
+        pts.reverse();
+    }
+    let mut indices: Vec<u32> = Vec::new();
+    let mut guard = pts.len() * pts.len() * 4 + 16;
+    while pts.len() > 3 {
+        if guard == 0 {
+            return Vec::new();
+        }
+        guard -= 1;
+        let mut clipped = false;
+        for i in 0..pts.len() {
+            let prev = pts[(i + pts.len() - 1) % pts.len()];
+            let cur = pts[i];
+            let next = pts[(i + 1) % pts.len()];
+            if cross(prev.1, cur.1, next.1) <= 0.0 {
+                continue; // reflex or collinear: not an ear tip
+            }
+            let ear_blocked = pts.iter().enumerate().any(|(j, &(_, p))| {
+                j != (i + pts.len() - 1) % pts.len()
+                    && j != i
+                    && j != (i + 1) % pts.len()
+                    && point_in_triangle(p, prev.1, cur.1, next.1)
+            });
+            if ear_blocked {
+                continue;
+            }
+            indices.extend([prev.0 as u32, cur.0 as u32, next.0 as u32]);
+            pts.remove(i);
+            clipped = true;
+            break;
+        }
+        if !clipped {
+            return Vec::new();
+        }
+    }
+    indices.extend([pts[0].0 as u32, pts[1].0 as u32, pts[2].0 as u32]);
+    indices
+}
+
 /// Paint every chart of a KAP set intersecting the viewport, decoding
 /// (via the cached GDAL PNGs) and uploading textures lazily.
 pub fn paint_kap_layer(
@@ -422,9 +552,10 @@ pub fn paint_kap_layer(
     // (most detailed) chart wins where they overlap.
     struct Quad {
         scale_dx: f64,
-        corners: [(f64, f64); 4],
+        /// ((EPSG:3857 xy with world offset applied), warped-PNG uv).
+        verts: Vec<((f64, f64), (f32, f32))>,
+        indices: Vec<u32>,
         tex_id: eframe::egui::TextureId,
-        uv: (f64, f64, f64, f64),
     }
     let mut budget = painter.kap_decode_budget;
     let mut pending = false;
@@ -487,11 +618,38 @@ pub fn paint_kap_layer(
                     }
                 }
             };
+            // PLY coverage polygon if we have one (OpenCPN clips each
+            // chart to it); otherwise the REF-trimmed rectangle.
+            let tris = if geom.ply.len() >= 3 {
+                triangulate_polygon(&geom.ply.iter().map(|p| p.0).collect::<Vec<_>>())
+            } else {
+                Vec::new()
+            };
+            let (verts, indices) = if tris.is_empty() {
+                let (u0, v0, u1, v1) = geom.trim_uv;
+                (
+                    vec![
+                        ((x0, maxy), (u0 as f32, v0 as f32)),
+                        ((x1, maxy), (u1 as f32, v0 as f32)),
+                        ((x1, miny), (u1 as f32, v1 as f32)),
+                        ((x0, miny), (u0 as f32, v1 as f32)),
+                    ],
+                    vec![0, 1, 2, 0, 2, 3],
+                )
+            } else {
+                (
+                    geom.ply
+                        .iter()
+                        .map(|&((x, y), uv)| ((x + offset, y), uv))
+                        .collect(),
+                    tris,
+                )
+            };
             quads.push(Quad {
                 scale_dx: geom.scale_dx,
-                corners: [(x0, maxy), (x1, maxy), (x1, miny), (x0, miny)],
+                verts,
+                indices,
                 tex_id,
-                uv: geom.trim_uv,
             });
         }
     }
@@ -504,24 +662,14 @@ pub fn paint_kap_layer(
     for quad in quads {
         let mut mesh = eframe::egui::Mesh::default();
         mesh.texture_id = quad.tex_id;
-        mesh.indices = vec![0, 1, 2, 0, 2, 3];
+        mesh.indices = quad.indices;
         mesh.vertices = quad
-            .corners
+            .verts
             .iter()
-            .enumerate()
-            .map(|(i, &(x, y))| {
-                let (u0, v0, u1, v1) = quad.uv;
-                let uv = match i {
-                    0 => eframe::egui::pos2(u0 as f32, v0 as f32),
-                    1 => eframe::egui::pos2(u1 as f32, v0 as f32),
-                    2 => eframe::egui::pos2(u1 as f32, v1 as f32),
-                    _ => eframe::egui::pos2(u0 as f32, v1 as f32),
-                };
-                eframe::egui::epaint::Vertex {
-                    pos: metres_to_screen(painter.vp, x, y, painter.origin),
-                    uv,
-                    color: tint,
-                }
+            .map(|&((x, y), uv)| eframe::egui::epaint::Vertex {
+                pos: metres_to_screen(painter.vp, x, y, painter.origin),
+                uv: eframe::egui::pos2(uv.0, uv.1),
+                color: tint,
             })
             .collect();
         ui.painter().add(eframe::egui::Shape::mesh(mesh));
@@ -560,6 +708,38 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn triangulate_ply_polygon_with_notch() {
+        // Simplified NZ561202-like coverage: rectangle with a rectangular
+        // notch bitten out of the bottom edge (neighbouring chart's area).
+        let poly = [
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 1.0),
+            (3.0, 1.0),
+            (3.0, 2.0),
+            (1.0, 2.0),
+            (1.0, 1.0),
+            (0.0, 1.0),
+        ];
+        let tris = triangulate_polygon(&poly);
+        assert_eq!(tris.len(), (poly.len() - 2) * 3);
+        // Triangle areas must sum to the polygon area (8 - 2 = 6).
+        let tri_area = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+            ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs() / 2.0
+        };
+        let total: f64 = tris
+            .chunks(3)
+            .map(|t| tri_area(poly[t[0] as usize], poly[t[1] as usize], poly[t[2] as usize]))
+            .sum();
+        assert!((total - 6.0).abs() < 1e-9, "triangulated area {total} != 6");
+        // Clockwise input (reversed) triangulates identically in area.
+        let mut rev = poly;
+        rev.reverse();
+        let tris = triangulate_polygon(&rev);
+        assert_eq!(tris.len(), (poly.len() - 2) * 3);
+    }
+
     #[test]
     fn kap_visibility_matches_opencpn_scale_ranges() {
         // Mid-scale chart (native 14): visible at native and 2 in, not 3 in.
