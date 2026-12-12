@@ -777,28 +777,64 @@ fn paint_basemap(
     view: &(f64, f64, f64, f64),
 ) {
     let rect = eframe::egui::Rect::from_min_size(painter.origin, painter.vp.screen);
+    // Ocean fill behind everything.
     ui.painter()
         .rect_filled(rect, 0.0, eframe::egui::Color32::from_rgb(169, 199, 231));
     let land = eframe::egui::Color32::from_rgb(204, 204, 153);
     for ring in land_rings() {
-        for offset in [-WORLD_METRES, 0.0, WORLD_METRES] {
-            let (x0, x1) = (ring.bbox.0 + offset, ring.bbox.2 + offset);
-            if x1 < view.0 || x0 > view.2 || ring.bbox.3 < view.1 || ring.bbox.1 > view.3 {
-                continue;
+        // Clip the land ring to the visible viewport; if it crosses the
+        // antimeridian we still only draw the intersected portion so we
+        // never triplicate the geometry.
+        let (vx0, vx1, vy0, vy1) = (view.0, view.2, view.1, view.3);
+        let mut pts: Vec<(f64, f64)> = ring
+            .pts
+            .iter()
+            .map(|&(x, y)| {
+                // Unwrap longitude so the ring stays contiguous across
+                // the antimeridian if the viewport spans it.
+                let x = if x - vx0 > WORLD_METRES * 2.0 {
+                    // viewport is wider than a hemisphere — unwrap
+                    x - 2.0 * WORLD_METRES
+                } else {
+                    x
+                };
+                (x, y)
+            })
+            .collect();
+        // Sutherland-Hodgman clip to viewport rect.
+        let inside = |p: (f64, f64)| p.0 >= vx0 && p.0 <= vx1 && p.1 >= vy0 && p.1 <= vy1;
+        let intersect = |a: (f64, f64), b: (f64, f64)| {
+            let t = (vx0 - a.0) / (b.0 - a.0);
+            (vx0, a.1 + t * (b.1 - a.1))
+        };
+        if pts.len() < 3 { continue; }
+        let mut out = Vec::new();
+        let mut prev = *pts.last().unwrap();
+        let mut prev_in = inside(prev);
+        for cur in &pts {
+            let cur_in = inside(*cur);
+            if cur_in {
+                if !prev_in { out.push(intersect(prev, *cur)); }
+                out.push(*cur);
+            } else if prev_in {
+                out.push(intersect(prev, *cur));
             }
-            let mut mesh = eframe::egui::Mesh::default();
-            mesh.indices = ring.tris.clone();
-            mesh.vertices = ring
-                .pts
-                .iter()
-                .map(|&(x, y)| eframe::egui::epaint::Vertex {
-                    pos: metres_to_screen(painter.vp, x + offset, y, painter.origin),
-                    uv: eframe::egui::pos2(0.0, 0.0),
-                    color: land,
-                })
-                .collect();
-            ui.painter().add(eframe::egui::Shape::mesh(mesh));
+            prev = *cur;
+            prev_in = cur_in;
         }
+        if out.len() < 3 { continue; }
+        // Build the egui mesh from the clipped polygon.
+        let mut mesh = eframe::egui::Mesh::default();
+        mesh.indices = ring.tris.clone();
+        mesh.vertices = out
+            .iter()
+            .map(|&(x, y)| eframe::egui::epaint::Vertex {
+                pos: metres_to_screen(painter.vp, x, y, painter.origin),
+                uv: eframe::egui::pos2(0.0, 0.0),
+                color: land,
+            })
+            .collect();
+        ui.painter().add(eframe::egui::Shape::mesh(mesh));
     }
 }
 
