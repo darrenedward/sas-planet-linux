@@ -596,7 +596,7 @@ impl KapRenderCache {
             .count();
         if ply.len() < 3 || outside * 2 > ply.len() {
             ply.clear();
-        } else if outside > 0 {
+        } else {
             let (xmin, xmax) = if get(1) >= 0.0 {
                 (get(0), get(0) + get(1) * w)
             } else {
