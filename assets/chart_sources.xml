@@ -26,6 +26,10 @@
         <catalog><name>USA ENC 17 CGD (Alaska)</name><type>ENC</type><location>https://www.charts.noaa.gov/ENCs/17CGD_ENCProdCat.xml</location><dir>{USERDATA}/ENC/US_CGD17</dir></catalog>
         <catalog><name>NOAA MBTiles</name><type>MBTiles</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NOAA_MBTiles_Catalog.xml</location><dir>{USERDATA}/MBTiles/NOAA</dir></catalog>
         <catalog><name>GEBCO shaded relief MBTiles</name><type>MBTiles</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/refs/heads/master/GEBCO_MBTiles_Catalog.xml</location><dir>{USERDATA}/MBTiles/GEBCO</dir></catalog>
+        <catalog><name>Brasil RNC Nautical Charts</name><type>RNC</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml</location><dir>{USERDATA}/RNC/BRASIL</dir></catalog>
+        <catalog><name>US Pilot Charts</name><type>RNC</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml</location><dir>{USERDATA}/RNC/PILOT_CHARTS</dir></catalog>
+        <catalog><name>All GSHHG basemaps</name><type>GSHHG</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/GSHHG_Catalog.xml</location><dir>{USERDATA}/GSHHG</dir></catalog>
+        <catalog><name>All OSM basemaps</name><type>SHP</type><location>https://raw.githubusercontent.com/chartcatalogs/catalogs/master/OSMSHP_Catalog.xml</location><dir>{USERDATA}/OSMSHP</dir></catalog>
       </catalogs>
     </section>
   </sections>

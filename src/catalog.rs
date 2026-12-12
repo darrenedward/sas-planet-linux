@@ -303,6 +303,39 @@ pub fn download_chart(
             progress(outcome.bytes, total);
         }
         drop(file);
+        // .tar.xz archives (Brasil RNC, US Pilot, GSHHG/OSM basemaps):
+        // stream-decompress and extract the same chart-shaped entries.
+        let lower_url = url_path.to_lowercase();
+        if lower_url.ends_with(".tar.xz") || lower_url.ends_with(".txz") {
+            let file = std::fs::File::open(&tmp_zip)?;
+            let mut archive = tar::Archive::new(xz2::read::XzDecoder::new(file));
+            for entry in archive.entries()? {
+                if cancel.load(Ordering::Relaxed) {
+                    bail!("download cancelled");
+                }
+                let mut entry = entry?;
+                let Some(rel) = entry
+                    .path()
+                    .ok()
+                    .and_then(|p| safe_entry_path(&p.to_string_lossy()))
+                else {
+                    outcome.skipped += 1;
+                    continue;
+                };
+                if !is_chart_file(&rel) {
+                    outcome.skipped += 1;
+                    continue;
+                }
+                let dest = bsb_root.join(&rel);
+                if let Some(parent) = dest.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                let mut out = std::fs::File::create(&dest)?;
+                std::io::copy(&mut entry, &mut out)?;
+                outcome.extracted += 1;
+            }
+            return Ok(());
+        }
         let zip_file = std::fs::File::open(&tmp_zip)?;
         let mut archive = zip::ZipArchive::new(zip_file)
             .with_context(|| format!("opening downloaded zip for {}", chart.number))?;
@@ -344,7 +377,10 @@ fn is_chart_file(path: &Path) -> bool {
             .and_then(|e| e.to_str())
             .map(str::to_lowercase)
             .as_deref(),
-        Some("kap" | "bsb" | "xml" | "dat" | "txt" | "pdf" | "000" | "031" | "mbtiles")
+        Some(
+            "kap" | "bsb" | "xml" | "dat" | "txt" | "pdf" | "000" | "031" | "mbtiles" | "shp"
+            | "shx" | "dbf" | "prj" | "gshhg",
+        )
     )
 }
 

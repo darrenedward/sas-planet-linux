@@ -24,34 +24,9 @@ pub struct ChartSourceDef {
 /// enabled source before a release.
 pub const DISABLED_CHART_SOURCES: &[(&str, &str, &str)] = &[
     (
-        "Brasil RNC Nautical Charts",
-        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml",
-        "catalogue ships .tar.xz archives; downloader needs tar/xz support",
-    ),
-    (
-        "Peru RNC Nautical Charts",
-        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PE_RNC_Catalog.xml",
-        "catalogue ships .rar archives; downloader needs RAR support",
-    ),
-    (
-        "US Pilot Charts",
-        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml",
-        "catalogue ships .tar.xz archives; downloader needs tar/xz support",
-    ),
-    (
         "Brasil Inland ENC Charts",
         "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_IENC_Catalog.xml",
         "S-57 ENC charts, not KAP; needs ENC support in the app",
-    ),
-    (
-        "All GSHHG basemaps",
-        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/GSHHG_Catalog.xml",
-        "catalogue ships .tar.xz shapefiles; downloader needs tar/xz support",
-    ),
-    (
-        "All OSM basemaps",
-        "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/OSMSHP_Catalog.xml",
-        "catalogue ships .tar.xz shapefiles; downloader needs tar/xz support",
     ),
 ];
 
@@ -66,11 +41,10 @@ fn is_disabled(location: &str) -> bool {
 /// `DISABLED_CHART_SOURCES` with the reason.
 pub fn builtin_chart_sources() -> Vec<ChartSourceDef> {
     // Disabled until the blocker is resolved (see DISABLED_CHART_SOURCES):
-    // ("Brasil RNC Nautical Charts", BR_RNC_Catalog.xml) — .tar.xz archives
-    // ("Peru RNC Nautical Charts", PE_RNC_Catalog.xml) — .rar archives
-    // ("US Pilot Charts", PILOT_Catalog.xml) — .tar.xz archives
-    // ("Brasil Inland ENC Charts", BR_IENC_Catalog.xml) — inland ENC
-    // ("All GSHHG basemaps" / "All OSM basemaps") — .tar.xz shapefiles
+    // ("Brasil Inland ENC Charts", BR_IENC_Catalog.xml) — inland ENC:
+    // downloadable for OpenCPN via coastal ENC, in-app rendering pending.
+    // Peru RNC (.rar archives) was dropped entirely: niche coverage and
+    // no practical pure-Rust RAR support (see WISHLIST.md).
     // Verified live 2026-12: RNC zips of KAP, NOAA ENC <cell> catalogues
     // (zip of S-57 .000 cells), NOAA/GEBCO MBTiles catalogues.
     [
@@ -79,6 +53,10 @@ pub fn builtin_chart_sources() -> Vec<ChartSourceDef> {
         ("Belgium OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-be/OSM-raster-be-catalog.xml", "BE_OSMRASTER"),
         ("Germany OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-de/OSM-raster-de-catalog.xml", "DE_OSMRASTER"),
         ("The Netherlands OSM Raster Charts", "RNC", "https://charts.openwaterkaart.nl/OSM-raster-nl/OSM-raster-nl-catalog.xml", "NL_OSMRASTER"),
+        ("Brasil RNC Nautical Charts", "RNC", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/BR_RNC_Catalog.xml", "BRASIL"),
+        ("US Pilot Charts", "RNC", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/PILOT_Catalog.xml", "PILOT_CHARTS"),
+        ("All GSHHG basemaps", "GSHHG", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/GSHHG_Catalog.xml", "GSHHG"),
+        ("All OSM basemaps", "SHP", "https://raw.githubusercontent.com/chartcatalogs/catalogs/master/OSMSHP_Catalog.xml", "OSMSHP"),
         ("USA ENC Charts (All)", "ENC", "https://www.charts.noaa.gov/ENCs/ENCProdCat.xml", "ENC/US"),
         ("USA ENC 01 CGD (New England)", "ENC", "https://www.charts.noaa.gov/ENCs/01CGD_ENCProdCat.xml", "ENC/US_CGD01"),
         ("USA ENC 05 CGD", "ENC", "https://www.charts.noaa.gov/ENCs/05CGD_ENCProdCat.xml", "ENC/US_CGD05"),
@@ -135,7 +113,9 @@ pub fn parse_chart_sources(text: &str) -> Vec<ChartSourceDef> {
                             || src.location.contains("_IENC_");
                         let supported = src.kind.eq_ignore_ascii_case("RNC")
                             || src.kind.eq_ignore_ascii_case("ENC")
-                            || src.kind.eq_ignore_ascii_case("MBTiles");
+                            || src.kind.eq_ignore_ascii_case("MBTiles")
+                            || src.kind.eq_ignore_ascii_case("GSHHG")
+                            || src.kind.eq_ignore_ascii_case("SHP");
                         if supported
                             && !src.location.is_empty()
                             && !inland_enc

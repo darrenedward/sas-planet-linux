@@ -207,6 +207,40 @@ fn filter_row(ui: &mut egui::Ui, app: &mut App) {
     ui.add_space(6.0);
 }
 
+/// Chart directory picker row: label, path, and Browse… on one line.
+/// Changing it returns to the folder-setup step (nothing is deleted).
+fn chart_directory_row(ui: &mut egui::Ui, app: &mut App, library: &std::path::Path) {
+    let mut change_clicked = false;
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 25.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.label(RichText::new("Chart Directory:").strong());
+            ui.label(RichText::new(library.display().to_string()).monospace());
+            if ui
+                .add(
+                    crate::ui::icons::IconButtonProxy::new(
+                        crate::ui::icons::Icon::Folder,
+                        "Browse…",
+                        false,
+                        0.0,
+                    )
+                    .raised(),
+                )
+                .clicked()
+            {
+                change_clicked = true;
+            }
+        },
+    );
+    if change_clicked {
+        app.forms.charts_dir_input = library.to_string_lossy().to_string();
+        app.cfg.general.library_dir = None;
+        let _ = app.cfg.save();
+        app.catalog_cache_key = None;
+    }
+}
+
 fn downloader(ui: &mut egui::Ui, app: &mut App) {
     let Some(library) = app.cfg.library_dir() else {
         return;
@@ -246,49 +280,23 @@ fn downloader(ui: &mut egui::Ui, app: &mut App) {
     });
     ui.separator();
 
-    // Chart directory on one line (no box — it just takes up space).
-    let mut change_clicked = false;
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), 25.0),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            ui.label(RichText::new("Chart Directory:").strong());
-            ui.label(RichText::new(library.display().to_string()).monospace());
-            if ui
-                .add(
-                    crate::ui::icons::IconButtonProxy::new(
-                        crate::ui::icons::Icon::Folder,
-                        "Browse…",
-                        false,
-                        0.0,
-                    )
-                    .raised(),
-                )
-                .clicked()
-            {
-                change_clicked = true;
-            }
-        },
-    );
-    if change_clicked {
-        app.forms.charts_dir_input = library.to_string_lossy().to_string();
-        app.cfg.general.library_dir = None;
-        let _ = app.cfg.save();
-        app.catalog_cache_key = None;
-    }
-
     job_progress(ui, app);
 
     let views: Vec<(String, String, Catalog)> = app.catalog_views.clone();
     if app.forms.chart_downloader_tab == 0 {
         charts_tab(ui, app, &bsb_root, &views);
     } else {
+        chart_directory_row(ui, app, &library);
         download_tab(ui, app, &bsb_root, &views);
     }
 }
 
 fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &[(String, String, Catalog)]) {
     section_box(ui, "Updates", |ui| {
+        if let Some(library) = app.cfg.library_dir() {
+            chart_directory_row(ui, app, &library);
+            ui.add_space(6.0);
+        }
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), 25.0),
             egui::Layout::left_to_right(egui::Align::Center),

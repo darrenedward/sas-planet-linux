@@ -30,16 +30,15 @@
   rendering for an overlay.
 
 - [ ] **Official-chart catalogue coverage (builder-maintained):** The
-  downloader ships only catalogues verified to serve zip-of-KAP downloads
-  (NZ, Argentina, Belgium/Germany/Netherlands OSM raster). Before every
+  downloader ships only catalogues verified to serve downloadable chart
+  archives (zip/.tar.xz of KAP, ENC cells, MBTiles, shapefile basemaps).
+  Before every
   release, run the live validation (`cargo test live_catalogues --
   --ignored`); fix broken sources, or disable them in
   `DISABLED_CHART_SOURCES` (`src/catalog.rs`) with a note here. Currently
   disabled, with the work needed to enable them:
-  - Brasil RNC and US Pilot Charts ship `.tar.xz` archives — add tar/xz
-    extraction to the downloader.
-  - Peru RNC ships `.rar` archives — decide on RAR support (extraction
-    library licensing/practicality) or find a zip source.
+  - Peru RNC was dropped (ships `.rar` archives; niche coverage and no
+    practical pure-Rust RAR support — revisit only if a zip source appears).
   - Inland ENC catalogues (e.g. Brasil) are not offered yet. Coastal
     ENC catalogues (USA All + Coast Guard districts) ARE downloadable
     into the shared chart folder for OpenCPN; rendering ENC (S-57) in
