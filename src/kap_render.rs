@@ -279,30 +279,62 @@ fn kap_scale_ranges(natives_desc: &[u8]) -> Vec<(f32, f32)> {
     ranges
 }
 
-/// Reference-chart selection as in OpenCPN: the finest chart whose
-/// scale range contains the display scale. When no range contains it
-/// (the "gap" between tiers, where OpenCPN keeps the previous
-/// reference thanks to zoom hysteresis), fall back to the coarsest
-/// chart already zoomed out beyond its range — the tier a user
-/// zooming out from fine detail would still be looking at.
+/// Reference-chart selection with OpenCPN's zoom hysteresis
+/// (`AdjustRefOnZoomIn`/`AdjustRefOnZoomOut` in quilt.cpp):
+/// - proposed = finest chart whose scale range contains the display;
+/// - zooming in: switch only to a proposed chart finer-or-equal than
+///   the current reference, otherwise keep the current reference;
+/// - zooming out: switch to the proposed chart if any, otherwise
+///   keep the current reference (the "gap" between tiers);
+/// - panning / no current reference on screen: proposed, else the
+///   coarsest chart already zoomed out beyond its range (gap
+///   fallback), else the coarsest chart.
+/// `natives_desc` must be non-empty, sorted finest first, unique.
+pub fn kap_select_reference(
+    natives_desc: &[u8],
+    zoom: f32,
+    last_ref: Option<u8>,
+    last_zoom: f32,
+) -> u8 {
+    let ranges = kap_scale_ranges(natives_desc);
+    let ratio = |i: usize| 2f32.powf(natives_desc[i] as f32 - zoom);
+    let proposed = natives_desc
+        .iter()
+        .enumerate()
+        .find(|(i, _)| ratio(*i) > ranges[*i].0 && ratio(*i) < ranges[*i].1 * 1.05)
+        .map(|(_, &n)| n);
+    let gap_fallback = || {
+        natives_desc
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(i, _)| ratio(*i) > ranges[*i].1 * 1.05)
+            .map(|(_, &n)| n)
+            .unwrap_or(*natives_desc.last().unwrap())
+    };
+    let Some(cur) = last_ref.filter(|r| natives_desc.contains(r)) else {
+        return proposed.unwrap_or_else(gap_fallback);
+    };
+    if zoom > last_zoom + f32::EPSILON {
+        // Zooming in: only switch to finer-or-equal proposed tiers.
+        match proposed {
+            Some(p) if p >= cur => p,
+            _ => cur,
+        }
+    } else if zoom < last_zoom - f32::EPSILON {
+        // Zooming out: switch to any proposed tier, else keep current.
+        proposed.unwrap_or(cur)
+    } else {
+        cur
+    }
+}
+
+/// Stateless reference selection (no hysteresis history).
 pub fn kap_reference_native(natives_desc: &[u8], zoom: f32) -> Option<u8> {
     if natives_desc.is_empty() {
         return None;
     }
-    let ranges = kap_scale_ranges(natives_desc);
-    for (i, &n) in natives_desc.iter().enumerate() {
-        let ratio = 2f32.powf(n as f32 - zoom);
-        if ratio > ranges[i].0 && ratio < ranges[i].1 * 1.05 {
-            return Some(n);
-        }
-    }
-    for (i, &n) in natives_desc.iter().enumerate().rev() {
-        let ratio = 2f32.powf(n as f32 - zoom);
-        if ratio > ranges[i].1 * 1.05 {
-            return Some(n);
-        }
-    }
-    Some(*natives_desc.last().unwrap())
+    Some(kap_select_reference(natives_desc, zoom, None, zoom))
 }
 
 /// Quilt inclusion as in OpenCPN's `BuildQuilt`: the reference chart
@@ -324,8 +356,13 @@ pub fn kap_chart_included(native: u8, ref_native: u8, zoom: f32) -> bool {
 /// where the reference tier's coverage ends (e.g. east of the
 /// planning chart's PLY edge at Waikato Z9) instead of leaving
 /// blank holes — without ever overdrawing the reference tier.
+/// Limited to the next two tiers above the reference so adjacent
+/// areas never show wildly mismatched feature scales (OpenCPN
+/// keeps tiers disciplined by its reference ranges).
 pub fn kap_chart_underlay(native: u8, ref_native: u8, zoom: f32) -> bool {
-    native > ref_native && 2f32.powf(native as f32 - zoom) <= 250.0
+    native > ref_native
+        && native <= ref_native + 2
+        && 2f32.powf(native as f32 - zoom) <= 250.0
 }
 
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
@@ -342,6 +379,10 @@ pub struct KapRenderCache {
     decode_rx: Option<std::sync::mpsc::Receiver<(PathBuf, eframe::egui::ColorImage)>>,
     inflight: std::collections::HashSet<PathBuf>,
     decoded: std::collections::HashMap<PathBuf, eframe::egui::ColorImage>,
+    /// Hysteresis state for reference-chart selection (OpenCPN keeps
+    /// the previous reference through tier gaps while zooming).
+    last_ref_native: Option<u8>,
+    last_zoom: f32,
 }
 
 impl KapRenderCache {
@@ -352,8 +393,15 @@ impl KapRenderCache {
         let (req_tx, req_rx) = std::sync::mpsc::channel::<PathBuf>();
         let (res_tx, res_rx) =
             std::sync::mpsc::channel::<(PathBuf, eframe::egui::ColorImage)>();
-        std::thread::spawn(move || {
-            while let Ok(path) = req_rx.recv() {
+        // Three workers share the request queue: decoding/resizing
+        // multi-megapixel chart PNGs serially made tier transitions
+        // sit on blurry wrong-tier textures for seconds.
+        let req_rx = std::sync::Arc::new(std::sync::Mutex::new(req_rx));
+        for _ in 0..3 {
+            let req_rx = req_rx.clone();
+            let res_tx = res_tx.clone();
+            std::thread::spawn(move || {
+            while let Ok(path) = req_rx.lock().unwrap().recv() {
                 let key = kap_cache_key(&path);
                 let Some(cache_dir) = kap_cache_dir() else { continue };
                 let png = cache_dir.join(format!("{key}.png"));
@@ -412,7 +460,8 @@ impl KapRenderCache {
                     break;
                 }
             }
-        });
+            });
+        }
         self.decode_tx = Some(req_tx);
         self.decode_rx = Some(res_rx);
     }
@@ -767,7 +816,24 @@ pub fn paint_kap_layer(
     let mut natives_desc: Vec<u8> = candidates.iter().map(|c| c.2.native_zoom).collect();
     natives_desc.sort_unstable_by(|a, b| b.cmp(a));
     natives_desc.dedup();
-    let ref_native = kap_reference_native(&natives_desc, painter.vp.zoom).unwrap_or(0);
+    let ref_native = if natives_desc.is_empty() {
+        0
+    } else if painter.kap_decode_budget > 0 {
+        // Main view: hysteresis reference selection, updated per frame.
+        let r = kap_select_reference(
+            &natives_desc,
+            painter.vp.zoom,
+            painter.kap_cache.last_ref_native,
+            painter.kap_cache.last_zoom,
+        );
+        painter.kap_cache.last_ref_native = Some(r);
+        painter.kap_cache.last_zoom = painter.vp.zoom;
+        r
+    } else {
+        // Minimap (no texture uploads): stateless selection, and do
+        // not disturb the main view's hysteresis state.
+        kap_reference_native(&natives_desc, painter.vp.zoom).unwrap_or(0)
+    };
     // Pass 2: reference tier + coarser charts on top; eclipsed finer
     // charts as underlay (fill coverage gaps only). Texture uploads
     // prioritise the included tier.
@@ -960,8 +1026,11 @@ mod tests {
         assert!(!kap_chart_included(17, 14, 9.5));
         assert!(kap_chart_included(14, 14, 9.5));
         assert!(kap_chart_included(6, 14, 9.5));
-        // Eclipsed finer charts still fill coverage gaps as underlay.
+        // Eclipsed finer charts still fill coverage gaps as underlay,
+        // but only within two tiers above the reference.
         assert!(kap_chart_underlay(15, 14, 9.5));
+        assert!(kap_chart_underlay(16, 14, 13.0));
+        assert!(!kap_chart_underlay(17, 14, 13.0));
         assert!(!kap_chart_underlay(14, 14, 9.5));
         assert!(!kap_chart_underlay(17, 14, 3.0));
         // Zoomed in to harbour native scale: harbour becomes reference.
@@ -976,6 +1045,14 @@ mod tests {
         assert_eq!(kap_reference_native(&[9], 3.0), Some(9));
         assert!(kap_chart_included(9, 9, 3.0));
         assert_eq!(kap_reference_native(&[], 10.0), None);
+        // Hysteresis (OpenCPN AdjustRefOnZoomIn/Out): zooming out
+        // through a tier gap keeps the current reference; zooming in
+        // only switches to finer-or-equal containing tiers.
+        assert_eq!(kap_select_reference(&natives, 16.5, None, 16.5), 15);
+        assert_eq!(kap_select_reference(&natives, 12.0, Some(15), 16.5), 15);
+        assert_eq!(kap_select_reference(&natives, 7.0, Some(15), 9.5), 6);
+        assert_eq!(kap_select_reference(&natives, 16.5, Some(14), 12.0), 15);
+        assert_eq!(kap_select_reference(&natives, 9.5, Some(14), 12.0), 14);
     }
 
 }
