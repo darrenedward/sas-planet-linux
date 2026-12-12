@@ -32,13 +32,16 @@ pub fn tick_box(ui: &mut egui::Ui, selected: &mut bool) -> egui::Response {
             )
         } else if dark {
             (
-                egui::Color32::from_rgb(30, 45, 56),
-                egui::Color32::from_rgb(140, 130, 120),
+                egui::Color32::from_rgb(52, 48, 44),
+                egui::Color32::from_rgb(150, 140, 128),
             )
         } else {
+            // Unchecked: Gainsboro grey fill so the box stays visible on
+            // both white window areas and silver card surfaces; the
+            // darker grey border defines its edge either way.
             (
-                egui::Color32::WHITE,
-                egui::Color32::from_rgb(120, 115, 105),
+                egui::Color32::from_rgb(220, 218, 219),
+                egui::Color32::from_rgb(150, 145, 140),
             )
         };
         let painter = ui.painter();
