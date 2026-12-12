@@ -1,5 +1,6 @@
 pub mod chart_downloader;
 pub mod first_run;
+pub mod chart_catalogues;
 pub mod chart_jobs;
 pub mod compass;
 pub mod dialogs;
