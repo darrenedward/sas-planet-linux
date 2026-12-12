@@ -42,6 +42,7 @@ pub struct PackInfo {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Windows {
     pub first_run_wizard: bool,
+    pub kap_import: bool,
     pub go_to: bool,
     pub anchor_watch: bool,
     pub about: bool,
@@ -111,6 +112,8 @@ pub struct Forms {
     /// 0 = Charts (installed), 1 = Download (browse sources).
     pub chart_downloader_tab: usize,
     pub catalog_filter: String,
+    pub kap_folder_input: String,
+    pub kap_name_input: String,
     pub first_run_choice: usize,
     pub first_run_ack: bool,
     pub import_path: String,
@@ -152,6 +155,8 @@ pub struct ChartJobState {
     pub catalog: Option<(String, crate::catalog::Catalog)>,
     pub catalogs: Vec<(String, crate::catalog::Catalog)>,
     pub sources_updated: bool,
+    /// (pack path, source id) converted by a finished KAP import job.
+    pub kap_pack: Option<(PathBuf, String)>,
     pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -166,6 +171,7 @@ impl ChartJobState {
             catalog: None,
             catalogs: Vec::new(),
             sources_updated: false,
+            kap_pack: None,
             cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
@@ -258,6 +264,50 @@ impl App {
             );
             zmp_loaded = Some((extra.len(), skipped));
             sources.extend(extra);
+        }
+        // Synthesize a Local Maps source for each imported pack whose
+        // chart type is not a built-in/.zmp source (e.g. converted KAP
+        // hydrographic packs registered under their own id).
+        {
+            let mut known: HashSet<String> = sources.iter().map(|s| s.id.clone()).collect();
+            let mut synthesized: Vec<SourceDef> = Vec::new();
+            for pack in &cfg.packs {
+                if known.contains(&pack.source) {
+                    continue;
+                }
+                known.insert(pack.source.clone());
+                let path = crate::config::expand_tilde(&pack.path.to_string_lossy());
+                let (mut name, mut max_zoom) = (pack.source.clone(), 19u8);
+                if let Ok(db) = crate::storage::mbtiles::Mbtiles::open(&path, false) {
+                    if let Ok(meta) = db.metadata() {
+                        if let Some(n) = meta.get("name") {
+                            name = n.clone();
+                        }
+                        if let Some(z) = meta.get("maxzoom").and_then(|v| v.parse().ok()) {
+                            max_zoom = z;
+                        }
+                    }
+                    if let Ok(Some((_, z))) = db.zoom_range() {
+                        max_zoom = max_zoom.max(z);
+                    }
+                }
+                synthesized.push(SourceDef {
+                    id: pack.source.clone(),
+                    name,
+                    group: "Local Maps".to_string(),
+                    hotkey: None,
+                    kind: crate::sources::SourceKind::LocalOnly,
+                    overlay: false,
+                    max_zoom,
+                    referer: None,
+                    origin: None,
+                    credit: "Local hydrographic charts".to_string(),
+                });
+            }
+            if !synthesized.is_empty() {
+                log::info!("synthesized {} local pack source(s) for Local Maps", synthesized.len());
+                sources.extend(synthesized);
+            }
         }
         let sources = Arc::new(sources);
         let entries: Vec<(String, PathBuf)> = cfg

@@ -284,6 +284,7 @@ impl Worker {
                 }
             }
             SourceKind::Template { .. }
+            | SourceKind::LocalOnly
             | SourceKind::AquaMaps { .. }
             | SourceKind::CMapHighZoom { .. }
             | SourceKind::VectorMap { .. } => {}

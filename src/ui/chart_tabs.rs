@@ -38,6 +38,33 @@ pub fn charts_tab(ui: &mut egui::Ui, app: &mut App, bsb_root: &PathBuf, views: &
                     .weak(),
             );
         });
+        ui.add_space(6.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 25.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                if ui
+                    .add(
+                        crate::ui::icons::IconButtonProxy::new(
+                            crate::ui::icons::Icon::Folder,
+                            "Import KAP charts…",
+                            false,
+                            0.0,
+                        )
+                        .raised()
+                        .enabled(app.chart_job.is_none()),
+                    )
+                    .clicked()
+                {
+                    app.win.kap_import = true;
+                }
+                ui.label(
+                    RichText::new("Convert .KAP files in your chart folder to a Local Maps source.")
+                        .small()
+                        .weak(),
+                );
+            },
+        );
     });
 
     section_box(ui, "Installed Catalogues in BSB_ROOT", |ui| {

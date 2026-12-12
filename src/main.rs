@@ -5,6 +5,7 @@ mod config;
 mod geo;
 mod gps;
 mod import;
+mod kap_import;
 mod map;
 mod navigation_objects;
 mod pois;

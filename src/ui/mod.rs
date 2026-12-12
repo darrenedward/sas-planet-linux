@@ -3,6 +3,7 @@ pub mod first_run;
 pub mod chart_catalogues;
 pub mod chart_jobs;
 pub mod chart_tabs;
+pub mod kap_import_window;
 pub mod compass;
 pub mod dialogs;
 pub mod gps_panel;

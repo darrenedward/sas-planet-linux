@@ -42,6 +42,9 @@ pub enum SourceKind {
     CMapHighZoom {
         url: String,
     },
+    /// Local-only source (e.g. converted KAP hydrographic charts):
+    /// tiles come only from registered offline packs, never online.
+    LocalOnly,
     /// Mapbox Vector Tile source with a global XYZ branch and a high-zoom TMS
     /// branch, as used by the current Aqua/Terra viewers.
     VectorMap {

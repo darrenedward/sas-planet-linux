@@ -66,6 +66,7 @@ pub fn windows(ctx: &egui::Context, app: &mut App) {
     open_offline(ctx, app);
     crate::ui::chart_downloader::chart_downloader_window(ctx, app);
     crate::ui::first_run::first_run_window(ctx, app);
+    crate::ui::kap_import_window::kap_import_window(ctx, app);
 }
 
 fn go_to(ctx: &egui::Context, app: &mut App) {

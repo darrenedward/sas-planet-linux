@@ -72,6 +72,16 @@ impl Painter<'_> {
                 stats.drawn += 1;
                 continue;
             }
+            if matches!(source_def.kind, SourceKind::LocalOnly) {
+                // Local-only sources never fetch: pack miss stays blank
+                // (or an upscaled ancestor, below).
+                if self.lower_zoom_fallback && self.paint_ancestor(ui, key, rect, tint) {
+                    stats.fallback += 1;
+                } else {
+                    stats.missing += 1;
+                }
+                continue;
+            }
             if self.request_missing && self.loader.request(source, tile) {
                 stats.requested += 1;
             }

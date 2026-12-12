@@ -19,11 +19,12 @@ pub fn poll_job(app: &mut App) {
         let fetched = guard.catalog.take();
         let catalogs = std::mem::take(&mut guard.catalogs);
         let sources_updated = guard.sources_updated;
+        let kap_pack = guard.kap_pack.take();
         let label = guard.label.clone();
         let text = guard.text.clone();
-        (error, fetched, catalogs, sources_updated, label, text)
+        (error, fetched, catalogs, sources_updated, kap_pack, label, text)
     };
-    let (error, fetched, catalogs, sources_updated, label, text) = finished;
+    let (error, fetched, catalogs, sources_updated, kap_pack, label, text) = finished;
     app.chart_job = None;
     if !catalogs.is_empty() {
         for (key, cat) in catalogs {
@@ -42,6 +43,34 @@ pub fn poll_job(app: &mut App) {
     } else if sources_updated {
         crate::catalog_sources::refresh_chart_sources();
         app.notice("Sources list updated from GitHub");
+    } else if let Some((path, source_id)) = kap_pack {
+        match app.packs.add(&source_id, &path) {
+            Ok(()) => {
+                let label = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("pack")
+                    .to_string();
+                app.pack_infos.push(crate::app::PackInfo { label: label.clone(), zoom: None });
+                app.not_in_packs.clear();
+                if !app
+                    .cfg
+                    .packs
+                    .iter()
+                    .any(|p| p.source == source_id && p.path == path)
+                {
+                    app.cfg.packs.push(crate::config::PackConfig {
+                        path: path.clone(),
+                        source: source_id.clone(),
+                    });
+                    let _ = app.cfg.save();
+                }
+                app.notice(format!(
+                    "{label}: {text} — restart the app to see it in Maps > Local Maps"
+                ));
+            }
+            Err(e) => app.notice(format!("{label} failed: {e:#}")),
+        }
     } else if let Some((key, cat)) = fetched {
         let name = if cat.title.is_empty() { key.clone() } else { cat.title.clone() };
         app.catalog_views.retain(|(k, _, _)| k != &key);
@@ -356,6 +385,49 @@ pub fn start_fetch_many(
             guard.error = Some(failures.join("; "));
         } else {
             guard.text = "All catalogues fetched".to_string();
+        }
+        guard.done = true;
+    });
+}
+
+/// Convert a folder of KAP charts to an MBTiles pack and queue it for
+/// registration (handled in `poll_job` on the UI thread).
+pub fn start_kap_import(
+    app: &mut App,
+    folder: PathBuf,
+    display_name: String,
+    source_id: String,
+    out_path: PathBuf,
+) {
+    let job = Arc::new(Mutex::new(ChartJobState::new(&format!(
+        "Converting {display_name}"
+    ))));
+    app.chart_job = Some(job.clone());
+    let cancel = job.lock().unwrap().cancel.clone();
+    std::thread::spawn(move || {
+        let progress_job = job.clone();
+        let progress = move |done: usize, total: usize, name: &str| {
+            let mut guard = progress_job.lock().unwrap();
+            guard.text = format!("Converting {name} ({done}/{total})…");
+            guard.fraction = Some(done as f32 / total.max(1) as f32);
+        };
+        let result = crate::kap_import::convert_set(
+            &folder,
+            &out_path,
+            &display_name,
+            &cancel,
+            &progress,
+        );
+        let mut guard = job.lock().unwrap();
+        guard.fraction = None;
+        match result {
+            Ok((tiles, charts)) => {
+                guard.text = format!(
+                    "Converted {charts} charts ({tiles} tiles)"
+                );
+                guard.kap_pack = Some((out_path, source_id));
+            }
+            Err(e) => guard.error = Some(format!("{e:#}")),
         }
         guard.done = true;
     });
