@@ -102,48 +102,36 @@ fn folder_setup(ui: &mut egui::Ui, app: &mut App) {
     }
 }
 
-/// `———— TITLE ————` section header line.
-fn section_header(ui: &mut egui::Ui, title: &str) {
-    let color = if ui.visuals().dark_mode {
+/// A framed section box with a fieldset-style legend: the title sits
+/// on the box's top border at the left (border masked behind the text),
+/// content padded inside, aligned left.
+fn section_box(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+    let inner = egui::Frame::group(ui.style())
+        .inner_margin(egui::Margin::same(14))
+        .show(ui, body);
+    let rect = inner.response.rect;
+    let dark = ui.visuals().dark_mode;
+    let color = if dark {
         crate::ui::ACCENT_BRIGHT
     } else {
         crate::ui::ACCENT_DARK
     };
     let font = egui::FontId::proportional(13.0);
-    let text = title.to_uppercase();
-    let tw = ui
-        .painter()
-        .layout_no_wrap(text.clone(), font.clone(), color)
-        .size()
-        .x;
-    let avail = ui.available_width();
-    let line_w = ((avail - tw - 28.0) / 2.0).max(8.0);
-    let line_color = if ui.visuals().dark_mode {
-        egui::Color32::from_rgb(74, 66, 58)
-    } else {
-        egui::Color32::from_rgb(193, 191, 192)
-    };
-    ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(egui::vec2(line_w, 1.0), egui::Sense::hover());
-        ui.painter().hline(r.x_range(), r.center().y, egui::Stroke::new(1.0, line_color));
-        ui.add_space(6.0);
-        ui.label(RichText::new(text).font(font).strong().color(color));
-        ui.add_space(6.0);
-        let (r2, _) = ui.allocate_exact_size(egui::vec2(line_w, 1.0), egui::Sense::hover());
-        ui.painter().hline(r2.x_range(), r2.center().y, egui::Stroke::new(1.0, line_color));
-    });
-}
-
-/// A framed section box: group frame, header line inside its top,
-/// padded content, breathing room after the box.
-fn section_box(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::group(ui.style())
-        .inner_margin(egui::Margin::same(14))
-        .show(ui, |ui| {
-            section_header(ui, title);
-            ui.add_space(8.0);
-            body(ui);
-        });
+    let label = title.to_uppercase();
+    let tw = ui.painter().layout_no_wrap(label.clone(), font.clone(), color).size().x;
+    // Mask the border segment behind the title, then draw the title on it.
+    let mask = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + 10.0, rect.top() - 8.0),
+        egui::vec2(tw + 12.0, 16.0),
+    );
+    ui.painter().rect_filled(mask, 0.0, ui.visuals().window_fill);
+    ui.painter().text(
+        egui::pos2(mask.left() + 6.0, mask.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        font,
+        color,
+    );
     ui.add_space(10.0);
 }
 
