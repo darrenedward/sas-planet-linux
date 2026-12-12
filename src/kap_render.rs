@@ -319,6 +319,15 @@ pub fn kap_chart_included(native: u8, ref_native: u8, zoom: f32) -> bool {
     native == ref_native || ratio <= 250.0
 }
 
+/// Eclipsed finer-than-reference charts still paint as underlay:
+/// they are drawn underneath the reference tier, so they only show
+/// where the reference tier's coverage ends (e.g. east of the
+/// planning chart's PLY edge at Waikato Z9) instead of leaving
+/// blank holes — without ever overdrawing the reference tier.
+pub fn kap_chart_underlay(native: u8, ref_native: u8, zoom: f32) -> bool {
+    native > ref_native && 2f32.powf(native as f32 - zoom) <= 250.0
+}
+
 /// Per-session cache of KAP chart lists, decoded-image geometry, and
 /// which sets have had their decode batch started.
 #[derive(Default)]
@@ -709,6 +718,9 @@ pub fn paint_kap_layer(
     // quad, then paint coarsest-scale first so the largest-scale
     // (most detailed) chart wins where they overlap.
     struct Quad {
+        /// True for eclipsed finer-than-reference charts: drawn first
+        /// (underneath), visible only outside the reference tier.
+        underlay: bool,
         scale_dx: f64,
         /// ((EPSG:3857 xy with world offset applied), warped-PNG uv).
         verts: Vec<((f64, f64), (f32, f32))>,
@@ -742,13 +754,23 @@ pub fn paint_kap_layer(
     natives_desc.sort_unstable_by(|a, b| b.cmp(a));
     natives_desc.dedup();
     let ref_native = kap_reference_native(&natives_desc, painter.vp.zoom).unwrap_or(0);
-    // Pass 2: scale-filter (reference + coarser), texture, collect quads.
+    // Pass 2: reference tier + coarser charts on top; eclipsed finer
+    // charts as underlay (fill coverage gaps only). Texture uploads
+    // prioritise the included tier.
     let mut quads: Vec<Quad> = Vec::new();
-    for (idx, path, geom) in &candidates {
+    let ordered: Vec<(&(_, PathBuf, KapGeom), bool)> = candidates
+        .iter()
+        .filter(|c| kap_chart_included(c.2.native_zoom, ref_native, painter.vp.zoom))
+        .map(|c| (c, false))
+        .chain(
+            candidates
+                .iter()
+                .filter(|c| kap_chart_underlay(c.2.native_zoom, ref_native, painter.vp.zoom))
+                .map(|c| (c, true)),
+        )
+        .collect();
+    for ((idx, path, geom), underlay) in ordered {
         let idx = *idx;
-        if !kap_chart_included(geom.native_zoom, ref_native, painter.vp.zoom) {
-            continue;
-        }
         let (minx, miny, maxx, maxy) = geom.bounds;
         for offset in [-WORLD_METRES, 0.0, WORLD_METRES] {
             let (x0, x1) = (minx + offset, maxx + offset);
@@ -809,6 +831,7 @@ pub fn paint_kap_layer(
                 )
             };
             quads.push(Quad {
+                underlay,
                 scale_dx: geom.scale_dx,
                 verts,
                 indices,
@@ -816,10 +839,16 @@ pub fn paint_kap_layer(
             });
         }
     }
+    // Underlay (eclipsed finer charts) first, then the reference
+    // tier; coarsest first within each group.
     quads.sort_by(|a, b| {
-        b.scale_dx
-            .partial_cmp(&a.scale_dx)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        b.underlay
+            .cmp(&a.underlay)
+            .then_with(|| {
+                b.scale_dx
+                    .partial_cmp(&a.scale_dx)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
     });
     let mut drawn = 0;
     for quad in quads {
@@ -917,6 +946,10 @@ mod tests {
         assert!(!kap_chart_included(17, 14, 9.5));
         assert!(kap_chart_included(14, 14, 9.5));
         assert!(kap_chart_included(6, 14, 9.5));
+        // Eclipsed finer charts still fill coverage gaps as underlay.
+        assert!(kap_chart_underlay(15, 14, 9.5));
+        assert!(!kap_chart_underlay(14, 14, 9.5));
+        assert!(!kap_chart_underlay(17, 14, 3.0));
         // Zoomed in to harbour native scale: harbour becomes reference.
         assert_eq!(kap_reference_native(&natives, 16.5), Some(15));
         assert!(kap_chart_included(15, 15, 16.5));
